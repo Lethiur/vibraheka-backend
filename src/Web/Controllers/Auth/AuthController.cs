@@ -1,5 +1,6 @@
 using CSharpFunctionalExtensions;
 using Microsoft.AspNetCore.Mvc;
+using VibraHeka.Application.Common.Exceptions;
 using VibraHeka.Application.Users.Commands.RefreshToken;
 using VibraHeka.Application.Users.Commands.ResendConfirmationCode;
 using VibraHeka.Application.Users.Commands.VerificationCode;
@@ -49,6 +50,10 @@ public class AuthController(IMediator mediator, ILogger<AuthController> Logger, 
 
         if (verificationResult.IsFailure)
         {
+            if (verificationResult.Error == UserErrors.UserNotFound)   
+            {
+                return NotFound();
+            }
             return new BadRequestObjectResult(new BadRequestResponse { ErrorCode = verificationResult.Error });
         }
 

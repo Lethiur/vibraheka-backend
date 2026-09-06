@@ -16,6 +16,9 @@ using NUnit.Framework;
 using VibraHeka.Application.Users.Commands.AuthenticateUsers;
 using VibraHeka.Application.Users.Commands.VerificationCode;
 using VibraHeka.Application.Users.Queries.GetCode;
+using VibraHeka.Domain.Commerce.Enums;
+using VibraHeka.Domain.Common.Enums;
+using VibraHeka.Domain.Common.Interfaces.Subscription;
 using VibraHeka.Domain.Common.Interfaces.User;
 using VibraHeka.Domain.Entities;
 using VibraHeka.Infrastructure.Entities;
@@ -407,5 +410,39 @@ public class GenericAcceptanceTest<TAppClass> where TAppClass : class
         HttpResponseMessage response = await action();
         Assert.That(response.StatusCode, Is.EqualTo(expectedStatusCode));
         return response;
+    }
+    
+    /// <summary>
+    /// Seeds a subscription entity for a user directly in the repository, bypassing the Stripe payment flow.
+    /// Intended exclusively for acceptance test setup in recording-access scenarios.
+    /// </summary>
+    protected async Task<Result<SubscriptionEntity>> SeedSubscription(
+        string userId,
+        SubscriptionStatus subscriptionStatus,
+        OrderStatus orderStatus)
+    {
+        ISubscriptionRepository subscriptionRepository = GetObjectFromFactory<ISubscriptionRepository>();
+        StripeConfig stripeConfig = GetObjectFromFactory<StripeConfig>();
+
+        SubscriptionEntity subscriptionEntity = new()
+        {
+            SubscriptionID = Guid.NewGuid().ToString(),
+            UserID = userId,
+            ExternalSubscriptionID = $"sub_test_{Guid.NewGuid():N}",
+            ExternalSubscriptionItemID = stripeConfig.SubscriptionID,
+            ExternalCustomerID = $"cus_test_{Guid.NewGuid():N}",
+            CheckoutSessionUrl = "https://checkout.stripe.com/test_session",
+            CheckoutSessionExpiresAt = DateTimeOffset.UtcNow.AddHours(1),
+            SubscriptionStatus = subscriptionStatus,
+            Status = orderStatus,
+            StartDate = DateTimeOffset.UtcNow.AddDays(-1),
+            EndDate = DateTimeOffset.UtcNow.AddDays(30),
+            Created = DateTime.UtcNow,
+            CreatedBy = "acceptance-test",
+            LastModified = DateTime.UtcNow,
+            LastModifiedBy = "acceptance-test",
+        };
+
+        return await subscriptionRepository.SaveSubscriptionAsync(subscriptionEntity, CancellationToken.None);
     }
 }

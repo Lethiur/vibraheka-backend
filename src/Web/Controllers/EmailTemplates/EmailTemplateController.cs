@@ -1,5 +1,6 @@
 ﻿using CSharpFunctionalExtensions;
 using Microsoft.AspNetCore.Mvc;
+using Stripe.Tax;
 using VibraHeka.Application.EmailTemplates.Commands.AddAttachment;
 using VibraHeka.Application.EmailTemplates.Commands.CreateTemplateDefinition;
 using VibraHeka.Application.EmailTemplates.Commands.EditTemplateName;
@@ -7,6 +8,7 @@ using VibraHeka.Application.EmailTemplates.Commands.UpdateTemplateContent;
 using VibraHeka.Application.EmailTemplates.Queries.GetAllEmailTemplates;
 using VibraHeka.Application.EmailTemplates.Queries.GetEmailTemplateURL;
 using VibraHeka.Domain.Entities;
+using VibraHeka.Domain.Exceptions;
 using VibraHeka.Web.EmailTemplates;
 
 namespace VibraHeka.Web.Controllers.EmailTemplates;
@@ -78,10 +80,10 @@ public partial class EmailTemplateController(
     /// <returns>
     /// An <see cref="IActionResult"/> indicating success with an empty response body or an appropriate error response.
     /// </returns>
-    public override async Task<ActionResult<AddAttachmentResponse>> AddAttachmentToEmailTemplate(string attachmentName,
+    public override async Task<ActionResult<AddAttachmentResponse>> AddAttachmentToEmailTemplate(string? attachmentName,
         Guid? templateID, IFormFile file, CancellationToken cancellationToken = default)
     {
-        AddAttachmentCommand command = new(file.OpenReadStream(), templateID ?? Guid.Empty, attachmentName);
+        AddAttachmentCommand command = new(file.OpenReadStream(), templateID ?? Guid.Empty, attachmentName!);
         Result<string> result = await mediator.Send(command, cancellationToken);
 
         if (result.IsFailure)
@@ -166,6 +168,10 @@ public partial class EmailTemplateController(
         Result<string> result = await mediator.Send(query, cancellationToken);
         if (result.IsFailure)
         {
+            if (result.Error == EmailTemplateErrors.TemplateNotFound)
+            {
+                return NotFound();
+            }
             return new BadRequestObjectResult(new BadRequestResponse { ErrorCode = result.Error });
         }
 

@@ -1,11 +1,5 @@
 ﻿using System.Net;
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using NUnit.Framework;
-using VibraHeka.Domain.Entities;
-using VibraHeka.Web.AcceptanceTests.Generic;
-using VibraHeka.Web.AcceptanceTests.Utils;
-using VibraHeka.Web.Authentication;
 using VibraHeka.Web.Users;
 
 namespace VibraHeka.Web.AcceptanceTests.Users;

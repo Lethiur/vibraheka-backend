@@ -1,13 +1,8 @@
 ﻿using System.ComponentModel;
-using System.Net;
-using System.Net.Http.Json;
 using Bogus;
 using NUnit.Framework;
 using VibraHeka.Application.Common.Exceptions;
-using VibraHeka.Application.Users.Commands.RegisterUser;
 using VibraHeka.Domain.Entities;
-using VibraHeka.Web.AcceptanceTests.Generic;
-using VibraHeka.Web.AcceptanceTests.Utils;
 using VibraHeka.Web.Authentication;
 
 namespace VibraHeka.Web.AcceptanceTests.Auth;

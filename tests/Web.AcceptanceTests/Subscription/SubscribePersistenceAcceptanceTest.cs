@@ -1,6 +1,4 @@
-﻿using System.IdentityModel.Tokens.Jwt;
-using System.Net;
-using CSharpFunctionalExtensions;
+﻿using CSharpFunctionalExtensions;
 using NUnit.Framework;
 using VibraHeka.Domain.Commerce.Enums;
 using VibraHeka.Domain.Common.Enums;
@@ -8,7 +6,6 @@ using VibraHeka.Domain.Common.Interfaces.Subscription;
 using VibraHeka.Domain.Common.Interfaces.User;
 using VibraHeka.Domain.Entities;
 using VibraHeka.Infrastructure.Entities;
-using VibraHeka.Web.Authentication;
 
 namespace VibraHeka.Web.AcceptanceTests.Subscription;
 
@@ -31,10 +28,9 @@ public class SubscribePersistenceAcceptanceTest : GenericSubscriptionAcceptanceT
         UserEntity userBeforeSubscription = userBeforeSubscriptionResult.Value;
 
         // When: the user starts the subscription flow.
-        HttpResponseMessage subscribeResponse = await Client.PutAsync("/api/v1/subscriptions", null);
+        await PerformSubscribe();
 
         // Then: the API call should succeed.
-        Assert.That(subscribeResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         // And: the subscription persisted in DynamoDB should match expected values.
         ISubscriptionRepository subscriptionRepository = GetObjectFromFactory<ISubscriptionRepository>();

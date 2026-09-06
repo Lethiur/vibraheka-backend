@@ -10,13 +10,13 @@ namespace VibraHeka.Application.FunctionalTests.EmailTemplates.Queries.GetEmailT
 public class GetEmailTemplateURLQueryHandlerTest
 {
     private Mock<IEmailTemplateStorageService> _storageServiceMock = default!;
-    private GetEmailTemplateURLQueryHandler _handler = default!;
+    private GetEmailTemplateUrlQueryHandler _handler = default!;
 
     [SetUp]
     public void SetUp()
     {
         _storageServiceMock = new Mock<IEmailTemplateStorageService>();
-        _handler = new GetEmailTemplateURLQueryHandler(_storageServiceMock.Object);
+        _handler = new GetEmailTemplateUrlQueryHandler(_storageServiceMock.Object);
     }
 
     [Test]

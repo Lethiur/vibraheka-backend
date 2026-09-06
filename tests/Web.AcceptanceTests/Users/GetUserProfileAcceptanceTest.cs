@@ -1,14 +1,10 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using CSharpFunctionalExtensions;
 using NUnit.Framework;
 using VibraHeka.Application.Common.Exceptions;
 using VibraHeka.Domain.Common.Interfaces.User;
 using VibraHeka.Domain.Entities;
-using VibraHeka.Web.AcceptanceTests.Utils;
-using VibraHeka.Web.Authentication;
 using VibraHeka.Web.Users;
-using BadRequestResponse = VibraHeka.Web.Users.BadRequestResponse;
 
 namespace VibraHeka.Web.AcceptanceTests.Users;
 
@@ -75,7 +71,7 @@ public class GetUserProfileAcceptanceTest : GenericUserAcceptanceTest
 
         // Then: endpoint returns profile but hides phone number for non-owner.
         Assert.That(entity, Is.Not.Null);
-        Assert.That(entity.Id, Is.EqualTo(targetId));
+        Assert.That(entity.Id.ToString(), Is.EqualTo(targetId));
         Assert.That(entity.PhoneNumber, Is.Null.Or.Empty);
     }
 }

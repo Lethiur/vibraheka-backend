@@ -1,14 +1,10 @@
 ﻿using System.Net;
-using System.Net.Http.Json;
-using Bogus;
 using NUnit.Framework;
 using VibraHeka.Application.Common.Exceptions;
 using VibraHeka.Domain.Common.Enums;
 using VibraHeka.Domain.Common.Interfaces;
 using VibraHeka.Domain.Common.Interfaces.User;
 using VibraHeka.Domain.Entities;
-using VibraHeka.Web.AcceptanceTests.Generic;
-using VibraHeka.Web.AcceptanceTests.Utils;
 using VibraHeka.Web.Authentication;
 
 namespace VibraHeka.Web.AcceptanceTests.Auth;

@@ -2,12 +2,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using CSharpFunctionalExtensions;
 using NMoneys;
-using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Ports.Out;
-using VibraHeka.Domain.Models.Results;
-using VibraHeka.Web.AcceptanceTests.Catalog;
 using VibraHeka.Web.AcceptanceTests.Generic;
 using VibraHeka.Web.AcceptanceTests.Utils;
 using VibraHeka.Web.Authentication;
@@ -24,6 +21,12 @@ public abstract class GenericOrdersTest : GenericAcceptanceTest<VibraHekaProgram
 {
     protected const string OrdersEndpoint = "/api/v1/orders";
     private const string SeedRecordingEndpoint = "/api/v1/catalog/recordings/admin";
+
+    protected Task<HttpResponseMessage> InvokeCreateOrderEndpoint(CreateOrderRequest request) =>
+        Client.PutAsJsonAsync(OrdersEndpoint, request);
+
+    protected Task<CreateOrderResponse> PerformCreateOrderEndpoint(CreateOrderRequest request) =>
+        PerformCallAndRetrieveContent<CreateOrderResponse>(() => InvokeCreateOrderEndpoint(request));
 
     protected CreateOrderRequest BuildValidRequest(
         Guid sellableItemId,

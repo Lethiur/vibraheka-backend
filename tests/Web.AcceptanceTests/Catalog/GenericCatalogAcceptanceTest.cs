@@ -1,4 +1,3 @@
-using NMoneys;
 using VibraHeka.Web.AcceptanceTests.Generic;
 
 namespace VibraHeka.Web.AcceptanceTests.Catalog;
@@ -10,6 +9,5 @@ namespace VibraHeka.Web.AcceptanceTests.Catalog;
 /// </summary>
 public abstract class GenericCatalogAcceptanceTest : GenericAcceptanceTest<VibraHekaProgram>
 {
-  
 }
 

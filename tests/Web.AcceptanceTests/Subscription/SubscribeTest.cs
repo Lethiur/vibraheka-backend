@@ -1,5 +1,4 @@
 ﻿using System.Net;
-using System.Net.Http.Json;
 using NUnit.Framework;
 using VibraHeka.Web.Subscriptions;
 
@@ -12,13 +11,11 @@ public class SubscribeTest : GenericSubscriptionAcceptanceTest
     public async Task ShouldReturnUnauthorizedWhenNotAuthenticated()
     {
         // Given
-        Client.DefaultRequestHeaders.Remove("Authorization");
+        RemoveAuthHeader();
 
         // When
-        HttpResponseMessage response = await Client.PutAsync("/api/v1/subscriptions", null);
-
         // Then
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        await PerformCallAndExpectStatusCode(InvokeSubscribe, HttpStatusCode.Unauthorized);
     }
 
     [Test]
@@ -28,15 +25,9 @@ public class SubscribeTest : GenericSubscriptionAcceptanceTest
         await AuthenticateAsNewUser();
 
         // When
-        HttpResponseMessage response = await Client.PutAsync("/api/v1/subscriptions", null);
-        string responseBody = await response.Content.ReadAsStringAsync();
+        SubscriptionResponse entity = await PerformSubscribe();
 
         // Then
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK),
-            $"Expected OK but got {(int)response.StatusCode} ({response.StatusCode}). Body: {responseBody}");
-
-        SubscriptionResponse? entity = await response.Content.ReadFromJsonAsync<SubscriptionResponse>();
-        
-        Assert.That(entity!.Url.StartsWith("https://checkout.stripe.com/"), Is.True);
+        Assert.That(entity.Url.StartsWith("https://checkout.stripe.com/"), Is.True);
     }
 }

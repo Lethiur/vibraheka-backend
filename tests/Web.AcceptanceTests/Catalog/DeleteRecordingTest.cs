@@ -1,13 +1,8 @@
 ﻿using System.ComponentModel;
 using System.Net;
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using NUnit.Framework;
 using VibraHeka.Domain.Catalog.Errors;
-using VibraHeka.Web.AcceptanceTests.Utils;
-using VibraHeka.Web.Authentication;
 using VibraHeka.Web.Catalog.Recordings.Controllers;
-using BadRequestResponse = VibraHeka.Web.Authentication.BadRequestResponse;
 
 namespace VibraHeka.Web.AcceptanceTests.Catalog;
 
@@ -18,12 +13,7 @@ namespace VibraHeka.Web.AcceptanceTests.Catalog;
 [TestFixture]
 public sealed class DeleteRecordingTest : GenericRecordingsTest
 {
-    private const string RecordingsBaseEndpoint = "/api/v1/catalog/recordings/admin/";
-    private const string UploadEndpoint = RecordingsBaseEndpoint;
-
-    private static string BuildDeleteEndpoint(string recordingId) =>
-        $"{RecordingsBaseEndpoint}/{recordingId}";
-
+    
     #region Authentication Tests
 
     [Test]
@@ -31,17 +21,12 @@ public sealed class DeleteRecordingTest : GenericRecordingsTest
     public async Task ShouldReturn401WhenNoAuthenticationToken()
     {
         // Given: no authentication token is set on the client
-        Client.DefaultRequestHeaders.Remove("Authorization");
-        string fakeRecordingId = Guid.NewGuid().ToString();
-
+        RemoveAuthHeader();
+        
         // When: calling the delete endpoint without a bearer token
-        HttpResponseMessage response = await Client.DeleteAsync(BuildDeleteEndpoint(fakeRecordingId));
-
         // Then: the response should be 401 Unauthorized
-        Assert.That(
-            response.StatusCode,
-            Is.EqualTo(HttpStatusCode.Unauthorized),
-            $"Expected 401 Unauthorized when no token is provided, but got {(int)response.StatusCode} {response.StatusCode}");
+        await PerformCallAndExpectStatusCode(() => InvokeDeleteRecordingEndpoint(Guid.NewGuid()),
+            HttpStatusCode.Unauthorized);
     }
 
     #endregion
@@ -53,29 +38,12 @@ public sealed class DeleteRecordingTest : GenericRecordingsTest
     public async Task ShouldReturn400WithInvalidRecordingIdErrorWhenRecordingIdIsNotAValidGuid()
     {
         // Given: an authenticated admin and a recording ID with an invalid GUID format
-        string email = TheFaker.Internet.Email();
-        await RegisterAndConfirmAdmin(TheFaker.Person.FullName, email, ThePassword);
-        AuthenticateUserResponse auth = await AuthenticateUser(email, ThePassword);
-        Client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", auth.AccessToken);
-
-        string invalidId = "not-a-valid-guid";
-
+        await AuthenticateAsNewAdmin();
+        
         // When: calling the delete endpoint with an invalid recording ID
-        HttpResponseMessage response = await Client.DeleteAsync(BuildDeleteEndpoint(invalidId));
-
         // Then: the response should be 400 Bad Request with InvalidRecordingId error
-        Assert.That(
-            response.StatusCode,
-            Is.EqualTo(HttpStatusCode.BadRequest),
-            $"Expected 400 Bad Request for invalid recording ID but got {(int)response.StatusCode} {response.StatusCode}");
-
-        BadRequestResponse entity = await response.ParseContentAsync<BadRequestResponse>();
-
-        Assert.That(
-            entity.ErrorCode,
-            Does.Contain(RecordingErrors.InvalidRecordingId),
-            $"Expected error code to contain '{RecordingErrors.InvalidRecordingId}' but got: '{entity.ErrorCode}'");
+        await PerformCallAndExpectError(() => InvokeDeleteRecordingEndpoint(Guid.Empty), RecordingErrors.InvalidRecordingId);
+      
     }
 
     #endregion
@@ -87,22 +55,11 @@ public sealed class DeleteRecordingTest : GenericRecordingsTest
     public async Task ShouldReturn404WithNotFoundErrorWhenRecordingDoesNotExist()
     {
         // Given: an authenticated admin and a valid GUID that does not correspond to any recording
-        string email = TheFaker.Internet.Email();
-        await RegisterAndConfirmAdmin(TheFaker.Person.FullName, email, ThePassword);
-        AuthenticateUserResponse auth = await AuthenticateUser(email, ThePassword);
-        Client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", auth.AccessToken);
-
-        string nonExistentId = Guid.NewGuid().ToString();
+        await AuthenticateAsNewAdmin();
 
         // When: calling the delete endpoint with a non-existent recording ID
-        HttpResponseMessage response = await Client.DeleteAsync(BuildDeleteEndpoint(nonExistentId));
-
         // Then: the response should be 404 Not Found with NotFound error
-        Assert.That(
-            response.StatusCode,
-            Is.EqualTo(HttpStatusCode.NotFound),
-            $"Expected 404 Not Found for a non-existent recording but got {(int)response.StatusCode} {response.StatusCode}");
+        await PerformCallAndExpectStatusCode(() => InvokeDeleteRecordingEndpoint(Guid.Parse( Guid.NewGuid().ToString())), HttpStatusCode.NotFound);
     }
 
     #endregion
@@ -114,26 +71,14 @@ public sealed class DeleteRecordingTest : GenericRecordingsTest
     public async Task ShouldReturn204NoContentWhenRecordingIsSuccessfullyDeleted()
     {
         // Given: an admin uploads a recording
-        string email = TheFaker.Internet.Email();
-        await RegisterAndConfirmAdmin(TheFaker.Person.FullName, email, ThePassword);
-        AuthenticateUserResponse auth = await AuthenticateUser(email, ThePassword);
-        Client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+        await AuthenticateAsNewAdmin();
 
-        HttpResponseMessage uploadResponse = await Client.PutAsJsonAsync(UploadEndpoint, BuildValidBody());
-        uploadResponse.EnsureSuccessStatusCode();
-
-        CreateRecordingResponse uploadEntity = await uploadResponse.ParseContentAsync<CreateRecordingResponse>();
+        CreateRecordingResponse performUploadRecordingAdminEndpoint = await PerformUploadRecordingAdminEndpoint(BuildValidBody());
         
-
         // When: deleting the uploaded recording
-        HttpResponseMessage response = await Client.DeleteAsync(BuildDeleteEndpoint(uploadEntity.Id.ToString()));
-
         // Then: the response should be 204 NoContent with no body
-        Assert.That(
-            response.StatusCode,
-            Is.EqualTo(HttpStatusCode.NoContent),
-            $"Expected 204 NoContent when deleting an existing recording but got {(int)response.StatusCode} {response.StatusCode}");
+        
+        await PerformDeleteRecording(performUploadRecordingAdminEndpoint.Id);
     }
 
     #endregion

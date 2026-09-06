@@ -1,6 +1,5 @@
 using System.Net;
 using NUnit.Framework;
-using VibraHeka.Web.AcceptanceTests.Utils;
 using VibraHeka.Web.Subscriptions;
 
 namespace VibraHeka.Web.AcceptanceTests.Subscription;
@@ -12,13 +11,11 @@ public class GetSubscriptionPortalDetailsTest : GenericSubscriptionAcceptanceTes
     public async Task ShouldReturnUnauthorizedWhenNotAuthenticated()
     {
         // Given: no authentication token.
-        Client.DefaultRequestHeaders.Remove("Authorization");
+        RemoveAuthHeader();
 
         // When: requesting billing portal details.
-        HttpResponseMessage response = await Client.GetAsync("/api/v1/subscriptions/details");
-
         // Then: the endpoint should reject the request.
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        await PerformCallAndExpectStatusCode(InvokeGetSubscriptionPortal, HttpStatusCode.Unauthorized);
     }
 
     [Test]
@@ -28,10 +25,8 @@ public class GetSubscriptionPortalDetailsTest : GenericSubscriptionAcceptanceTes
         await AuthenticateAsNewUser();
 
         // When: requesting billing portal url without customer id.
-        HttpResponseMessage response = await Client.GetAsync("/api/v1/subscriptions/details");
-
         // Then: the endpoint should return a mapped bad request error.
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        await PerformCallAndExpectStatusCode(InvokeGetSubscriptionPortal, HttpStatusCode.BadRequest);
     }
 
     [Test]
@@ -39,16 +34,11 @@ public class GetSubscriptionPortalDetailsTest : GenericSubscriptionAcceptanceTes
     {
         // Given: an authenticated user with a customer in Stripe after starting subscription flow.
         await AuthenticateAsNewUser();
-        HttpResponseMessage subscribeResponse = await Client.PutAsync("/api/v1/subscriptions", null);
-        Assert.That(subscribeResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        await PerformSubscribe();
 
         // When: requesting the billing portal url.
-        HttpResponseMessage response = await Client.GetAsync("/api/v1/subscriptions/details");
-
         // Then: the endpoint should return a valid portal url.
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-
-        SubscriptionPortalResponse entity = await response.ParseContentAsync<SubscriptionPortalResponse>();
+        SubscriptionPortalResponse entity = await PerformGetSubscriptionPortal();
         
         Assert.That(entity.Url, Is.Not.Null.And.Not.Empty);
         Assert.That(entity.Url.StartsWith("https://billing.stripe.com/"), Is.True);

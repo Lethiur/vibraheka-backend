@@ -1,12 +1,6 @@
-using CSharpFunctionalExtensions;
+using System.Net.Http.Json;
 using NMoneys;
-using VibraHeka.Domain.Commerce.Enums;
-using VibraHeka.Domain.Common.Interfaces.Subscription;
-using VibraHeka.Domain.Entities;
-using VibraHeka.Infrastructure.Entities;
-using VibraHeka.Web.AcceptanceTests.Generic;
 using VibraHeka.Web.Catalog.Recordings.Controllers;
-using SubscriptionStatus = VibraHeka.Domain.Common.Enums.SubscriptionStatus;
 
 namespace VibraHeka.Web.AcceptanceTests.Catalog;
 
@@ -14,8 +8,41 @@ namespace VibraHeka.Web.AcceptanceTests.Catalog;
 /// Helpers para construir cuerpos de petición JSON de grabaciones.
 /// Para autenticación y registro usar los métodos heredados de <see cref="Generic.GenericAcceptanceTest{TAppClass}"/>.
 /// </summary>
-public abstract class GenericRecordingsTest : GenericAcceptanceTest<VibraHekaProgram>
+public abstract class GenericRecordingsTest : GenericCatalogAcceptanceTest
 {
+    public const string DeleteRecordingEndpointTemplate = "/api/v1/catalog/recordings/admin/{0}";
+    public const string GetRecordingDownloadUrlEndpointTemplate = "/api/v1/catalog/recordings/{0}/download-url";
+    public const string GetRecordingsAdminEndpoint = "/api/v1/catalog/recordings/admin";
+    public const string UploadRecordingAdminEndpoint = "/api/v1/catalog/recordings/admin";
+    private const string GetUserRecordingsEndpoint = "/api/v1/catalog/recordings/all";
+
+    protected Task<HttpResponseMessage> InvokeDeleteRecordingEndpoint(Guid recordingId) =>
+        Client.DeleteAsync(string.Format(DeleteRecordingEndpointTemplate, recordingId));
+    
+    protected Task<HttpResponseMessage> InvokeGetRecordingDownloadUrlEndpoint(Guid recordingId) =>
+        Client.GetAsync(string.Format(GetRecordingDownloadUrlEndpointTemplate, recordingId));
+    
+    protected Task<HttpResponseMessage> InvokeGetRecordingsAdminEndpoint() =>
+        Client.GetAsync(GetRecordingsAdminEndpoint);
+
+    protected Task<HttpResponseMessage> InvokeUploadRecordingAdminEndpoint(CreateRecordingRequest request) =>
+        Client.PutAsJsonAsync(UploadRecordingAdminEndpoint, request);
+    
+    protected Task<HttpResponseMessage> InvokeGetUserRecordingsEndpoint() =>
+        Client.GetAsync(GetUserRecordingsEndpoint);
+    
+    protected Task<CreateRecordingResponse> PerformUploadRecordingAdminEndpoint(CreateRecordingRequest request) => 
+        PerformCallAndRetrieveContent<CreateRecordingResponse>(() => InvokeUploadRecordingAdminEndpoint(request));
+    
+    protected Task PerformDeleteRecording(Guid recordingId) => 
+        PerformCallAndExpectStatusCode(() => InvokeDeleteRecordingEndpoint(recordingId), System.Net.HttpStatusCode.NoContent);
+    
+    protected Task<GetRecordingDownloadUrlResponse> PerformGetRecordingDownloadUrl(Guid recordingId) =>
+        PerformCallAndRetrieveContent<GetRecordingDownloadUrlResponse>(() => InvokeGetRecordingDownloadUrlEndpoint(recordingId));
+    
+    protected Task<GetRecordingsResponse> PerformGetUserRecordingsEndpoint() =>
+        PerformCallAndRetrieveContent<GetRecordingsResponse>(InvokeGetUserRecordingsEndpoint);
+
     protected CreateRecordingRequest BuildValidBody() => BuildBody();
 
     protected CreateRecordingRequest BuildPremiumBody() => BuildBody(tier: RecordingTier.Premium);
@@ -39,37 +66,5 @@ public abstract class GenericRecordingsTest : GenericAcceptanceTest<VibraHekaPro
         return request;
     }
 
-    /// <summary>
-    /// Seeds a subscription entity for a user directly in the repository, bypassing the Stripe payment flow.
-    /// Intended exclusively for acceptance test setup in recording-access scenarios.
-    /// </summary>
-    protected async Task<Result<SubscriptionEntity>> SeedSubscriptionForRecordingTest(
-        string userId,
-        SubscriptionStatus subscriptionStatus,
-        OrderStatus orderStatus)
-    {
-        ISubscriptionRepository subscriptionRepository = GetObjectFromFactory<ISubscriptionRepository>();
-        StripeConfig stripeConfig = GetObjectFromFactory<StripeConfig>();
-
-        SubscriptionEntity subscriptionEntity = new()
-        {
-            SubscriptionID = Guid.NewGuid().ToString(),
-            UserID = userId,
-            ExternalSubscriptionID = $"sub_test_{Guid.NewGuid():N}",
-            ExternalSubscriptionItemID = stripeConfig.SubscriptionID,
-            ExternalCustomerID = $"cus_test_{Guid.NewGuid():N}",
-            CheckoutSessionUrl = "https://checkout.stripe.com/test_session",
-            CheckoutSessionExpiresAt = DateTimeOffset.UtcNow.AddHours(1),
-            SubscriptionStatus = subscriptionStatus,
-            Status = orderStatus,
-            StartDate = DateTimeOffset.UtcNow.AddDays(-1),
-            EndDate = DateTimeOffset.UtcNow.AddDays(30),
-            Created = DateTime.UtcNow,
-            CreatedBy = "acceptance-test",
-            LastModified = DateTime.UtcNow,
-            LastModifiedBy = "acceptance-test",
-        };
-
-        return await subscriptionRepository.SaveSubscriptionAsync(subscriptionEntity, CancellationToken.None);
-    }
+  
 }

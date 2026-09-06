@@ -1,9 +1,7 @@
 using System.Net;
-using System.Net.Http.Json;
 using NUnit.Framework;
 using VibraHeka.Domain.Exceptions;
 using VibraHeka.Infrastructure.Exceptions;
-using BadRequestResponse = VibraHeka.Web.Subscriptions.BadRequestResponse;
 
 namespace VibraHeka.Web.AcceptanceTests.Subscription;
 
@@ -14,13 +12,11 @@ public class CancelSubscriptionTest : GenericSubscriptionAcceptanceTest
     public async Task ShouldReturnUnauthorizedWhenNotAuthenticated()
     {
         // Given: no authenticated user context.
-        Client.DefaultRequestHeaders.Remove("Authorization");
+        RemoveAuthHeader();
 
         // When: invoking subscription cancellation.
-        HttpResponseMessage response = await Client.PatchAsync("/api/v1/subscriptions", null);
-
         // Then: endpoint should reject with unauthorized.
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        await PerformCallAndExpectStatusCode(InvokeCancelSubscription, HttpStatusCode.Unauthorized);
     }
 
     [Test]
@@ -30,13 +26,8 @@ public class CancelSubscriptionTest : GenericSubscriptionAcceptanceTest
         await AuthenticateAsNewUser();
 
         // When: invoking subscription cancellation.
-        HttpResponseMessage response = await Client.PatchAsync("/api/v1/subscriptions", null);
-
         // Then: service should map the missing subscription error.
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-
-        BadRequestResponse? entity = await response.Content.ReadFromJsonAsync<BadRequestResponse>();
-        Assert.That(entity!.ErrorCode, Is.EqualTo(SubscriptionErrors.NoSubscriptionFound));
+        await PerformCallAndExpectError(InvokeCancelSubscription, SubscriptionErrors.NoSubscriptionFound);
     }
 
     [Test]
@@ -44,15 +35,13 @@ public class CancelSubscriptionTest : GenericSubscriptionAcceptanceTest
     {
         // Given: an authenticated user with persisted subscription using a non-real external subscription id.
         await AuthenticateAsNewUser();
-        await Client.PutAsync("/api/v1/subscriptions", null);
+        await PerformSubscribe();
         
 
         // When: requesting cancellation for that subscription.
-        HttpResponseMessage response = await Client.PatchAsync("/api/v1/subscriptions", null);
-
         // Then: cancellation should fail with mapped stripe infrastructure error.
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-        BadRequestResponse? entity = await response.Content.ReadFromJsonAsync<BadRequestResponse>();
-        Assert.That(entity!.ErrorCode, Is.EqualTo(InfrastructureSubscriptionErrors.StripeError));
+        await PerformCallAndExpectError(
+            InvokeCancelSubscription,
+            InfrastructureSubscriptionErrors.StripeError);
     }
 }
