@@ -1,4 +1,5 @@
 ﻿type: object
+title: UpdateTemplateForActionRequest
 description: Update template for action request
 
 required:

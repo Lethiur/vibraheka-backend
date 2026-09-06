@@ -1,6 +1,9 @@
 ﻿type: object
+title: GetSubscriptionPlanResponse
 description: Represents the request object for getting a subscription plan
 additionalProperties: false
+required:
+  - plans
 properties:
   plans:
     type: array

@@ -1,7 +1,12 @@
 type: object
+title: AuthenticateUserResponse
 description: User authentication response upon successful login
 
 additionalProperties: false
+required:
+  - accessToken
+  - refreshToken
+  - role
 properties:
   accessToken:
     type: string

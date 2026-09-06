@@ -1,4 +1,5 @@
 ﻿type: object
+title: CreateEmailTemplateResponse
 description: The response containing the ID of the created email template
 
 required:

@@ -1,4 +1,5 @@
 ﻿type: object
+title: UpdateEmailTemplateNameRequest
 description: Request to update email template name
 
 required:

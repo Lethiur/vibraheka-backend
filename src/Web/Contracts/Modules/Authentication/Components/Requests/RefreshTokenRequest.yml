@@ -1,4 +1,5 @@
 type: object
+title: RefreshTokenRequest
 description: User refresh token request
 
 required: 

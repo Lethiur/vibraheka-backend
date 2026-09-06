@@ -1,6 +1,9 @@
 ﻿type: object
+title: CreateEventResponse
 description: The response for creating an event.
 additionalProperties: false
+required:
+  - id
 properties:
   id:
     $ref: '../../../Common/Fields/Id.yml'

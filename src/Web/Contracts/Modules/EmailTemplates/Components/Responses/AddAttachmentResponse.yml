@@ -1,4 +1,5 @@
 ﻿type: object
+title: AddAttachmentResponse
 description: The object returned when a new attachment is successfully added to an email template
 
 required:

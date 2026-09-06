@@ -1,4 +1,5 @@
 type: object
+title: VerifyUserRequest
 description: User verification request
 
 required:

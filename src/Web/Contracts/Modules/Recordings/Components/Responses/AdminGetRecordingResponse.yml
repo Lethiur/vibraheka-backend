@@ -1,6 +1,9 @@
 type: object
+title: AdminGetRecordingResponse
 description: DTO for extended recording entity.
 additionalProperties: false
+required:
+  - recordings
 properties:
   recordings:
     type: array

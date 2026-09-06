@@ -1,4 +1,5 @@
 ﻿type: object
+title: CreateEmailTemplateRequest
 description: request to create an email template
 
 required:

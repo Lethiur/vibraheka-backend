@@ -1,4 +1,5 @@
 ﻿type: object
+title: UpdateProfileRequest
 description: User profile update request
 additionalProperties: false
 properties:

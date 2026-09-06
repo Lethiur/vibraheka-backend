@@ -1,7 +1,11 @@
 ﻿type: object
+title: CreateOrderResponse
 description: The response containing the details of the created order.
 
 additionalProperties: false
+required:
+  - checkoutUrl
+  - expiresAt
 properties: 
   checkoutUrl:
     type: string

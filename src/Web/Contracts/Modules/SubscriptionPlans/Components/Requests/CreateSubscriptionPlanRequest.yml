@@ -1,4 +1,5 @@
 ﻿type: object
+title: CreateSubscriptionPlanRequest
 description: Represents the data transfer object for a recording
 
 required:

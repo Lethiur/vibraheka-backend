@@ -1,4 +1,5 @@
 type: object
+title: GetTemplatesResponse
 description: Email template response
 
 required:

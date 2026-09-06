@@ -1,6 +1,9 @@
 ﻿type: object
+title: GetEventsResponse
 description: The response for getting events.
 additionalProperties: false
+required:
+  - events
 properties:
   events:
     type: array

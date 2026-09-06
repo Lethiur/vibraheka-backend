@@ -1,4 +1,5 @@
 ﻿type: object
+title: GetEventsRequest
 description: Request to get events
 additionalProperties: false
 properties:

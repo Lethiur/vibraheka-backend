@@ -1,4 +1,5 @@
 ﻿type: object
+title: CreateTherapistRequest
 description: User profile update request
 additionalProperties: false
 properties:

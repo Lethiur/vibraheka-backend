@@ -1,4 +1,5 @@
 ﻿type: object
+title: UpdateEmailTemplateContentRequest
 description: Request to update the content of an email template
 required:
   - templateID

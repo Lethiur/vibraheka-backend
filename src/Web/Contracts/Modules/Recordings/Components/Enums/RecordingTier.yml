@@ -2,6 +2,7 @@
   schemas:
     RecordingTier:
       title: RecordingTier
+      title: RecordingTier
       type: string
       enum:
         - free

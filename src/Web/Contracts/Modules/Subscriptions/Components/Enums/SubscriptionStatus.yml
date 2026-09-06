@@ -1,6 +1,7 @@
 ﻿components:
   schemas:
     SubscriptionStatus:
+      title: SubscriptionStatus
       type: string
       enum:
         - created

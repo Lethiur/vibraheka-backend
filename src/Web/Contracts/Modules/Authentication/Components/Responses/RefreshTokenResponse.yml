@@ -1,7 +1,10 @@
 type: object
+title: RefreshTokenResponse
 description: Response with the new tokens after a successful refresh token request
 
 additionalProperties: false
+required:
+  - accessToken
 properties: 
   accessToken:
     type: string

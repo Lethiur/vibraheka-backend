@@ -1,4 +1,5 @@
 ﻿type: object
+title: CreateOrderRequest
 description: Request DTO for creating an order
 
 additionalProperties: false

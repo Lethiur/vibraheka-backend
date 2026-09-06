@@ -1,4 +1,5 @@
 type: object
+title: ResendConfirmationCodeRequest
 description: Request to resend the confirmation code for user email verification
 
 required:

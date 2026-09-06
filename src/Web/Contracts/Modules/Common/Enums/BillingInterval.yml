@@ -1,6 +1,7 @@
 ﻿components:
   schemas:
     BillingInterval:
+      title: BillingInterval
       type: string
       enum:
         - monthly

@@ -1,6 +1,7 @@
 ﻿components:
   schemas:
     OrderStatus:
+      title: OrderStatus
       type: string
       enum:
         - draft

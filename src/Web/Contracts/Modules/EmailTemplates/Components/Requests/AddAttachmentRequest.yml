@@ -1,4 +1,5 @@
 ﻿type: object
+title: AddAttachmentRequest
 description: The attachment to be added to the email template
 
 required:

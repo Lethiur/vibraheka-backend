@@ -1,4 +1,5 @@
 type: object
+title: SubscriptionPortalResponse
 description: Response for creating a subscription
 
 required:

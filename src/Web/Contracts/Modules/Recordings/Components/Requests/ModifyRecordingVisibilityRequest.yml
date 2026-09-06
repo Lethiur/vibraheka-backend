@@ -1,4 +1,5 @@
 ﻿type: object
+title: ModifyRecordingVisibilityRequest
 description: Request object for modifying recording visibility.
 
 required:

@@ -1,6 +1,10 @@
 ﻿type: object
+title: CreateRecordingResponse
 description: Represents the data transfer object for a recording
 additionalProperties: false
+required:
+  - id
+  - uploadUrl
 properties:
   id:
     $ref: '../../../Common/Fields/Id.yml'

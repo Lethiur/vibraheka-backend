@@ -1,6 +1,7 @@
 ﻿component:
   schema:
     eventStatus:
+      title: EventStatus
       type: string
       enum:
         - ready

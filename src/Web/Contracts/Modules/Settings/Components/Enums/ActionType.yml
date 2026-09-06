@@ -1,6 +1,7 @@
 ﻿components:
   schemas:
     actionType:
+      title: ActionType
       type: string
       enum:
         - userRegistered

@@ -1,4 +1,5 @@
 ﻿type: object
+title: GetEmailTemplateContentResponse
 description: The template content download info
 
 required:

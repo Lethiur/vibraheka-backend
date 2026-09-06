@@ -1,4 +1,5 @@
 ﻿type: object
+title: CreatePriceRequest
 description: Request object for creating a new price
 
 required:

@@ -1,6 +1,7 @@
 ﻿components:
   schemas:
     PriceKind:
+      title: PriceKind
       type: string
       enum:
         - oneTime

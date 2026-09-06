@@ -1,4 +1,5 @@
 ﻿type: object
+title: ActivatePriceRequest
 description: Request to activate a price
 
 required:

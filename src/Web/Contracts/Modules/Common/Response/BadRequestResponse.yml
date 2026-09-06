@@ -1,4 +1,5 @@
 ﻿type: object
+title: BadRequestResponse
 description: Object sent as payload when the response resulted in a 400
 
 required:
