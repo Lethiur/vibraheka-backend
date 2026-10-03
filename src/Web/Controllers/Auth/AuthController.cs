@@ -9,8 +9,6 @@ using VibraHeka.Web.Authentication;
 
 namespace VibraHeka.Web.Controllers.Auth;
 
-[ApiController]
-[Route("api/v1/auth")]
 public class AuthController(IMediator mediator, ILogger<AuthController> Logger, AuthMapper authMapper) : IAuthController
 {
     /// <summary>
