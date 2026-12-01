@@ -36,13 +36,13 @@ public class GetTemplateContentTest : GenericEmailTemplatesTest
             .First(t => t.Name == templateName);
 
         // And: The content is sent
-        using MultipartFormDataContent form = BuildChangeTemplateContentFormData(template.ID.ToString(),
+        using MultipartFormDataContent form = BuildChangeTemplateContentFormData(template.Id.ToString(),
             Encoding.UTF8.GetBytes("[]"), "template.json", "application/json");
-        await PerformUpdateTemplateContent(template.ID.ToString(), form);
+        await PerformUpdateTemplateContent(template.Id.ToString(), form);
         
         // When: Getting the content
         // Then
-        GetEmailTemplateContentResponse contentEntity = await PerformGetTemplateContent(template.ID.ToString());
+        GetEmailTemplateContentResponse contentEntity = await PerformGetTemplateContent(template.Id.ToString());
         Assert.That(contentEntity, Is.Not.Null);
         Assert.That(contentEntity.Url, Is.Not.Null);
     }

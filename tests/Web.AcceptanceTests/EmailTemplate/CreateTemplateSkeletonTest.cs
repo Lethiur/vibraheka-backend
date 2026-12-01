@@ -41,7 +41,7 @@ public class CreateTemplateSkeletonTest : GenericEmailTemplatesTest
         // Verify the skeleton exists in the summary list (Happy Path check)
         GetTemplatesResponse listResponseEntity = await PerformGetTemplate();
         IEnumerable<SimpleEmailTemplateDTO> templates = listResponseEntity.Templates;
-        Assert.That(templates.Any(t => t.ID == responseEntity.TemplateId && t.Name == templateName), Is.True);
+        Assert.That(templates.Any(t => t.Id == responseEntity.TemplateId && t.Name == templateName), Is.True);
     }
 
     [Test]

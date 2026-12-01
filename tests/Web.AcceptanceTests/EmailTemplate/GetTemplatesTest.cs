@@ -17,7 +17,7 @@ public class GetTemplatesTest : GenericEmailTemplatesTest
         GetTemplatesResponse response = await PerformGetTemplate();
         foreach (SimpleEmailTemplateDTO template in response.Templates)
         {
-            Assert.That(template.ID, Is.Not.EqualTo(Guid.Empty));
+            Assert.That(template.Id, Is.Not.EqualTo(Guid.Empty));
         }
     }
 

@@ -8,11 +8,9 @@ required:
 additionalProperties: false
 properties:
   templateID:
-    allOf:
-      - $ref: '../../../Common/Fields/ID.yml'
+    $ref: '../../../Common/Fields/ID.yml'
     description: "ID of the template to modify."
   
   templateFile:
-    allOf:
-      - $ref: '../../../Common/Fields/Binary.yml'
+    $ref: '../../../Common/Fields/Binary.yml'
     description: "File of the template content to upload."

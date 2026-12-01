@@ -51,7 +51,7 @@ public class EditTemplateNameTest : GenericEmailTemplatesTest
         // Happy Path check: Verify name updated in the list
         GetTemplatesResponse listResponseEntity = await PerformGetTemplate();
         IEnumerable<SimpleEmailTemplateDTO> templates = listResponseEntity.Templates;
-        Assert.That(templates.Any(t => t.ID == templateId && t.Name == newName), Is.True);
+        Assert.That(templates.Any(t => t.Id == templateId && t.Name == newName), Is.True);
     }
 
     [Test]

@@ -11,6 +11,7 @@ public partial class EmailTemplateMapper
     [MapperIgnoreSource(nameof(EmailEntity.LastModifiedBy))]
     [MapperIgnoreSource(nameof(EmailEntity.Path))]
     [MapperIgnoreSource(nameof(EmailEntity.Attachments))]
+    [MapProperty(nameof(EmailEntity.ID), nameof(SimpleEmailTemplateDTO.Id))]
     public partial SimpleEmailTemplateDTO ToDTO(EmailEntity entity);
     
     public partial Guid ToGuid(string id);

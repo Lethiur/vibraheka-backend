@@ -16,14 +16,14 @@ security:
   - bearerAuth: [ ]
     
 servers:
-  - url: /api/v1/email-templates
+  - url: /api/v1
     description: local Server server
     
 tags:
     - name: AdminEmailTemplates
       description: Operations related to email templates
 paths:
-  /admin:
+  /email-templates/admin:
     get:
       tags:
       - AdminEmailTemplates
@@ -98,7 +98,7 @@ paths:
               description: Unauthorized
             403:
               description: Forbidden
-  /admin/content:
+  /email-templates/admin/content:
     put:
       tags:
        - AdminEmailTemplates
@@ -151,7 +151,7 @@ paths:
               description: Unauthorized
             403:
               description: Forbidden
-  /admin/attachments:
+  /email-templates/admin/attachments:
     put:
       tags:
        - AdminEmailTemplates
