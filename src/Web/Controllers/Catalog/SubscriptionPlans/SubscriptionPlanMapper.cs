@@ -2,6 +2,7 @@
 using VibraHeka.Application.Catalog.Commands.AdminAddSubscriptionPlan;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Web.Catalog.Subscriptions.Controllers;
+using DomainBillingInterval = VibraHeka.Domain.Catalog.Enums.BillingInterval;
 
 namespace VibraHeka.Web.Controllers.Catalog.SubscriptionPlans;
 
@@ -19,4 +20,10 @@ public partial class SubscriptionPlanMapper
     [MapProperty(nameof(CreateSubscriptionPlanRequest.Currency), nameof(AdminAddSubscriptionPlanCommand.CurrencyCode))]
     [MapProperty(nameof(CreateSubscriptionPlanRequest.BillingInterval), nameof(AdminAddSubscriptionPlanCommand.Interval))]
     public partial AdminAddSubscriptionPlanCommand ToCommand(CreateSubscriptionPlanRequest entity);
+
+    private DomainBillingInterval MapBillingInterval(BillingInterval interval) => interval switch
+    {
+        BillingInterval.Year => DomainBillingInterval.Yearly,
+        _ => DomainBillingInterval.Monthly
+    };
 }

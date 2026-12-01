@@ -89,11 +89,19 @@ public class CatalogAdapter(StripeAPIClient Client, ILogger<CatalogAdapter> Logg
     {
         Logger.LogInformation("Adding price to product in Stripe gateway for SellableItemID {SellableItemID}",
             price.SellableItemID);
+        PaymentRecurringOptions? options = price.BillingInterval switch
+        {
+            BillingInterval.Monthly => PaymentRecurringOptions.Monthly,
+            BillingInterval.Yearly => PaymentRecurringOptions.Yearly,
+            _ => null
+        };
+
         CreatePriceRequest request = new()
         {
             Currency = price.Amount.CurrencyCode.ToString().ToLowerInvariant(),
             PriceInCents = price.Amount.MinorIntegralAmount,
             ProductID = price.ExternalProductID,
+            PaymentRecurringOptions = options,
             Metadata = new Dictionary<string, string>
             {
                 { "SellableItemID", price.SellableItemID }, { "SellableItemPriceID", price.SellableItemPriceID }

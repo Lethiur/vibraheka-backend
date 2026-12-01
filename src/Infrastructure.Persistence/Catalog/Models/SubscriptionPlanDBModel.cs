@@ -2,7 +2,7 @@ using Amazon.DynamoDBv2.DataModel;
 
 namespace Infrastructure.Persistence.Catalog.Models;
 
-[DynamoDBTable("SubscriptionPlans")]
+[DynamoDBTable("Catalog-SubscriptionPlans")]
 public class SubscriptionPlanDBModel : ProductDBModel
 {
     [DynamoDBHashKey]

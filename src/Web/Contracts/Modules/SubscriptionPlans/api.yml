@@ -79,3 +79,30 @@ paths:
           description: Forbidden. The user does not have permission to update the subscription plan.
         '404':
           description: Subscription plan not found to create this subscription plan on
+  /admin/change-visibility:
+    patch:
+      tags:
+        - AdminSubscriptionPlans
+      description: Changes the visibility of a subscription plan.
+      operationId: changeSubscriptionPlanVisibility
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './Components/Requests/ModifySubscriptionPlanVisibilityRequest.yml'
+      responses:
+        '204':
+          description: Successful response with no content.
+        '400':
+          description: Bad request due to invalid input data.
+          content:
+            application/json:
+              schema:
+                $ref: '../Common/Response/BadRequestResponse.yml'
+        401:
+          description: Unauthorized. The user is not authenticated.
+        403:
+          description: Forbidden. The user does not have permission to change the visibility of the subscription plan.
+        '404':
+          description: Subscription plan not found.

@@ -19,16 +19,17 @@ public class AdminAddSubscriptionPlanCommandHandler(
     public async Task<Result<string>> Handle(AdminAddSubscriptionPlanCommand request,
         CancellationToken cancellationToken)
     {
-        string recordingId = Guid.NewGuid().ToString();
+        string subscriptionPlanId = Guid.NewGuid().ToString();
 
-        Logger.LogInformation("Creating subscription plan entry {RecordingId} with name {Name}", recordingId,
-            request.Name);
+        Logger.LogInformation("Creating subscription plan entry {SubscriptionPlanId} with name {Name}",
+            subscriptionPlanId, request.Name);
 
         SubscriptionPlanEntity entity = new()
         {
-            SubscriptionPlanID = recordingId,
+            SubscriptionPlanID = subscriptionPlanId,
             Name = request.Name,
             Description = request.Description,
+            IncludesFullCatalog = request.IncludesFullCatalog,
             IsActive = true,
             Created = DateTimeOffset.UtcNow,
             CreatedBy = CurrentUserService.UserId,
@@ -36,27 +37,27 @@ public class AdminAddSubscriptionPlanCommandHandler(
             LastModifiedBy = CurrentUserService.UserId
         };
 
-        Result<SubscriptionPlanEntity> saveResult = await subscriptionPlanPort.SaveSubscriptionPlanAsync(entity, cancellationToken);
-        if (saveResult.IsFailure)
-        {
-            Logger.LogWarning("Failed to persist recording {RecordingId}: {Error}", recordingId, saveResult.Error);
-            return Result.Failure<string>(saveResult.Error);
-        }
-
         Result<Unit> subscriptionPlanRegistrationAsync =
             await SellableItemPort.RegisterSellableItemAsync(entity, new Money(request.Price, request.CurrencyCode),
-                PriceKind.OneTime, request.Interval, cancellationToken);
+                PriceKind.Recurring, request.Interval, cancellationToken);
 
         if (subscriptionPlanRegistrationAsync.IsFailure)
         {
-            Logger.LogWarning("Failed to register sellable item for recording {RecordingId}: {Error}", recordingId,
-                subscriptionPlanRegistrationAsync.Error);
+            Logger.LogWarning("Failed to register sellable item for subscription plan {SubscriptionPlanId}: {Error}",
+                subscriptionPlanId, subscriptionPlanRegistrationAsync.Error);
             return Result.Failure<string>(subscriptionPlanRegistrationAsync.Error);
         }
 
-        Logger.LogInformation(
-            "Subscription plan {RecordingId} persisted",
-            recordingId);
+        Result<SubscriptionPlanEntity> saveResult =
+            await subscriptionPlanPort.SaveSubscriptionPlanAsync(entity, cancellationToken);
+        if (saveResult.IsFailure)
+        {
+            Logger.LogWarning("Failed to persist subscription plan {SubscriptionPlanId}: {Error}",
+                subscriptionPlanId, saveResult.Error);
+            return Result.Failure<string>(saveResult.Error);
+        }
+
+        Logger.LogInformation("Subscription plan {SubscriptionPlanId} persisted", subscriptionPlanId);
         return Result.Success(entity.SubscriptionPlanID);
     }
 }

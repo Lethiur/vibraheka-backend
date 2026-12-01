@@ -10,5 +10,6 @@ public record AdminAddSubscriptionPlanCommand(
     string Description,
     decimal Price,
     BillingInterval Interval,
-    CurrencyIsoCode CurrencyCode
+    CurrencyIsoCode CurrencyCode,
+    bool IncludesFullCatalog = false
 ) : IRequest<Result<string>>, IRequireAdmin;

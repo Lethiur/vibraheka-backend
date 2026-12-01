@@ -24,7 +24,7 @@ public class SubscriptionPlanRepository(
     {
         Dictionary<string, AttributeValue> key = new()
         {
-            { nameof(RecordingDBModel.Id), new AttributeValue { S = subscriptionPlanId } }
+            { nameof(SubscriptionPlanDBModel.SubscriptionPlanID), new AttributeValue { S = subscriptionPlanId } }
         };
 
         DynamoExpression update = new()
@@ -42,7 +42,7 @@ public class SubscriptionPlanRepository(
     {
         Dictionary<string, AttributeValue> key = new()
         {
-            { nameof(RecordingDBModel.Id), new AttributeValue { S = subscriptionPlanId } }
+            { nameof(SubscriptionPlanDBModel.SubscriptionPlanID), new AttributeValue { S = subscriptionPlanId } }
         };
 
         DynamoExpression update = new()

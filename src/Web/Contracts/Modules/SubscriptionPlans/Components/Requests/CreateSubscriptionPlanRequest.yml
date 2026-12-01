@@ -1,31 +1,35 @@
 ﻿type: object
 title: CreateSubscriptionPlanRequest
-description: Represents the data transfer object for a recording
+description: Represents the data transfer object for a subscription plan
 
 required:
   - name
   - description
   - price
   - currency
-  - tier
+  - billingInterval
+  - includesFullCatalog
 additionalProperties: false
 properties:
   name:
     type: string
     minLength: 3
-    description: The name of the recording.
+    description: The name of the subscription plan.
   description:
     type: string
-    description: A brief description of the recording.
+    description: A brief description of the subscription plan.
     minLength: 3
   price:
     type: number
     format: decimal
-    description: The price of the recording.
+    description: The price of the subscription plan.
     minimum: 0
   currency:
     $ref: '../../../Common/Fields/CurrencyCode.yml'
-    description: The currency code for the price of the recording.
+    description: The currency code for the price of the subscription plan.
   billingInterval:
     $ref: '../../../Common/Enums/BillingInterval.yml#/components/schemas/BillingInterval'
     description: The billing interval for the subscription plan
+  includesFullCatalog:
+    type: boolean
+    description: Indicates whether the subscription plan includes access to the full catalog.

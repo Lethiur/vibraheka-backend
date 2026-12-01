@@ -22,7 +22,7 @@ public class AdminDeactivateProductCommandHandler(
             case ProductType.Event:
                 return await eventRepository.DeactivateEventAsync(request.ProductID, cancellationToken);
             case ProductType.SubscriptionPlan:
-                return await subscriptionPlanPort.ActivateSubscriptionPlanAsync(request.ProductID, cancellationToken);
+                return await subscriptionPlanPort.DeActivateSubscriptionPlanAsync(request.ProductID, cancellationToken);
             case ProductType.Therapy:
             default:
                 logger.LogWarning("Attempted to de activate product with invalid type: {ProductType}", request.Type);

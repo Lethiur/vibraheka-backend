@@ -1,7 +1,11 @@
 ﻿using CSharpFunctionalExtensions;
 using Microsoft.AspNetCore.Mvc;
+using VibraHeka.Application.Catalog.Commands.AdminActivateProduct;
+using VibraHeka.Application.Catalog.Commands.AdminDeactivateProduct;
 using VibraHeka.Application.Catalog.Queries.AdminGetAllSubscriptionPlans;
 using VibraHeka.Domain.Catalog.Entities;
+using VibraHeka.Domain.Catalog.Enums;
+using VibraHeka.Domain.Catalog.Errors;
 using VibraHeka.Web.Catalog.Subscriptions.Controllers;
 
 namespace VibraHeka.Web.Controllers.Catalog.SubscriptionPlans;
@@ -62,6 +66,41 @@ public class SubscriptionPlanController(IMediator mediator, SubscriptionPlanMapp
         }
 
         return Ok(new CreateSubscriptionPlanResponse { Id = Guid.Parse(result.Value) });
+    }
+
+    /// <summary>
+    /// Updates the visibility status of a subscription plan.
+    /// </summary>
+    /// <param name="body">The request containing the subscription plan ID and desired visibility state.</param>
+    /// <param name="cancellationToken">A token that allows the operation to be cancelled.</param>
+    /// <returns>204 NoContent on success, 404 NotFound, or 400 BadRequest.</returns>
+    public override async Task<IActionResult> ChangeSubscriptionPlanVisibility(
+        ModifySubscriptionPlanVisibilityRequest body,
+        CancellationToken cancellationToken = default)
+    {
+        Result<Unit> result;
+        if (body.Visible)
+        {
+            AdminActivateProductCommand command = new(ProductType.SubscriptionPlan, body.SubscriptionPlanId.ToString());
+            result = await mediator.Send(command, cancellationToken);
+        }
+        else
+        {
+            AdminDeActivateProductCommand command = new(ProductType.SubscriptionPlan, body.SubscriptionPlanId.ToString());
+            result = await mediator.Send(command, cancellationToken);
+        }
+
+        if (result.IsFailure)
+        {
+            if (result.Error == RecordingErrors.NotFound)
+            {
+                return NotFound();
+            }
+
+            return BadRequest(new BadRequestResponse { ErrorCode = result.Error });
+        }
+
+        return NoContent();
     }
 
 

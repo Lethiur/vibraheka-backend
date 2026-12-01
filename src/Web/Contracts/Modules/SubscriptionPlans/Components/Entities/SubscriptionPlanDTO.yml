@@ -3,7 +3,7 @@ description: Represents the data transfer object for a subscription plan
 additionalProperties: false
 properties: 
   id:
-    $ref: '../../../Common/Fields/Id.yml'
+    $ref: '../../../Common/Fields/ID.yml'
     description: The unique identifier of the CREATED subscription plan.
   name:
     type: string
