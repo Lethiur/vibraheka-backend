@@ -1,6 +1,12 @@
 name: Shutdown Environment
 
 on:
+  workflow_dispatch:
+    inputs:
+      branch_name:
+        description: "Branch name whose Terraform workspaces should be destroyed (defaults to current branch)"
+        required: false
+        type: string
   pull_request:
     # Trigger cleanup when a PR lifecycle ends.
     types: [closed]
@@ -44,7 +50,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          RAW_REF="${{ github.event.pull_request.head.ref }}"
+          RAW_REF="${{ github.event.pull_request.head.ref || inputs.branch_name || github.ref_name }}"
           BASE_WORKSPACE="$(echo "$RAW_REF" | grep -oE '[A-Za-z]+-[0-9]+' | head -n1 | tr '[:upper:]' '[:lower:]' || true)"
           if [[ -z "$BASE_WORKSPACE" ]]; then
             BASE_WORKSPACE="$(echo "$RAW_REF" \
