@@ -3,7 +3,7 @@ description: DTO for recording entity.
 additionalProperties: false
 properties:
   id:
-    $ref: '../../../Common/Fields/Id.yml'
+    $ref: '../../../Common/Fields/ID.yml'
     description: The unique identifier of the recording.
   name:
     type: string

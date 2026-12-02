@@ -11,5 +11,5 @@ properties:
     $ref: '../Enums/ActionType.yml#/components/schemas/actionType'
     description: The action type of the template for action DTO
   templateId:
-    $ref: '../../../Common/Fields/Id.yml'
+    $ref: '../../../Common/Fields/ID.yml'
     description: The unique identifier of the template for action DTO

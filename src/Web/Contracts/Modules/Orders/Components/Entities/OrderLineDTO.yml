@@ -3,10 +3,10 @@ description: DTO for OrderLine
 additionalProperties: false
 properties:
   productId:
-    $ref: '../../../Common/Fields/Id.yml'
+    $ref: '../../../Common/Fields/ID.yml'
     description: The unique identifier of the product associated with this order line.
   priceId:
-    $ref: '../../../Common/Fields/Id.yml'
+    $ref: '../../../Common/Fields/ID.yml'
     description: The unique identifier of the price associated with this order line.
   quantity:
     type: integer

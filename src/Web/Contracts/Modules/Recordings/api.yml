@@ -116,7 +116,7 @@ paths:
           in: path
           required: true
           schema:
-            $ref: '../Common/Fields/Id.yml'
+            $ref: '../Common/Fields/ID.yml'
           description: The unique identifier of the recording to retrieve.
       responses:
         '200':
@@ -148,7 +148,7 @@ paths:
           in: path
           required: true
           schema:
-            $ref: '../Common/Fields/Id.yml'
+            $ref: '../Common/Fields/ID.yml'
           description: The unique identifier of the recording to delete.
       responses:
         '204':

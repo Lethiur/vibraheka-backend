@@ -7,7 +7,7 @@ required:
   - uploadUrl
 properties:
   id:
-    $ref: '../../../Common/Fields/Id.yml'
+    $ref: '../../../Common/Fields/ID.yml'
     description: The unique identifier of the CREATED recording.
   uploadUrl:
     type: string

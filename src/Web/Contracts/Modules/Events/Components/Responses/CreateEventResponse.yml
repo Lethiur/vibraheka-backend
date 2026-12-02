@@ -6,5 +6,5 @@ required:
   - id
 properties:
   id:
-    $ref: '../../../Common/Fields/Id.yml'
+    $ref: '../../../Common/Fields/ID.yml'
     description: The unique identifier of the created event.

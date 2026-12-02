@@ -3,7 +3,7 @@ description: Template for action DTO
 additionalProperties: false
 properties:
   id:
-    $ref: '../../../Common/Fields/Id.yml'
+    $ref: '../../../Common/Fields/ID.yml'
     description: The unique identifier of the template for action DTO
   actionType:
     $ref: '../Enums/ActionType.yml#/components/schemas/actionType'
