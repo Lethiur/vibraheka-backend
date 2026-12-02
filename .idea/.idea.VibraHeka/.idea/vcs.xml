@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
+  <component name="AgentCommitMessageProject"><![CDATA[{
+  "mode": "CUSTOM",
+  "instruction": "[$GIT_BRANCH_NAME] - Simplified changes \n\n-------- COOL ASCII SEPARATOR ------ INCLUDE SOME SLANG IDK ------- WHATEVER\n\ncool fact about plapitapus"
+}]]></component>
   <component name="VcsDirectoryMappings">
     <mapping directory="$PROJECT_DIR$" vcs="Git" />
   </component>
