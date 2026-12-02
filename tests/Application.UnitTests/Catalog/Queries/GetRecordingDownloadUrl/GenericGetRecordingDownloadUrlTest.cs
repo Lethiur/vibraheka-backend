@@ -31,6 +31,7 @@ public abstract class GenericGetRecordingDownloadUrlTest
         CurrentUserServiceMock = new Mock<ICurrentUserService>();
         SubscriptionServiceMock = new Mock<ISubscriptionService>();
         LoggerMock = new Mock<ILogger<GetRecordingDownloadUrlQueryHandler>>();
+        LoggerMock.Setup(x => x.IsEnabled(It.IsAny<LogLevel>())).Returns(true);
 
         CurrentUserServiceMock.Setup(s => s.UserId).Returns(UserId);
 

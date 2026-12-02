@@ -1,5 +1,6 @@
 ﻿using System.Net;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using NUnit.Framework;
 using VibraHeka.Web.Authentication;
 using static System.Text.Json.JsonSerializer;
@@ -8,7 +9,11 @@ namespace VibraHeka.Web.AcceptanceTests.Utils;
 
 public static class HttpExtensions
 {
-    private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        Converters = { new JsonStringEnumConverter() }
+    };
 
     public static async Task<T> ParseContentAsync<T>(this HttpResponseMessage response)
     {
