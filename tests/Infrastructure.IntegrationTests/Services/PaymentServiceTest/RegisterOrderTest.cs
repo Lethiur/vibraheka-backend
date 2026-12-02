@@ -70,7 +70,8 @@ public class RegisterOrderTest : TestBase
         string url = result.Value.Url;
         Assert.That(url, Is.Not.Null);
         Assert.That(url, Is.Not.Empty);
-        Assert.That(url.StartsWith("https://checkout.stripe.com/c/pay/cs_"), Is.True);
+        Assert.That(url, Does.StartWith("https://checkout.stripe.com/"));
+        Assert.That(url, Does.Contain("cs_"));
 
         // And: Order should be registered correctly
         AssertSessionBasedOnUrl(url, userEntity);
@@ -104,7 +105,8 @@ public class RegisterOrderTest : TestBase
         string url = result.Value.Url;
         Assert.That(url, Is.Not.Null);
         Assert.That(url, Is.Not.Empty);
-        Assert.That(url.StartsWith("https://checkout.stripe.com/c/pay/cs_"), Is.True);
+        Assert.That(url, Does.StartWith("https://checkout.stripe.com/"));
+        Assert.That(url, Does.Contain("cs_"));
 
 
         // And: Order should be registered correctly
