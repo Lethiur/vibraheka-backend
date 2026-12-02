@@ -48,7 +48,7 @@ public class GetTemplateContentTest : GenericEmailTemplatesTest
     }
 
     [Test]
-    public async Task ShouldReturnBadRequestWhenOnlySkeletonExists()
+    public async Task ShouldReturnNotFoundWhenOnlySkeletonExists()
     {
         // Given: An admin user and a skeleton (no file)
         await AuthenticateAsNewAdmin();
@@ -59,10 +59,10 @@ public class GetTemplateContentTest : GenericEmailTemplatesTest
         Guid templateId = createResponse.TemplateId;
 
         // When: Getting the content
-        // Then: Should return BadRequest with TemplateNotFound error because S3 file doesn't exist
-        await PerformCallAndExpectError(
+        // Then: Should return NotFound because S3 file doesn't exist
+        await PerformCallAndExpectStatusCode(
             () => InvokeGetTemplateContent(templateId.ToString()),
-            EmailTemplateErrors.TemplateNotFound);
+            HttpStatusCode.NotFound);
     }
 
     [Test]
@@ -92,15 +92,15 @@ public class GetTemplateContentTest : GenericEmailTemplatesTest
     }
 
     [Test]
-    public async Task ShouldReturnBadRequestWhenTemplateNotFound()
+    public async Task ShouldReturnNotFoundWhenTemplateNotFound()
     {
         // Given: An admin user
         await AuthenticateAsNewAdmin();
 
         // When: Getting contents of a non-existent template
         // Then
-        await PerformCallAndExpectError(
+        await PerformCallAndExpectStatusCode(
             () => InvokeGetTemplateContent(Guid.NewGuid().ToString()),
-            EmailTemplateErrors.TemplateNotFound);
+            HttpStatusCode.NotFound);
     }
 }

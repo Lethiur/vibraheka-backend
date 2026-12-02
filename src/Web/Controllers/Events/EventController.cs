@@ -3,9 +3,11 @@ using Microsoft.AspNetCore.Mvc;
 using VibraHeka.Application.Catalog.Commands.AdminActivateProduct;
 using VibraHeka.Application.Catalog.Commands.AdminDeactivateProduct;
 using VibraHeka.Application.Events.Commands.AdminCreateEvent;
+using VibraHeka.Application.Events.Commands.AdminDeleteEvent;
 using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
 using VibraHeka.Domain.Events.Entities;
+using VibraHeka.Domain.Events.Errors;
 using VibraHeka.Web.Events;
 
 namespace VibraHeka.Web.Controllers.Events;
@@ -91,5 +93,24 @@ public class EventController(IMediator mediator, EventMapper mapper) : IEventsCo
         }
         return NoContent();
     }
-    
+
+    /// <summary>
+    /// Deletes an event by its unique identifier.
+    /// </summary>
+    public override async Task<IActionResult> DeleteEvent(Guid eventId, CancellationToken cancellationToken = default)
+    {
+        Result<Unit> result = await mediator.Send(new AdminDeleteEventCommand(eventId.ToString()), cancellationToken);
+
+        if (result.IsFailure)
+        {
+            if (result.Error == EventErrors.EventNotFound)
+            {
+                return NotFound();
+            }
+
+            return BadRequest(new BadRequestResponse { ErrorCode = result.Error });
+        }
+
+        return NoContent();
+    }
 }

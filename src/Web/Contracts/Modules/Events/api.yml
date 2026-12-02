@@ -104,4 +104,32 @@ paths:
           description: Unauthorized. The user is not authenticated.
         403:
           description: Forbidden. The user does not have permission to change the visibility of the event.
+  /admin/{eventId}:
+    delete:
+      tags:
+        - AdminEvents
+      description: Deletes an event by its unique identifier.
+      operationId: deleteEvent
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Event deleted successfully.
+        '400':
+          description: Bad request due to invalid event identifier.
+          content:
+            application/json:
+              schema:
+                $ref: '../Common/Response/BadRequestResponse.yml'
+        401:
+          description: Unauthorized. The user is not authenticated.
+        403:
+          description: Forbidden. The user does not have permission to delete the event.
+        '404':
+          description: Event not found.
         

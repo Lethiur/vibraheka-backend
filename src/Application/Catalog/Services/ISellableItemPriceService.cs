@@ -7,5 +7,6 @@ public interface ISellableItemPriceService
 {
     Task<Result<IEnumerable<ITransactionalWriteOperation>>> CreateTransactionToDisableAllPricesAsync(
         string sellableItemId,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        string? excludePriceId = null);
 }

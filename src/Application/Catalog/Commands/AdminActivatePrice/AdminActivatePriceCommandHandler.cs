@@ -18,11 +18,20 @@ public class AdminActivatePriceCommandHandler(
             request.SellableItemPriceID);
 
         TransactionalWriteBatch productCreationBatch = new(Guid.NewGuid().ToString());
-        await sellableItemPriceService
-            .CreateTransactionToDisableAllPricesAsync(request.SellableItemID, cancellationToken)
-            .Tap(productCreationBatch.AddRange);
+        Result<IEnumerable<ITransactionalWriteOperation>> disableResult = await sellableItemPriceService
+            .CreateTransactionToDisableAllPricesAsync(
+                request.SellableItemID,
+                cancellationToken,
+                excludePriceId: request.SellableItemPriceID);
 
-        logger.LogInformation("Created transaction to disable all prices for SellableItemID {SellableItemID}",
+        if (disableResult.IsFailure)
+        {
+            return Result.Failure<Unit>(disableResult.Error);
+        }
+
+        productCreationBatch.AddRange(disableResult.Value);
+
+        logger.LogInformation("Created transaction to disable all other active prices for SellableItemID {SellableItemID}",
             request.SellableItemID);
 
         ITransactionalWriteOperation transactionalWriteOperation = sellableItemPriceWritePort.ActivatePrice(request.SellableItemPriceID);

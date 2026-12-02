@@ -8,7 +8,9 @@ using Infrastructure.Persistence.Events.Models;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using VibraHeka.Domain.Events.Entities;
+using VibraHeka.Domain.Events.Errors;
 using VibraHeka.Infrastructure;
+using VibraHeka.Infrastructure.Exceptions;
 using VibraHeka.Infrastructure.Persistence.Repository;
 
 namespace Infrastructure.Persistence.Events.Repositories;
@@ -78,5 +80,19 @@ public class EventRepository(
         };
 
         return ScanWithFilterAsync(filter, cancellationToken).Map(list => list.Select(mapper.ToDomain).ToList());
+    }
+
+    public Task<Result<EventEntity>> GetEventByIdAsync(string eventId, CancellationToken cancellationToken)
+    {
+        return FindByID(eventId, cancellationToken)
+            .Map(mapper.ToDomain)
+            .MapError(error => error == GenericPersistenceErrors.NoRecordsFound ? EventErrors.EventNotFound : error);
+    }
+
+    public Task<Result<Unit>> DeleteEventAsync(string eventId, CancellationToken cancellationToken)
+    {
+        return FindByID(eventId, cancellationToken)
+            .MapError(error => error == GenericPersistenceErrors.NoRecordsFound ? EventErrors.EventNotFound : error)
+            .Bind(model => Delete(model, cancellationToken));
     }
 }

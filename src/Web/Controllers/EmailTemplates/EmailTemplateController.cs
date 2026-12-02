@@ -38,8 +38,19 @@ public partial class EmailTemplateController(
             LogFailedToGetAllTemplatesBecauseError(logger, result.Error);
             return new BadRequestObjectResult(new BadRequestResponse { ErrorCode = result.Error });
         }
+        
+        List<SimpleEmailTemplateDTO> templates = [];
+        foreach (EmailEntity entity in result.Value)
+        {
+            if (!Guid.TryParse(entity.ID, out _))
+            {
+                logger.LogWarning("Skipping email template '{TemplateName}' with non-GUID ID '{TemplateId}'", entity.Name, entity.ID);
+                continue;
+            }
+            templates.Add(mapper.ToDTO(entity));
+        }
 
-        return new OkObjectResult(new GetTemplatesResponse { Templates = [.. result.Value.Select(mapper.ToDTO)] });
+        return new OkObjectResult(new GetTemplatesResponse { Templates = templates });
     }
 
     /// <summary>

@@ -1,4 +1,5 @@
-﻿using CSharpFunctionalExtensions;
+﻿using System.Security.Cryptography;
+using CSharpFunctionalExtensions;
 using Microsoft.Extensions.Logging;
 using NMoneys;
 using VibraHeka.Domain.Catalog.Enums;
@@ -19,13 +20,19 @@ public class AdminCreateEventCommandHandler(
     IRegisterSellableItemPort sellableItemPort,
     ILogger<AdminCreateEventCommandHandler> logger) : IRequestHandler<AdminCreateEventCommand, Result<string>>
 {
+    private const int MaxZoomPasswordLength = 10;
+    private const string PasswordAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+
+    private static string GenerateZoomPassword() =>
+        RandomNumberGenerator.GetString(PasswordAlphabet, MaxZoomPasswordLength);
+
     public async Task<Result<string>> Handle(AdminCreateEventCommand request, CancellationToken cancellationToken)
     {
         CreateEventModel model = new()
         {
             Name = request.EventName,
             Duration = request.Duration,
-            EventPassword = Guid.NewGuid().ToString(),
+            EventPassword = GenerateZoomPassword(),
             EventTimezone = request.EventTimezone,
             StartDate = request.EventDate
         };
