@@ -7,7 +7,9 @@ using Infrastructure.Persistence.Catalog.Models;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using VibraHeka.Domain.Catalog.Entities;
+using VibraHeka.Domain.Catalog.Errors;
 using VibraHeka.Infrastructure;
+using VibraHeka.Infrastructure.Exceptions;
 using VibraHeka.Infrastructure.Persistence.Repository;
 
 namespace Infrastructure.Persistence.Catalog.Repositories;
@@ -22,22 +24,26 @@ public class SubscriptionPlanRepository(
     public Task<Result<Unit>> DeActivateSubscriptionPlanAsync(string subscriptionPlanId,
         CancellationToken cancellationToken)
     {
-        Dictionary<string, AttributeValue> key = new()
-        {
-            { nameof(SubscriptionPlanDBModel.SubscriptionPlanID), new AttributeValue { S = subscriptionPlanId } }
-        };
-
-        DynamoExpression update = new()
-        {
-            Expression = "set #status = :status",
-            AttributeNames = { ["#status"] = "IsActive" },
-            AttributeValues = { { ":status", new AttributeValue { N = "0" } } }
-        };
-
-        return UpdateAsync(key, update, null, cancellationToken);
+        return UpdateVisibilityAsync(subscriptionPlanId, isActive: false, cancellationToken);
     }
 
     public Task<Result<Unit>> ActivateSubscriptionPlanAsync(string subscriptionPlanId,
+        CancellationToken cancellationToken)
+    {
+        return UpdateVisibilityAsync(subscriptionPlanId, isActive: true, cancellationToken);
+    }
+
+    public Task<Result<IEnumerable<SubscriptionPlanEntity>>> GetAllAsync(CancellationToken cancellationToken)
+    {
+        return GetAll(cancellationToken).Map(models => models.Select(mapper.ToDomain));
+    }
+
+    public Task<Result<SubscriptionPlanEntity>> SaveSubscriptionPlanAsync(SubscriptionPlanEntity entity, CancellationToken cancellationToken)
+    {
+        return Save(mapper.FromDomain(entity), cancellationToken).Map(_ => entity);
+    }
+
+    private Task<Result<Unit>> UpdateVisibilityAsync(string subscriptionPlanId, bool isActive,
         CancellationToken cancellationToken)
     {
         Dictionary<string, AttributeValue> key = new()
@@ -49,19 +55,19 @@ public class SubscriptionPlanRepository(
         {
             Expression = "set #status = :status",
             AttributeNames = { ["#status"] = "IsActive" },
-            AttributeValues = { { ":status", new AttributeValue { N = "1" } } }
+            AttributeValues = { { ":status", new AttributeValue { N = isActive ? "1" : "0" } } }
         };
 
-        return UpdateAsync(key, update, null, cancellationToken);
-    }
+        DynamoExpression condition = new()
+        {
+            Expression = "attribute_exists(#pk)",
+            AttributeNames = { ["#pk"] = nameof(SubscriptionPlanDBModel.SubscriptionPlanID) }
+        };
 
-    public async Task<Result<IEnumerable<SubscriptionPlanEntity>>> GetAllAsync(CancellationToken cancellationToken)
-    {
-        return await GetAll(cancellationToken).Map(models => models.Select(mapper.ToDomain));
-    }
-
-    public Task<Result<SubscriptionPlanEntity>> SaveSubscriptionPlanAsync(SubscriptionPlanEntity entity, CancellationToken cancellationToken)
-    {
-        return Save(mapper.FromDomain(entity), cancellationToken).Map(_ => entity);
+        return UpdateAsync(key, update, condition, cancellationToken)
+            .MapError(error => error is GenericPersistenceErrors.ConditionalCheckFailed
+                or GenericPersistenceErrors.NoRecordsFound
+                ? CatalogErrors.SubscriptionPlanNotFound
+                : error);
     }
 }

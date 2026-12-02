@@ -34,6 +34,11 @@ public class SubscriptionPlanController(IMediator mediator, SubscriptionPlanMapp
 
         if (result.IsFailure)
         {
+            if (result.Error is CatalogErrors.SubscriptionPlanNotFound or CatalogErrors.SellableItemNotFound)
+            {
+                return NotFound();
+            }
+
             return BadRequest(new BadRequestResponse { ErrorCode = result.Error });
         }
 
@@ -62,6 +67,11 @@ public class SubscriptionPlanController(IMediator mediator, SubscriptionPlanMapp
 
         if (result.IsFailure)
         {
+            if (result.Error is CatalogErrors.SubscriptionPlanNotFound or CatalogErrors.SellableItemNotFound)
+            {
+                return NotFound();
+            }
+
             return BadRequest(new BadRequestResponse { ErrorCode = result.Error });
         }
 
@@ -78,21 +88,17 @@ public class SubscriptionPlanController(IMediator mediator, SubscriptionPlanMapp
         ModifySubscriptionPlanVisibilityRequest body,
         CancellationToken cancellationToken = default)
     {
-        Result<Unit> result;
-        if (body.Visible)
-        {
-            AdminActivateProductCommand command = new(ProductType.SubscriptionPlan, body.SubscriptionPlanId.ToString());
-            result = await mediator.Send(command, cancellationToken);
-        }
-        else
-        {
-            AdminDeActivateProductCommand command = new(ProductType.SubscriptionPlan, body.SubscriptionPlanId.ToString());
-            result = await mediator.Send(command, cancellationToken);
-        }
+        Result<Unit> result = body.Visible
+            ? await mediator.Send(
+                new AdminActivateProductCommand(ProductType.SubscriptionPlan, body.SubscriptionPlanId.ToString()),
+                cancellationToken)
+            : await mediator.Send(
+                new AdminDeActivateProductCommand(ProductType.SubscriptionPlan, body.SubscriptionPlanId.ToString()),
+                cancellationToken);
 
         if (result.IsFailure)
         {
-            if (result.Error == RecordingErrors.NotFound)
+            if (result.Error == CatalogErrors.SubscriptionPlanNotFound)
             {
                 return NotFound();
             }
