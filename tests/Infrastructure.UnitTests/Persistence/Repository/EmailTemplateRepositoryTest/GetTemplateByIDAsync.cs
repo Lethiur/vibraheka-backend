@@ -17,10 +17,10 @@ public class GetTemplateByIDAsync : GenericEmailTemplateRepositoryTest
     public async Task ShouldReturnEmailTemplateWhenExists()
     {
         // Given: A valid template ID and a template in DynamoDB
-        const string templateId = "welcome-template";
-        EmailTemplateDBModel template = new() { TemplateID = templateId, Path = "Welcome" };
+        Guid templateId = Guid.NewGuid();
+        EmailTemplateDBModel template = new() { TemplateID = templateId.ToString(), Path = "Welcome" };
 
-        _contextMock.Setup(x => x.LoadAsync<EmailTemplateDBModel>(templateId, None))
+        _contextMock.Setup(x => x.LoadAsync<EmailTemplateDBModel>(templateId.ToString(), None))
             .ReturnsAsync(template);
 
         // When: Retrieving the template
@@ -29,7 +29,7 @@ public class GetTemplateByIDAsync : GenericEmailTemplateRepositoryTest
         // Then: Should return success with the template
         Assert.That(result.IsSuccess, Is.True);
         Assert.That(result.Value.ID, Is.EqualTo(template.TemplateID));
-        _contextMock.Verify(x => x.LoadAsync<EmailTemplateDBModel>(templateId, None), Times.Once);
+        _contextMock.Verify(x => x.LoadAsync<EmailTemplateDBModel>(templateId.ToString(), None), Times.Once);
     }
 
     [Test]
@@ -37,8 +37,8 @@ public class GetTemplateByIDAsync : GenericEmailTemplateRepositoryTest
     public async Task ShouldFailureWithNullWhenNotFound()
     {
         // Given: An ID that is not in DynamoDB
-        const string templateId = "missing-template";
-        _contextMock.Setup(x => x.LoadAsync<EmailTemplateDBModel>(templateId, None))
+        Guid templateId = Guid.NewGuid();
+        _contextMock.Setup(x => x.LoadAsync<EmailTemplateDBModel>(templateId.ToString(), None))
             .ReturnsAsync((EmailTemplateDBModel)null!);
 
         // When: Retrieving the template
@@ -54,8 +54,8 @@ public class GetTemplateByIDAsync : GenericEmailTemplateRepositoryTest
     public async Task ShouldReturnFailureWhenExceptionOccurs()
     {
         // Given: A database error
-        const string templateId = "any-id";
-        _contextMock.Setup(x => x.LoadAsync<EmailTemplateDBModel>(templateId, None))
+        Guid templateId = Guid.NewGuid();
+        _contextMock.Setup(x => x.LoadAsync<EmailTemplateDBModel>(templateId.ToString(), None))
             .ThrowsAsync(new Exception("DynamoDB error"));
 
         // When: Retrieving the template

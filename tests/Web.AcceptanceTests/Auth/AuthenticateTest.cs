@@ -1,52 +1,39 @@
 ﻿using System.ComponentModel;
-using System.Net;
-using System.Net.Http.Json;
-using Bogus;
 using NUnit.Framework;
 using VibraHeka.Application.Common.Exceptions;
-using VibraHeka.Application.Users.Commands.AuthenticateUsers;
-using VibraHeka.Domain.Entities;
-using VibraHeka.Domain.Models.Results;
-using VibraHeka.Web.AcceptanceTests.Generic;
+using VibraHeka.Web.Authentication;
 
 namespace VibraHeka.Web.AcceptanceTests.Auth;
 
 [TestFixture]
-public class AuthenticateTest : GenericAcceptanceTest<VibraHekaProgram>
+public class AuthenticateTest : GenericAuthAcceptanceTest
 {
-    private const string DefaultPassword = "Password123@";
-
     [Test]
     public async Task ShouldAuthenticateAConfirmedUser()
     {
         // Given: A registered and confirmed user
 
         string email = TheFaker.Internet.Email();
-        await RegisterAndConfirmUser(TheFaker.Person.FullName, email, ThePassword);
+        await RegisterAndConfirmUser(email, ThePassword);
 
         // When: The user is authenticated
-        AuthenticateUserCommand command = new(email, ThePassword);
-        HttpResponseMessage response = await Client.PostAsJsonAsync("/api/v1/auth/authenticate", command);
+        AuthenticateUserResponse token = await AuthenticateAsNewUser();
 
         // Then: Should return a JWT token
-        ResponseEntity token = await response.GetAsResponseEntityAndContentAs<AuthenticationResult>();
-        AuthenticationResult? result = token.GetContentAs<AuthenticationResult>();
-        Assert.That(token.Success, Is.True);
-        Assert.That(result, Is.Not.Null);
-        Assert.That(result!.UserID, Is.Not.Null.And.Not.Empty);
-        Assert.That(result.AccessToken, Is.Not.Null.And.Not.Empty);
-        Assert.That(result.RefreshToken, Is.Not.Null.And.Not.Empty);
-        Assert.That(result!.Role, Is.EqualTo(UserRole.User));
+        Assert.That(token, Is.Not.Null);
+        Assert.That(token.AccessToken, Is.Not.Null.And.Not.Empty);
+        Assert.That(token.RefreshToken, Is.Not.Null.And.Not.Empty);
+        Assert.That(token.Role, Is.EqualTo(UserRole.User));
     }
 
 
     #region Validation Tests
 
     // === EMAIL VALIDATION TESTS ===
-    [TestCase("", DefaultPassword, UserErrors.InvalidEmail)]
-    [TestCase(null, DefaultPassword, UserErrors.InvalidEmail)]
-    [TestCase("   ", DefaultPassword, UserErrors.InvalidEmail)]
-    [TestCase("invalid-email", DefaultPassword, UserErrors.InvalidEmail)]
+    [TestCase("", ThePassword, UserErrors.InvalidEmail)]
+    [TestCase(null, ThePassword, UserErrors.InvalidEmail)]
+    [TestCase("   ", ThePassword, UserErrors.InvalidEmail)]
+    [TestCase("invalid-email", ThePassword, UserErrors.InvalidEmail)]
 
     // === PASSWORD VALIDATION TESTS ===
     [TestCase("test@example.com", "", UserErrors.InvalidPassword)]
@@ -57,17 +44,11 @@ public class AuthenticateTest : GenericAcceptanceTest<VibraHekaProgram>
         string expectedErrorKeyword)
     {
         // Given: A command with invalid format data
-        AuthenticateUserCommand command = new(email!, password!);
-
+        AuthenticateUserRequest request = new() {Email = email!, Password = password!};
+        
         // When: The client is invoked
-        HttpResponseMessage response = await Client.PostAsJsonAsync("/api/v1/auth/authenticate", command);
-
         // Then: Should return BadRequest due to Validator
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-
-        // And: Check error code
-        ResponseEntity responseObject = await response.GetAsResponseEntityAndContentAs<AuthenticationResult>();
-        Assert.That(responseObject.ErrorCode, Is.EqualTo(expectedErrorKeyword));
+        await PerformCallAndExpectError(() => InvokeAuthenticateEndpoint(request), expectedErrorKeyword);
     }
 
     #endregion
@@ -79,21 +60,14 @@ public class AuthenticateTest : GenericAcceptanceTest<VibraHekaProgram>
     public async Task ShouldReturnBadRequestWhenUserIsNotConfirmed()
     {
         // Given: A registered user but NOT confirmed
-        Faker faker = new();
-        string email = faker.Internet.Email();
-        await RegisterUser(faker.Person.FullName, email, DefaultPassword);
+        string email = TheFaker.Internet.Email();
+        await RegisterUser(email);
 
         // When: Attempting to authenticate
-        AuthenticateUserCommand authCommand = new(email, DefaultPassword);
-        HttpResponseMessage response = await Client.PostAsJsonAsync("/api/v1/auth/authenticate", authCommand);
-
         // Then: Should return BadRequest (según el default del switch en tu AuthController para UserNotConfirmed)
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest),
-            "Should return BadRequest for unconfirmed users");
-
         // And: The error code should be UserNotConfirmed (E-003)
-        ResponseEntity responseObject = await response.GetAsResponseEntity();
-        Assert.That(responseObject.ErrorCode, Is.EqualTo(UserErrors.UserNotConfirmed));
+        AuthenticateUserRequest authCommand = new() { Email = email, Password = ThePassword };
+        await PerformCallAndExpectError(() => InvokeAuthenticateEndpoint(authCommand), UserErrors.UserNotConfirmed);
     }
 
 
@@ -102,16 +76,11 @@ public class AuthenticateTest : GenericAcceptanceTest<VibraHekaProgram>
     public async Task ShouldReturnNotFoundWhenUserDoesNotExist()
     {
         // Given: A non-existent user
-        AuthenticateUserCommand command = new("ghost@nonexistent.com", DefaultPassword);
+        AuthenticateUserRequest command = new() { Email = "ghost@nonexistent.com", Password = ThePassword };
 
         // When: Attempting to authenticate
-        HttpResponseMessage response = await Client.PostAsJsonAsync("/api/v1/auth/authenticate", command);
-
-        // Then: Should return NotFound 
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
-
-        ResponseEntity responseObject = await response.GetAsResponseEntityAndContentAs<AuthenticationResult>();
-        Assert.That(responseObject.ErrorCode, Is.EqualTo(UserErrors.UserNotFound));
+        // Then: Should return NotFound
+        await PerformCallAndExpectError(() => InvokeAuthenticateEndpoint(command), UserErrors.UserNotFound);
     }
 
     [Test]
@@ -119,19 +88,12 @@ public class AuthenticateTest : GenericAcceptanceTest<VibraHekaProgram>
     public async Task ShouldReturnNotFoundWhenPasswordIsIncorrect()
     {
         // Given: A registered user
-        Faker faker = new();
-        string email = faker.Internet.Email();
-        await RegisterAndConfirmUser(faker.Person.FullName, email, DefaultPassword);
+        string email = TheFaker.Internet.Email();
+        await RegisterAndConfirmUser(email);
 
         // When: Authenticating with wrong password
-        AuthenticateUserCommand command = new(email, "WrongPassword123!");
-        HttpResponseMessage response = await Client.PostAsJsonAsync("/api/v1/auth/authenticate", command);
-
-        // Then: Should return NotFound (según el switch en tu AuthController para InvalidPassword)
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
-
-        ResponseEntity responseObject = await response.GetAsResponseEntity();
-        Assert.That(responseObject.ErrorCode, Is.EqualTo(UserErrors.InvalidPassword));
+        AuthenticateUserRequest command = new() { Email = email, Password = "WrongPassword123!" };
+        await PerformCallAndExpectError(() => InvokeAuthenticateEndpoint(command), UserErrors.NotAuthorized);
     }
 
     #endregion

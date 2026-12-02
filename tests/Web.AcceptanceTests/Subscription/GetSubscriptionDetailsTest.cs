@@ -1,9 +1,7 @@
 using System.Net;
 using NUnit.Framework;
-using VibraHeka.Domain.Entities;
 using VibraHeka.Domain.Exceptions;
-using VibraHeka.Web.AcceptanceTests.Generic;
-using VibraHeka.Web.Entities;
+using VibraHeka.Web.Subscriptions;
 
 namespace VibraHeka.Web.AcceptanceTests.Subscription;
 
@@ -14,51 +12,37 @@ public class GetSubscriptionDetailsTest : GenericSubscriptionAcceptanceTest
     public async Task ShouldReturnUnauthorizedWhenNotAuthenticated()
     {
         // Given: no authenticated user.
-        Client.DefaultRequestHeaders.Remove("Authorization");
+        RemoveAuthHeader();
 
         // When: requesting subscription details.
-        HttpResponseMessage response = await Client.GetAsync("/api/v1/subscriptions");
-
         // Then: endpoint returns unauthorized.
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        await PerformCallAndExpectStatusCode(InvokeGetSubscriptionDetails, HttpStatusCode.Unauthorized);
     }
 
     [Test]
     public async Task ShouldReturnBadRequestWhenUserHasNoSubscription()
     {
         // Given: an authenticated user without subscription rows.
-        await AuthenticateAsConfirmedUser();
+        await AuthenticateAsNewUser();
 
         // When: requesting current subscription details.
-        HttpResponseMessage response = await Client.GetAsync("/api/v1/subscriptions");
-
         // Then: error mapping should be NoSubscriptionFound.
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-        ResponseEntity entity = await response.GetAsResponseEntity();
-        Assert.That(entity.Success, Is.False);
-        Assert.That(entity.ErrorCode, Is.EqualTo(SubscriptionErrors.NoSubscriptionFound));
+        await PerformCallAndExpectError(
+            InvokeGetSubscriptionDetails,
+            SubscriptionErrors.NoSubscriptionFound);
     }
 
     [Test]
     public async Task ShouldReturnSubscriptionDetailsWhenSubscriptionExists()
     {
         // Given: an authenticated user that already started the subscription flow.
-        await AuthenticateAsConfirmedUser();
-        HttpResponseMessage subscribeResponse = await Client.PutAsync("/api/v1/subscriptions", null);
-        Assert.That(subscribeResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        await AuthenticateAsNewUser();
+        await PerformSubscribe();
 
         // When: requesting subscription details.
-        HttpResponseMessage response = await Client.GetAsync("/api/v1/subscriptions");
-
         // Then: the details DTO should be returned successfully.
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-
-        ResponseEntity entity = await response.GetAsResponseEntityAndContentAs<SubscriptionDetailsDTO>();
-        SubscriptionDetailsDTO? details = entity.GetContentAs<SubscriptionDetailsDTO>();
-
-        Assert.That(entity.Success, Is.True);
-        Assert.That(details, Is.Not.Null);
-        Assert.That(details!.CheckoutSessionUrl, Is.Not.Null.And.Not.Empty);
-        Assert.That(details.CheckoutSessionExpiresAt, Is.GreaterThan(DateTimeOffset.UtcNow.AddHours(-1)));
+        SubscriptionDetailsResponse entity = await PerformGetSubscriptionDetails();
+        Assert.That(entity.CheckoutSessionUrl, Is.Not.Null.And.Not.Empty);
+        Assert.That(entity.CheckoutSessionExpiresAt, Is.GreaterThan(DateTimeOffset.UtcNow.AddHours(-1)));
     }
 }

@@ -1,13 +1,12 @@
 using CSharpFunctionalExtensions;
 using Microsoft.Extensions.Logging;
 using NMoneys;
-using VibraHeka.Application.Recordings.Commnands.AdminAddRecording;
-using VibraHeka.Application.Recordings.Entities;
+using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Ports.In;
+using VibraHeka.Domain.Catalog.Ports.Out;
 using VibraHeka.Domain.Common.Interfaces;
-using VibraHeka.Domain.Recordings.Ports.Out;
 
 namespace VibraHeka.Application.Catalog.Commands.AdminAddRecording;
 
@@ -51,7 +50,7 @@ public sealed class AdminAddRecordingCommandHandler(
 
         Result<Unit> productRegistrationResult =
             await SellableItemPort.RegisterSellableItemAsync(entity, new Money(request.Price, request.CurrencyCode),
-                PriceKind.OneTime, cancellationToken);
+                PriceKind.OneTime, null, cancellationToken);
 
         if (productRegistrationResult.IsFailure)
         {

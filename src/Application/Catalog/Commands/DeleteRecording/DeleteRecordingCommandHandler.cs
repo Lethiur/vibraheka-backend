@@ -1,9 +1,10 @@
 ﻿using CSharpFunctionalExtensions;
 using Microsoft.Extensions.Logging;
 using VibraHeka.Domain.Catalog.Entities;
-using VibraHeka.Domain.Recordings.Ports.Out;
+using VibraHeka.Domain.Catalog.Errors;
+using VibraHeka.Domain.Catalog.Ports.Out;
 
-namespace VibraHeka.Application.Recordings.Commnands.DeleteRecording;
+namespace VibraHeka.Application.Catalog.Commands.DeleteRecording;
 
 public class DeleteRecordingCommandHandler(
     IRecordingRegistryPort RegistryPort,
@@ -14,6 +15,11 @@ public class DeleteRecordingCommandHandler(
     public async Task<Result<Unit>> Handle(DeleteRecordingCommand request, CancellationToken cancellationToken)
     {
         Logger.LogInformation("Deleting recording {RecordingId}", request.RecordingId);
+
+        if (request.RecordingId == Guid.Empty.ToString())
+        {
+            return Result.Failure<Unit>(RecordingErrors.InvalidRecordingId);
+        }
 
         Result<RecordingEntity> entityResult = await RegistryPort.GetByIdAsync(request.RecordingId, cancellationToken);
 
@@ -54,4 +60,3 @@ public class DeleteRecordingCommandHandler(
         return Unit.Value;
     }
 }
-

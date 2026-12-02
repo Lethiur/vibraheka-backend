@@ -1,0 +1,19 @@
+﻿type: object
+description: DTO for recording entity.
+additionalProperties: false
+properties:
+  id:
+    $ref: '../../../Common/Fields/ID.yml'
+    description: The unique identifier of the recording.
+  name:
+    type: string
+    minLength: 3
+    description: The name of the recording.
+  description:
+    type: string
+    description: A brief description of the recording.
+    minLength: 3
+  type:
+    $ref: '../Enums/RecordingType.yml#/components/schemas/RecordingType'
+  tier:
+    $ref: '../Enums/RecordingTier.yml#/components/schemas/RecordingTier'

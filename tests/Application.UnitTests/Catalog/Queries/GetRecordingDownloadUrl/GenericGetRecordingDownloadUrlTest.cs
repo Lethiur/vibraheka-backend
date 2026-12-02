@@ -1,14 +1,14 @@
 ﻿using Microsoft.Extensions.Logging;
 using Moq;
 using NUnit.Framework;
-using VibraHeka.Application.Recordings.Queries.GetRecordingDownloadUrl;
+using VibraHeka.Application.Catalog.Queries.GetRecordingDownloadUrl;
 using VibraHeka.Domain.Catalog.Entities;
-using VibraHeka.Domain.Common.Enums;
+using VibraHeka.Domain.Catalog.Enums;
+using VibraHeka.Domain.Catalog.Ports.Out;
 using VibraHeka.Domain.Common.Interfaces;
-using VibraHeka.Domain.Common.Interfaces.Orders;
-using VibraHeka.Domain.Entities;
-using VibraHeka.Domain.Recordings.Enums;
-using VibraHeka.Domain.Recordings.Ports.Out;
+using VibraHeka.Domain.Common.Interfaces.Subscription;
+using SubscriptionEntity = VibraHeka.Domain.Entities.SubscriptionEntity;
+using SubscriptionStatus = VibraHeka.Domain.Common.Enums.SubscriptionStatus;
 
 namespace VibraHeka.Application.UnitTests.Catalog.Queries.GetRecordingDownloadUrl;
 
@@ -31,6 +31,7 @@ public abstract class GenericGetRecordingDownloadUrlTest
         CurrentUserServiceMock = new Mock<ICurrentUserService>();
         SubscriptionServiceMock = new Mock<ISubscriptionService>();
         LoggerMock = new Mock<ILogger<GetRecordingDownloadUrlQueryHandler>>();
+        LoggerMock.Setup(x => x.IsEnabled(It.IsAny<LogLevel>())).Returns(true);
 
         CurrentUserServiceMock.Setup(s => s.UserId).Returns(UserId);
 

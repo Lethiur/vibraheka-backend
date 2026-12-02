@@ -11,7 +11,7 @@ public class EventAdapter(EventRepository repository) : IEventRepositoryPort
 {
     public Task<Result<EventEntity>> GetEventByIdAsync(string eventId, CancellationToken token)
     {
-        throw new NotImplementedException();
+        return repository.GetEventByIdAsync(eventId, token);
     }
 
     public Task<Result<EventEntity>> SaveEventAsync(EventEntity eventEntity, CancellationToken token)
@@ -36,7 +36,7 @@ public class EventAdapter(EventRepository repository) : IEventRepositoryPort
 
     public Task<Result<Unit>> DeleteEventAsync(string eventId, CancellationToken token)
     {
-        throw new NotImplementedException();
+        return repository.DeleteEventAsync(eventId, token);
     }
 
     public Task<Result<UserEventRegistration>> RegisterAttendeeAsync(RegisterAttendeeModel model, CancellationToken token)

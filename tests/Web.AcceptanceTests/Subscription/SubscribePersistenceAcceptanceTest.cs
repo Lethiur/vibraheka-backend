@@ -1,9 +1,8 @@
-﻿using System.Net;
-using CSharpFunctionalExtensions;
+﻿using CSharpFunctionalExtensions;
 using NUnit.Framework;
 using VibraHeka.Domain.Commerce.Enums;
 using VibraHeka.Domain.Common.Enums;
-using VibraHeka.Domain.Common.Interfaces.Orders;
+using VibraHeka.Domain.Common.Interfaces.Subscription;
 using VibraHeka.Domain.Common.Interfaces.User;
 using VibraHeka.Domain.Entities;
 using VibraHeka.Infrastructure.Entities;
@@ -17,35 +16,36 @@ public class SubscribePersistenceAcceptanceTest : GenericSubscriptionAcceptanceT
     public async Task ShouldPersistSubscriptionInDynamoDbWithExpectedFieldsWhenUserSubscribes()
     {
         // Given: a confirmed and authenticated user.
-        Domain.Models.Results.AuthenticationResult authResult = await AuthenticateAsConfirmedUser();
+        await AuthenticateAsNewUser();
         IUserRepository userRepository = GetObjectFromFactory<IUserRepository>();
         StripeConfig stripeConfig = GetObjectFromFactory<StripeConfig>();
-
+        
+        string userID = GetuserID().ToString();
+        
         Result<UserEntity> userBeforeSubscriptionResult =
-            await userRepository.GetByIdAsync(authResult.UserID, CancellationToken.None);
+            await userRepository.GetByIdAsync(userID, CancellationToken.None);
         Assert.That(userBeforeSubscriptionResult.IsSuccess, Is.True);
         UserEntity userBeforeSubscription = userBeforeSubscriptionResult.Value;
 
         // When: the user starts the subscription flow.
-        HttpResponseMessage subscribeResponse = await Client.PutAsync("/api/v1/subscriptions", null);
+        await PerformSubscribe();
 
         // Then: the API call should succeed.
-        Assert.That(subscribeResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         // And: the subscription persisted in DynamoDB should match expected values.
         ISubscriptionRepository subscriptionRepository = GetObjectFromFactory<ISubscriptionRepository>();
         Result<SubscriptionEntity> subscriptionResult =
-            await subscriptionRepository.GetSubscriptionDetailsForUser(authResult.UserID, CancellationToken.None);
+            await subscriptionRepository.GetSubscriptionDetailsForUser(userID, CancellationToken.None);
 
         Assert.That(subscriptionResult.IsSuccess, Is.True);
         SubscriptionEntity subscription = subscriptionResult.Value;
 
         Result<UserEntity> userAfterSubscriptionResult =
-            await userRepository.GetByIdAsync(authResult.UserID, CancellationToken.None);
+            await userRepository.GetByIdAsync(userID, CancellationToken.None);
         Assert.That(userAfterSubscriptionResult.IsSuccess, Is.True);
         UserEntity userAfterSubscription = userAfterSubscriptionResult.Value;
 
-        Assert.That(subscription.UserID, Is.EqualTo(authResult.UserID));
+        Assert.That(subscription.UserID, Is.EqualTo(userID));
         Assert.That(subscription.ExternalCustomerID, Is.EqualTo(userAfterSubscription.CustomerID));
         Assert.That(subscription.ExternalCustomerID, Is.Not.Empty);
         Assert.That(subscription.ExternalSubscriptionItemID, Is.EqualTo(stripeConfig.SubscriptionID));

@@ -1,5 +1,4 @@
-﻿using System.Reflection;
-using Amazon.DynamoDBv2;
+﻿using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.DataModel;
 using Amazon.DynamoDBv2.DocumentModel;
 using Amazon.DynamoDBv2.Model;
@@ -218,9 +217,16 @@ public abstract class GenericDynamoRepository<T>(
                 request.ExpressionAttributeValues[kv.Key] = kv.Value;
         }
 
-        UpdateItemResponse updateItemResponse = await client.UpdateItemAsync(request, cancellationToken: token);
+        try
+        {
+            UpdateItemResponse updateItemResponse = await client.UpdateItemAsync(request, cancellationToken: token);
 
-        return Result.Success(Unit.Value);
+            return Result.Success(Unit.Value);
+        }
+        catch (Exception e)
+        {
+            return Result.Failure<Unit>(HandleError(e));
+        }
     }
 
     /// <summary>

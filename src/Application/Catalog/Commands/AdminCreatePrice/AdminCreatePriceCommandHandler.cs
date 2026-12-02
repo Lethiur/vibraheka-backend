@@ -1,3 +1,4 @@
+using System.Globalization;
 using CSharpFunctionalExtensions;
 using Microsoft.Extensions.Logging;
 using NMoneys;
@@ -36,7 +37,7 @@ public class AdminCreatePriceCommandHandler(
         SellableItemPriceEntity sellableItemPriceEntity = new()
         {
             SellableItemPriceID = Guid.NewGuid().ToString(),
-            Amount = new Money(request.Price, request.Currency),
+            Amount = new Money(decimal.Parse(request.Price.ToString(CultureInfo.InvariantCulture)), request.Currency),
             SellableItemID = request.SellableItemID,
             BillingInterval = request.Interval,
             IsActive = request.SetToActive,
@@ -63,6 +64,6 @@ public class AdminCreatePriceCommandHandler(
         sellableItemPriceEntity.ExternalPriceID = gatewayResponse.ProductGatewayPriceID;
         productCreationBatch.Add(sellableItemPriceWritePort.CreateSellableItemPrice(sellableItemPriceEntity));
 
-        return await writeStore.CommitAsync(productCreationBatch, cancellationToken).Map((_) => sellableItemPriceEntity.SellableItemPriceID);
+        return await writeStore.CommitAsync(productCreationBatch, cancellationToken).Map(_ => sellableItemPriceEntity.SellableItemPriceID);
     }
 }

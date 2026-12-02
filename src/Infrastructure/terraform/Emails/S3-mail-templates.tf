@@ -48,6 +48,17 @@ resource "aws_s3_bucket_policy" "VH_email_templates_public_read_objects" {
   })
 }
 
+resource "aws_s3_bucket_cors_configuration" "VH_email_templates_cors" {
+  bucket = aws_s3_bucket.VH_email_templates.id
+
+  cors_rule {
+    allowed_headers = ["*"]
+    allowed_methods = ["GET", "HEAD"]
+    allowed_origins = ["*"]
+    expose_headers  = []
+  }
+}
+
 output "s3_email_templates_bucket_name" {
   value = aws_s3_bucket.VH_email_templates.bucket
 }

@@ -1,66 +1,42 @@
-using System.Net.Http.Headers;
-using CSharpFunctionalExtensions;
-using VibraHeka.Domain.Commerce.Enums;
-using VibraHeka.Domain.Common.Enums;
-using VibraHeka.Domain.Common.Interfaces.Orders;
-using VibraHeka.Domain.Entities;
-using VibraHeka.Domain.Models.Results;
-using VibraHeka.Infrastructure.Entities;
+using System.Net;
+using VibraHeka.Web.Subscriptions;
 using VibraHeka.Web.AcceptanceTests.Generic;
 
 namespace VibraHeka.Web.AcceptanceTests.Subscription;
 
 public abstract class GenericSubscriptionAcceptanceTest : GenericAcceptanceTest<VibraHekaProgram>
 {
-    protected async Task<AuthenticationResult> AuthenticateAsConfirmedUser()
-    {
-        // Given
-        string email = TheFaker.Internet.Email();
-        string username = TheFaker.Person.FullName;
-        await RegisterAndConfirmUser(username, email, ThePassword);
+    protected const string SubscriptionsEndpoint = "/api/v1/subscriptions";
+    protected const string ReactivateSubscriptionEndpoint = "/api/v1/subscriptions/reactivate";
+    protected const string SubscriptionPortalEndpoint = "/api/v1/subscriptions/details";
 
-        // When
-        AuthenticationResult authResult = await AuthenticateUser(email, ThePassword);
+    protected Task<HttpResponseMessage> InvokeSubscribe() =>
+        Client.PutAsync(SubscriptionsEndpoint, null);
 
-        // Then
-        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authResult.AccessToken);
-        return authResult;
-    }
+    protected Task<HttpResponseMessage> InvokeGetSubscriptionDetails() =>
+        Client.GetAsync(SubscriptionsEndpoint);
 
-    protected async Task<Result<SubscriptionEntity>> SeedSubscriptionForUser(
-        string userId,
-        SubscriptionStatus subscriptionStatus,
-        OrderStatus orderStatus,
-        DateTimeOffset? startDate = null)
-    {
-        // Given: a subscription entity prepared with a specific state combination.
-        ISubscriptionRepository subscriptionRepository = GetObjectFromFactory<ISubscriptionRepository>();
-        StripeConfig stripeConfig = GetObjectFromFactory<StripeConfig>();
+    protected Task<HttpResponseMessage> InvokeCancelSubscription() =>
+        Client.PatchAsync(SubscriptionsEndpoint, null);
 
-        SubscriptionEntity subscriptionEntity = new()
-        {
-            SubscriptionID = Guid.NewGuid().ToString(),
-            UserID = userId,
-            ExternalSubscriptionID = $"sub_test_{Guid.NewGuid():N}",
-            ExternalSubscriptionItemID = stripeConfig.SubscriptionID,
-            ExternalCustomerID = $"cus_test_{Guid.NewGuid():N}",
-            CheckoutSessionUrl = "https://checkout.stripe.com/test_session",
-            CheckoutSessionExpiresAt = DateTimeOffset.UtcNow.AddHours(1),
-            SubscriptionStatus = subscriptionStatus,
-            Status = orderStatus,
-            StartDate = startDate ?? DateTimeOffset.UtcNow.AddDays(-1),
-            EndDate = DateTimeOffset.UtcNow.AddDays(30),
-            Created = DateTime.UtcNow,
-            CreatedBy = "acceptance-test",
-            LastModified = DateTime.UtcNow,
-            LastModifiedBy = "acceptance-test"
-        };
+    protected Task<HttpResponseMessage> InvokeReactivateSubscription() =>
+        Client.PatchAsync(ReactivateSubscriptionEndpoint, null);
 
-        // When: saving it to the subscriptions table.
-        Result<SubscriptionEntity> saveResult =
-            await subscriptionRepository.SaveSubscriptionAsync(subscriptionEntity, CancellationToken.None);
+    protected Task<HttpResponseMessage> InvokeGetSubscriptionPortal() =>
+        Client.GetAsync(SubscriptionPortalEndpoint);
 
-        // Then: caller can assert whether persistence succeeded before invoking the API.
-        return saveResult;
-    }
+    protected Task<SubscriptionResponse> PerformSubscribe() =>
+        PerformCallAndRetrieveContent<SubscriptionResponse>(InvokeSubscribe);
+
+    protected Task<SubscriptionDetailsResponse> PerformGetSubscriptionDetails() =>
+        PerformCallAndRetrieveContent<SubscriptionDetailsResponse>(InvokeGetSubscriptionDetails);
+
+    protected Task PerformCancelSubscription() =>
+        PerformCallAndExpectStatusCode(InvokeCancelSubscription, HttpStatusCode.NoContent);
+
+    protected Task PerformReactivateSubscription() =>
+        PerformCallAndExpectStatusCode(InvokeReactivateSubscription, HttpStatusCode.NoContent);
+
+    protected Task<SubscriptionPortalResponse> PerformGetSubscriptionPortal() =>
+        PerformCallAndRetrieveContent<SubscriptionPortalResponse>(InvokeGetSubscriptionPortal);
 }

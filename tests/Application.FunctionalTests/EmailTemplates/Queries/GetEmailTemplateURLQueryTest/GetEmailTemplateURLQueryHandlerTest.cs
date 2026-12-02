@@ -10,13 +10,13 @@ namespace VibraHeka.Application.FunctionalTests.EmailTemplates.Queries.GetEmailT
 public class GetEmailTemplateURLQueryHandlerTest
 {
     private Mock<IEmailTemplateStorageService> _storageServiceMock = default!;
-    private GetEmailTemplateURLQueryHandler _handler = default!;
+    private GetEmailTemplateUrlQueryHandler _handler = default!;
 
     [SetUp]
     public void SetUp()
     {
         _storageServiceMock = new Mock<IEmailTemplateStorageService>();
-        _handler = new GetEmailTemplateURLQueryHandler(_storageServiceMock.Object);
+        _handler = new GetEmailTemplateUrlQueryHandler(_storageServiceMock.Object);
     }
 
     [Test]
@@ -24,7 +24,7 @@ public class GetEmailTemplateURLQueryHandlerTest
     public async Task ShouldReturnUrlWhenStorageSucceeds()
     {
         // Given
-        GetEmailTemplateURLQuery query = new("template-1");
+        GetEmailTemplateURLQuery query = new(Guid.NewGuid().ToString());
         string expectedUrl = "https://example.com/url";
         _storageServiceMock
             .Setup(x => x.GetTemplateUrlAsync(query.TemplateID, CancellationToken.None))
@@ -44,7 +44,7 @@ public class GetEmailTemplateURLQueryHandlerTest
     public async Task ShouldReturnFailureWhenStorageFails()
     {
         // Given
-        GetEmailTemplateURLQuery query = new("template-1");
+        GetEmailTemplateURLQuery query = new(Guid.NewGuid().ToString());
         string errorMessage = "ET-002";
         _storageServiceMock
             .Setup(x => x.GetTemplateUrlAsync(query.TemplateID, CancellationToken.None))

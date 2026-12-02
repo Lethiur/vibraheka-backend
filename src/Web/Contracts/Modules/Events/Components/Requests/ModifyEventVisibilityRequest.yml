@@ -1,0 +1,16 @@
+﻿type: object
+title: ModifyEventVisibilityRequest
+description: Request object for modifying recording visibility.
+
+required:
+  - eventId
+  - visible
+additionalProperties: false
+properties:
+  eventId:
+    $ref: '../../../Common/Fields/ID.yml'
+    description: The unique identifier of the event whose visibility is to be modified.
+  visible:
+    type: boolean
+    description: The new visibility status for the recording.
+  

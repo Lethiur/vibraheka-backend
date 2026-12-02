@@ -1,44 +1,23 @@
-﻿using System.Net;
-using System.Net.Http.Headers;
-using System.Text;
+using System.Net;
 using NUnit.Framework;
-using VibraHeka.Domain.Entities;
-using VibraHeka.Domain.Models.Results;
-using VibraHeka.Web.AcceptanceTests.Generic;
-using VibraHeka.Web.Entities;
+using VibraHeka.Web.EmailTemplates;
 
 namespace VibraHeka.Web.AcceptanceTests.EmailTemplate;
 
 [TestFixture]
-public class GetTemplatesTest : GenericAcceptanceTest<VibraHekaProgram>
+public class GetTemplatesTest : GenericEmailTemplatesTest
 {
     [Test]
     public async Task ShouldReturnOkAndTemplatesWhenUserIsAdmin()
     {
         // Given: an admin user to verify access and successful response.
-        string email = TheFaker.Internet.Email();
-        string username = TheFaker.Internet.UserName();
-
-        await RegisterAndConfirmAdmin(username, email, ThePassword);
-        AuthenticationResult authResult = await AuthenticateUser(email, ThePassword);
-        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authResult.AccessToken);
+        await AuthenticateAsNewAdmin();
 
         // When: requesting all templates.
-        HttpResponseMessage response = await Client.GetAsync("api/v1/email-templates");
-
-        // Then
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-
-        ResponseEntity responseEntity =
-            await response.GetAsResponseEntityAndContentAs<IEnumerable<EmailTemplateResponseDTO>>();
-        IEnumerable<EmailTemplateResponseDTO>? templates =
-            responseEntity.GetContentAs<IEnumerable<EmailTemplateResponseDTO>>();
-
-        Assert.That(responseEntity.Success, Is.True);
-        Assert.That(templates, Is.Not.Null);
-        foreach (EmailTemplateResponseDTO template in templates!)
+        GetTemplatesResponse response = await PerformGetTemplate();
+        foreach (SimpleEmailTemplateDTO template in response.Templates)
         {
-            Assert.That(template.TemplateID, Is.Not.Null.And.Not.Empty);
+            Assert.That(template.Id, Is.Not.EqualTo(Guid.Empty));
         }
     }
 
@@ -46,57 +25,43 @@ public class GetTemplatesTest : GenericAcceptanceTest<VibraHekaProgram>
     public async Task ShouldReflectNewlyCreatedTemplateInList()
     {
         // Given: An admin user
-        string email = TheFaker.Internet.Email();
-        await RegisterAndConfirmAdmin(TheFaker.Internet.UserName(), email, ThePassword);
-        AuthenticationResult auth = await AuthenticateUser(email, ThePassword);
-        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+        await AuthenticateAsNewAdmin();
 
         // And: A newly created template
-        string templateName = $"NewListTemplate-{TheFaker.Random.AlphaNumeric(8)}";
-        using MultipartFormDataContent form = new();
-        form.Add(new StringContent(templateName), "TemplateName");
-        form.Add(new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes("{}"))), "File", "t.json");
-        await Client.PutAsync("/api/v1/email-templates/create", form);
+        CreateEmailTemplateRequest createEmailTemplateRequest = new() { Name = $"NewListTemplate-{TheFaker.Random.AlphaNumeric(8)}" };
 
         // When: requesting all templates.
-        HttpResponseMessage response = await Client.GetAsync("api/v1/email-templates");
-
+        await PerformCreateTemplate(createEmailTemplateRequest);
+        
         // Then: The list should contain the new template
-        ResponseEntity responseEntity = await response.GetAsResponseEntityAndContentAs<IEnumerable<EmailTemplateResponseDTO>>();
-        IEnumerable<EmailTemplateResponseDTO>? templates = responseEntity.GetContentAs<IEnumerable<EmailTemplateResponseDTO>>();
+        GetTemplatesResponse responseEntity = await PerformGetTemplate();
+        IEnumerable<SimpleEmailTemplateDTO> templates = responseEntity.Templates;
 
         Assert.That(templates, Is.Not.Null);
-        Assert.That(templates!.Any(t => t.TemplateName == templateName), Is.True);
+        Assert.That(templates.Any(t => t.Name == createEmailTemplateRequest.Name), Is.True);
     }
 
     [Test]
     public async Task ShouldReturnUnauthorizedWhenUserIsNotAdmin()
     {
         // Given: a non-admin user to verify authorization is enforced.
-        string email = TheFaker.Internet.Email();
-        string username = TheFaker.Internet.UserName();
-
-        await RegisterAndConfirmUser(username, email, ThePassword);
-        AuthenticationResult authResult = await AuthenticateUser(email, ThePassword);
-        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authResult.AccessToken);
+        await AuthenticateAsNewUser();
 
         // When: requesting all templates.
-        HttpResponseMessage response = await Client.GetAsync("api/v1/email-templates");
-
-        // Then
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        await PerformCallAndExpectStatusCode(
+            InvokeGetTemplate,
+            HttpStatusCode.Forbidden);
     }
 
     [Test]
     public async Task ShouldReturnUnauthorizedWhenRequestIsUnauthenticated()
     {
         // Given: no authentication header to verify unauthenticated access is rejected.
-        Client.DefaultRequestHeaders.Remove("Authorization");
+        RemoveAuthHeader();
 
         // When: requesting all templates.
-        HttpResponseMessage response = await Client.GetAsync("api/v1/email-templates");
-
-        // Then
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        await PerformCallAndExpectStatusCode(
+            InvokeGetTemplate,
+            HttpStatusCode.Unauthorized);
     }
 }

@@ -1,5 +1,5 @@
 ﻿using VibraHeka.Application.Common.Exceptions;
-using VibraHeka.Domain.Entities;
+using VibraHeka.Web.Catalog.Recordings.Controllers;
 
 namespace VibraHeka.Web.Middleware;
 
@@ -42,11 +42,11 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
     {
         if (exception is UnauthorizedException)
         {
-            context.Response.StatusCode = 401;
-            return context.Response.WriteAsJsonAsync(ResponseEntity.FromError("Unauthorized"));
+            context.Response.StatusCode = 403;
+            return context.Response.CompleteAsync();
         }
 
         context.Response.StatusCode = 400;
-        return context.Response.WriteAsJsonAsync(ResponseEntity.FromError(exception.Message));
+        return context.Response.WriteAsJsonAsync(new BadRequestResponse() { ErrorCode = exception.Message }, CancellationToken.None);
     }
 }

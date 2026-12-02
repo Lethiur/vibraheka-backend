@@ -1,35 +1,23 @@
 ﻿using CSharpFunctionalExtensions;
 using VibraHeka.Domain.Common.Interfaces;
 using VibraHeka.Domain.Common.Interfaces.User;
-using VibraHeka.Domain.Models.Results.User;
+using VibraHeka.Domain.Entities;
 
 namespace VibraHeka.Application.Users.Queries.GetProfile;
 
-public class GetUserProfileQueryHandler(ICurrentUserService currentUserService, IUserService userService) : IRequestHandler<GetUserProfileQuery, Result<UserDTO>>
+public class GetUserProfileQueryHandler(IUserService userService, ICurrentUserService currentUserService) : IRequestHandler<GetUserProfileQuery, Result<UserEntity>>
 {
-    public Task<Result<UserDTO>> Handle(GetUserProfileQuery request, CancellationToken cancellationToken)
+    public Task<Result<UserEntity>> Handle(GetUserProfileQuery request, CancellationToken cancellationToken)
     {
         return userService.GetUserByID(request.UserID, cancellationToken)
             .MapTry(user =>
             {
-                UserDTO result = new()
+                if (currentUserService.UserId != request.UserID)
                 {
-                    Id = user.Id,
-                    Bio = user.Bio,
-                    Email = user.Email,
-                    FirstName = user.FirstName,
-                    MiddleName = user.MiddleName,
-                    LastName = user.LastName,
-                    TimezoneID = user.TimezoneID,
-                    ProfilePictureUrl = user.ProfilePictureUrl,
-                };
-
-                if (currentUserService.UserId == user.Id)
-                {
-                    result.PhoneNumber = user.PhoneNumber;
+                    user.PhoneNumber = string.Empty;
                 }
 
-                return result;
+                return user;
             });
     }
 }

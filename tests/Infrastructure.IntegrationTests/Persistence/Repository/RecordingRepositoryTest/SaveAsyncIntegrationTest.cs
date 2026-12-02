@@ -1,8 +1,7 @@
 using CSharpFunctionalExtensions;
 using Infrastructure.Persistence.Catalog.Models;
 using VibraHeka.Domain.Catalog.Entities;
-using VibraHeka.Domain.Recordings.Enums;
-using VibraHeka.Infrastructure.Persistence.DynamoDB.Models;
+using VibraHeka.Domain.Catalog.Enums;
 
 namespace VibraHeka.Infrastructure.IntegrationTests.Persistence.Repository.RecordingRepositoryTest;
 

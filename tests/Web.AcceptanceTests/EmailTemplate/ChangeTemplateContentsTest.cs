@@ -1,146 +1,121 @@
 ﻿using System.Net;
-using System.Net.Http.Headers;
 using NUnit.Framework;
-using VibraHeka.Domain.Entities;
 using VibraHeka.Domain.Exceptions;
-using VibraHeka.Domain.Models.Results;
-using VibraHeka.Web.AcceptanceTests.Generic;
+using VibraHeka.Web.EmailTemplates;
+using static System.Text.Encoding;
 
 namespace VibraHeka.Web.AcceptanceTests.EmailTemplate;
 
 [TestFixture]
-public class ChangeTemplateContentsTest : GenericAcceptanceTest<VibraHekaProgram>
+public class ChangeTemplateContentsTest : GenericEmailTemplatesTest
 {
     [Test]
     public async Task ShouldReturnUnauthorizedWhenChangingContentsWithoutAuthentication()
     {
         // Given: a valid request payload but no authentication token.
-        Client.DefaultRequestHeaders.Remove("Authorization");
-        using MultipartFormDataContent form = new();
-        form.Add(new StringContent(Guid.NewGuid().ToString()), "TemplateID");
-        form.Add(new StreamContent(new MemoryStream(System.Text.Encoding.UTF8.GetBytes("content"))), "TemplateFile", "template.html");
+        RemoveAuthHeader();
+        string templateId = Guid.NewGuid().ToString();
+        using MultipartFormDataContent form = BuildChangeTemplateContentFormData(templateId,
+            UTF8.GetBytes("content"));
 
         // When: calling the change-contents endpoint.
-        HttpResponseMessage response = await Client.PatchAsync("/api/v1/email-templates/change-contents", form);
-
         // Then: endpoint should reject unauthenticated access.
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        await PerformCallAndExpectStatusCode(
+            () => InvokeUpdateTemplateContent(templateId, form),
+            HttpStatusCode.Unauthorized);
     }
 
     [Test]
     public async Task ShouldChangeTemplateContentsWhenUserIsAdmin()
     {
         // Given: An admin user and an existing template skeleton
-        string email = TheFaker.Internet.Email();
-        await RegisterAndConfirmAdmin(TheFaker.Internet.UserName(), email, ThePassword);
-        AuthenticationResult auth = await AuthenticateUser(email, ThePassword);
-        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+        await AuthenticateAsNewAdmin();
 
-        string initialName = $"ContentTest-{TheFaker.Random.AlphaNumeric(8)}";
-        HttpResponseMessage createResponse = await Client.PutAsync($"/api/v1/email-templates/create-skeleton?templateName={initialName}", null);
-        ResponseEntity createEntity = await createResponse.GetAsResponseEntityAndContentAs<string>();
-        string templateId = createEntity.GetContentAs<string>()!;
+        CreateEmailTemplateRequest request = new()
+        {
+            Name = $"ContentTest-{TheFaker.Random.AlphaNumeric(8)}"
+        };
+        CreateEmailTemplateResponse createEntity = await PerformCreateTemplate(request);
+        Guid templateId = createEntity.TemplateId;
 
         // And: A new content file
         string newContent = "<html><body>Updated Content</body></html>";
-        using MultipartFormDataContent form = new();
-        form.Add(new StringContent(templateId), "TemplateID");
-        form.Add(new StreamContent(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(newContent))), "TemplateFile", "template.html");
+        using MultipartFormDataContent form = BuildChangeTemplateContentFormData(templateId.ToString(),
+            UTF8.GetBytes(newContent));
 
         // When: Changing template contents
-        HttpResponseMessage response = await Client.PatchAsync("/api/v1/email-templates/change-contents", form);
-
         // Then
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        ResponseEntity updateEntity = await response.GetAsResponseEntity();
-        Assert.That(updateEntity.Success, Is.True);
+        await PerformUpdateTemplateContent(templateId.ToString(), form);
 
-        // Happy Path check: Verify content actually updated
-        HttpResponseMessage contentResponse = await Client.GetAsync($"/api/v1/email-templates/contents?templateID={templateId}");
-        ResponseEntity contentEntity = await contentResponse.GetAsResponseEntityAndContentAs<string>();
-        Assert.That(contentEntity.Content, Is.EqualTo(newContent));
+        // Happy Path check: Verify the download URL can be retrieved after updating the content.
+        GetEmailTemplateContentResponse contentResponseBody = await PerformGetTemplateContent(templateId.ToString());
+        Assert.That(contentResponseBody, Is.Not.Null);
+        Assert.That(contentResponseBody.Url, Is.Not.Null);
     }
 
     [Test]
     public async Task ShouldReturnUnauthorizedWhenChangingContentsAsNonAdmin()
     {
         // Given: A non-admin user
-        string email = TheFaker.Internet.Email();
-        await RegisterAndConfirmUser(TheFaker.Internet.UserName(), email, ThePassword);
-        AuthenticationResult auth = await AuthenticateUser(email, ThePassword);
-        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+        await AuthenticateAsNewUser();
 
         // When: Changing template contents
-        using MultipartFormDataContent form = new();
-        form.Add(new StringContent(Guid.NewGuid().ToString()), "TemplateID");
-        form.Add(new StreamContent(new MemoryStream(System.Text.Encoding.UTF8.GetBytes("[]"))), "TemplateFile", "template.json");
-
-        HttpResponseMessage response = await Client.PatchAsync("/api/v1/email-templates/change-contents", form);
+        string templateId = Guid.NewGuid().ToString();
+        using MultipartFormDataContent form = BuildChangeTemplateContentFormData(templateId,
+            UTF8.GetBytes("[]"), "template.json", "application/json");
 
         // Then
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        await PerformCallAndExpectStatusCode(
+            () => InvokeUpdateTemplateContent(templateId, form),
+            HttpStatusCode.Forbidden);
     }
 
     [Test]
     public async Task ShouldReturnBadRequestWhenTemplateIdIsInvalid()
     {
         // Given: An admin user
-        string email = TheFaker.Internet.Email();
-        await RegisterAndConfirmAdmin(TheFaker.Internet.UserName(), email, ThePassword);
-        AuthenticationResult auth = await AuthenticateUser(email, ThePassword);
-        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+        await AuthenticateAsNewAdmin();
 
         // When: Changing contents with invalid ID
-        using MultipartFormDataContent form = new();
-        form.Add(new StringContent("not-a-guid"), "TemplateID");
-        form.Add(new StreamContent(new MemoryStream(System.Text.Encoding.UTF8.GetBytes("test"))), "TemplateFile", "t.txt");
-
-        HttpResponseMessage response = await Client.PatchAsync("/api/v1/email-templates/change-contents", form);
+        using MultipartFormDataContent form = BuildChangeTemplateContentFormData("not-a-guid",
+            UTF8.GetBytes("test"), "t.txt", "text/plain");
 
         // Then
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-        ResponseEntity responseEntity = await response.GetAsResponseEntity();
-        Assert.That(responseEntity.ErrorCode, Is.EqualTo(EmailTemplateErrors.InvalidTempalteID));
+        await PerformCallAndExpectError(
+            () => InvokeUpdateTemplateContent("not-a-guid", form),
+            EmailTemplateErrors.InvalidTempalteID);
     }
 
     [Test]
     public async Task ShouldReturnBadRequestWhenFileIsMissing()
     {
         // Given: An admin user
-        string email = TheFaker.Internet.Email();
-        await RegisterAndConfirmAdmin(TheFaker.Internet.UserName(), email, ThePassword);
-        AuthenticationResult auth = await AuthenticateUser(email, ThePassword);
-        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+        await AuthenticateAsNewAdmin();
 
         // When: Changing contents without file
-        using MultipartFormDataContent form = new();
-        form.Add(new StringContent(Guid.NewGuid().ToString()), "TemplateID");
-
-        HttpResponseMessage response = await Client.PatchAsync("/api/v1/email-templates/change-contents", form);
+        string templateId = Guid.NewGuid().ToString();
+        using MultipartFormDataContent form = BuildChangeTemplateContentFormData(templateId);
 
         // Then
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        await PerformCallAndExpectStatusCode(
+            () => InvokeUpdateTemplateContent(templateId, form),
+            HttpStatusCode.BadRequest);
     }
 
     [Test]
     public async Task ShouldReturnBadRequestWhenTemplateNotFound()
     {
         // Given: An admin user
-        string email = TheFaker.Internet.Email();
-        await RegisterAndConfirmAdmin(TheFaker.Internet.UserName(), email, ThePassword);
-        AuthenticationResult auth = await AuthenticateUser(email, ThePassword);
-        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+        await AuthenticateAsNewAdmin();
 
         // When: Changing contents of a non-existent template
-        using MultipartFormDataContent form = new();
-        form.Add(new StringContent(Guid.NewGuid().ToString()), "TemplateID");
-        form.Add(new StreamContent(new MemoryStream(System.Text.Encoding.UTF8.GetBytes("content"))), "TemplateFile", "t.json");
-
-        HttpResponseMessage response = await Client.PatchAsync("/api/v1/email-templates/change-contents", form);
+        string templateId = Guid.NewGuid().ToString();
+        using MultipartFormDataContent form = BuildChangeTemplateContentFormData(templateId,
+            UTF8.GetBytes("content"), "t.json", "application/json");
 
         // Then: The handler should return TemplateNotFound
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-        ResponseEntity responseEntity = await response.GetAsResponseEntity();
-        Assert.That(responseEntity.ErrorCode, Is.EqualTo(EmailTemplateErrors.TemplateNotFound));
+        await PerformCallAndExpectError(
+            () => InvokeUpdateTemplateContent(templateId, form),
+            EmailTemplateErrors.TemplateNotFound);
     }
 }

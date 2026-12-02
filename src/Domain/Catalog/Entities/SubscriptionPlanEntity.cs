@@ -1,9 +1,7 @@
 namespace VibraHeka.Domain.Catalog.Entities;
 
-public class SubscriptionPlanEntity : BaseAuditableEntity
+public class SubscriptionPlanEntity : ProductEntity
 {
-    public string SubscriptionPlanID { get; private set; } = string.Empty;
-    public string Name { get; private set; } = string.Empty;
-    public bool IncludesFullCatalog { get; private set; }
-    public bool IsActive { get; private set; }
+    public string SubscriptionPlanID { get => ID; set => ID = value; }
+    public bool IncludesFullCatalog { get; set; }
 }

@@ -119,7 +119,7 @@ public class PaymentsRepository(
     {
         try
         {
-            logger.LogInformation("Getting subscription panel URL for user {userId}", payer.Id);
+            logger.LogInformation("Getting subscription panel URL for user {UserId}", payer.Id);
             Stripe.BillingPortal.SessionCreateOptions options = new() { Customer = payer.CustomerID };
             Stripe.BillingPortal.SessionService sessionService = new();
             Stripe.BillingPortal.Session? session =
@@ -142,7 +142,7 @@ public class PaymentsRepository(
     /// <summary>
     /// Registers a new customer within the payment system.
     /// </summary>
-    /// <param name="payer">
+    /// <param name="user">
     /// The user entity containing details such as ID, email, and other personal information
     /// required for customer registration.
     /// </param>
@@ -156,20 +156,20 @@ public class PaymentsRepository(
     /// <exception cref="NotImplementedException">
     /// Thrown if the method has not been implemented.
     /// </exception>
-    public async Task<Result<string>> RegisterCustomerAsync(UserEntity payer, CancellationToken cancellationToken)
+    public async Task<Result<string>> RegisterCustomerAsync(UserEntity user, CancellationToken cancellationToken)
     {
         try
         {
-            logger.LogInformation("Registering customer against stripe with ID {userId}", payer.Id);
+            logger.LogInformation("Registering customer against stripe with ID {UserId}", user.Id);
             CustomerService customerService = new();
             Customer customer = await customerService.CreateAsync(
                 new CustomerCreateOptions
                 {
-                    Name = $"{payer.FirstName} {payer.MiddleName} {payer.LastName}",
-                    Phone = payer.PhoneNumber,
-                    Email = payer.Email,
-                    Metadata = new Dictionary<string, string> { { "userId", payer.Id } },
-                }, new RequestOptions() { IdempotencyKey = $"create-customer:${payer.Id}" },
+                    Name = $"{user.FirstName} {user.MiddleName} {user.LastName}",
+                    Phone = user.PhoneNumber,
+                    Email = user.Email,
+                    Metadata = new Dictionary<string, string> { { "userId", user.Id } },
+                }, new RequestOptions { IdempotencyKey = $"create-customer:${user.Id}" },
                 cancellationToken: cancellationToken);
 
             return customer.Id;
@@ -209,11 +209,11 @@ public class PaymentsRepository(
     {
         try
         {
-            logger.LogInformation("Cancelling subscription for user {userId}", subscription.UserID);
+            logger.LogInformation("Cancelling subscription for user {UserId}", subscription.UserID);
             SubscriptionService service = new();
 
             await service.UpdateAsync(subscription.ExternalSubscriptionID,
-                new SubscriptionUpdateOptions() { CancelAtPeriodEnd = true, }, cancellationToken: cancellationToken);
+                new SubscriptionUpdateOptions { CancelAtPeriodEnd = true }, cancellationToken: cancellationToken);
 
             return Unit.Value;
         }
@@ -234,7 +234,7 @@ public class PaymentsRepository(
     {
         try
         {
-            logger.LogInformation("Reactivating subscription for user {userId}", entity.UserID);
+            logger.LogInformation("Reactivating subscription for user {UserId}", entity.UserID);
             SubscriptionService service = new();
 
             await service.UpdateAsync(entity.ExternalSubscriptionID,
@@ -244,7 +244,7 @@ public class PaymentsRepository(
         }
         catch (StripeException stripeEx)
         {
-            logger.LogError(stripeEx, "Stripe error while cancelling the subscription");
+            logger.LogError(stripeEx, "Stripe error while reactivating the subscription");
             return Result.Failure<Unit>(InfrastructureSubscriptionErrors.StripeError);
         }
         catch (Exception ex)

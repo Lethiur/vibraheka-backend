@@ -1,5 +1,6 @@
 ﻿using CSharpFunctionalExtensions;
 using VibraHeka.Domain.Common.Interfaces.EmailTemplates;
+using VibraHeka.Domain.Exceptions;
 
 namespace VibraHeka.Application.EmailTemplates.Queries.GetEmailTemplateURL;
 
@@ -14,11 +15,16 @@ namespace VibraHeka.Application.EmailTemplates.Queries.GetEmailTemplateURL;
 /// <param name="emailTemplateStorageService">
 /// Offers functionality to interact with the storage mechanism for email templates.
 /// </param>
-public class GetEmailTemplateURLQueryHandler(
+public class GetEmailTemplateUrlQueryHandler(
     IEmailTemplateStorageService emailTemplateStorageService) : IRequestHandler<GetEmailTemplateURLQuery, Result<string>>
 {
-    public Task<Result<string>> Handle(GetEmailTemplateURLQuery request, CancellationToken cancellationToken)
+    public async Task<Result<string>> Handle(GetEmailTemplateURLQuery request, CancellationToken cancellationToken)
     {
-        return emailTemplateStorageService.GetTemplateUrlAsync(request.TemplateID, cancellationToken);
+        if (!Guid.TryParse(request.TemplateID, out Guid _))
+        {
+            return Result.Failure<string>(EmailTemplateErrors.InvalidTemplateId);
+        }
+        
+        return await emailTemplateStorageService.GetTemplateUrlAsync(request.TemplateID, cancellationToken);
     }
 }
