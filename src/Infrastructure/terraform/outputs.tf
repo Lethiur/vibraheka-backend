@@ -117,3 +117,15 @@ output "environment" {
 output "project_name" {
   value = local.context.project_name
 }
+
+output "global_kms_key_arn" {
+  value = module.Global.kms_key_arn
+}
+
+output "global_route53_zone_id" {
+  value = module.Global.route53_zone_id
+}
+
+output "global_wildcard_certificate_arn" {
+  value = module.Global.wildcard_certificate_arn
+}

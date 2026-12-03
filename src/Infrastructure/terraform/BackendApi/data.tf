@@ -24,12 +24,6 @@ data "aws_ami" "amazon_linux_2023_arm64" {
   }
 }
 
-# Existing public Route53 hosted zone for the root domain.
-data "aws_route53_zone" "vibraheka" {
-  name         = "${var.base_domain}."
-  private_zone = false
-}
-
 locals {
   # Workspace normalized to a slug compatible with AWS name constraints.
 
