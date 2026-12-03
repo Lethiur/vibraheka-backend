@@ -30,4 +30,7 @@ public class EventDBModel : ProductDBModel
 
     [DynamoDBProperty]
     public string EventLink { get; set; } = string.Empty;
+
+    [DynamoDBProperty]
+    public string? ExternalMeetingId { get; set; }
 }

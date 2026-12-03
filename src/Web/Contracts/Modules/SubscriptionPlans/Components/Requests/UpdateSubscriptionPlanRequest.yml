@@ -1,0 +1,21 @@
+type: object
+title: UpdateSubscriptionPlanRequest
+description: Represents the data transfer object for updating a subscription plan
+
+required:
+  - name
+  - description
+  - includesFullCatalog
+additionalProperties: false
+properties:
+  name:
+    type: string
+    minLength: 3
+    description: The name of the subscription plan.
+  description:
+    type: string
+    description: A brief description of the subscription plan.
+    minLength: 3
+  includesFullCatalog:
+    type: boolean
+    description: Indicates whether the subscription plan includes access to the full catalog.

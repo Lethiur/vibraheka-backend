@@ -1,3 +1,4 @@
+using System.Globalization;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.DataModel;
 using Amazon.DynamoDBv2.Model;
@@ -79,5 +80,49 @@ public class RecordingRepository(
         };
 
         return UpdateAsync(key, update, null, cancellationToken);
+    }
+
+    public Task<Result<Unit>> UpdateRecordingAsync(RecordingEntity recording, CancellationToken cancellationToken)
+    {
+        Dictionary<string, AttributeValue> key = new()
+        {
+            { nameof(RecordingDBModel.Id), new AttributeValue { S = recording.RecordingID } }
+        };
+
+        DynamoExpression update = new()
+        {
+            Expression =
+                "set #name = :name, #description = :description, #tier = :tier, #recordingType = :recordingType, #lastModified = :lastModified, #lastModifiedBy = :lastModifiedBy",
+            AttributeNames =
+            {
+                ["#name"] = nameof(RecordingDBModel.Name),
+                ["#description"] = nameof(RecordingDBModel.Description),
+                ["#tier"] = nameof(RecordingDBModel.Tier),
+                ["#recordingType"] = nameof(RecordingDBModel.RecordingType),
+                ["#lastModified"] = nameof(RecordingDBModel.LastModified),
+                ["#lastModifiedBy"] = nameof(RecordingDBModel.LastModifiedBy)
+            },
+            AttributeValues =
+            {
+                { ":name", new AttributeValue { S = recording.Name } },
+                { ":description", new AttributeValue { S = recording.Description } },
+                { ":tier", new AttributeValue { S = recording.Tier.ToString() } },
+                { ":recordingType", new AttributeValue { S = recording.RecordingType.ToString() } },
+                { ":lastModified", new AttributeValue { S = recording.LastModified.ToString("O", CultureInfo.InvariantCulture) } },
+                { ":lastModifiedBy", new AttributeValue { S = recording.LastModifiedBy ?? string.Empty } }
+            }
+        };
+
+        DynamoExpression condition = new()
+        {
+            Expression = "attribute_exists(#pk)",
+            AttributeNames = { ["#pk"] = nameof(RecordingDBModel.Id) }
+        };
+
+        return UpdateAsync(key, update, condition, cancellationToken)
+            .MapError(error => error is GenericPersistenceErrors.ConditionalCheckFailed
+                or GenericPersistenceErrors.NoRecordsFound
+                ? RecordingErrors.NotFound
+                : error);
     }
 }

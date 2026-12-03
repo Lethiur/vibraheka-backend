@@ -3,12 +3,16 @@ using Microsoft.Extensions.Logging;
 using VibraHeka.Application.Abstractions.Transactions;
 using VibraHeka.Application.Catalog.Ports.Out;
 using VibraHeka.Application.Catalog.Services;
+using VibraHeka.Domain.Catalog.Entities;
+using VibraHeka.Domain.Catalog.Errors;
+using VibraHeka.Domain.Catalog.Ports.Out;
 
 namespace VibraHeka.Application.Catalog.Commands.AdminActivatePrice;
 
 public class AdminActivatePriceCommandHandler(
     IAtomicWriteStore writeStore,
     ISellableItemPriceWritePort sellableItemPriceWritePort,
+    ISellableItemPricePort sellableItemPricePort,
     ISellableItemPriceService sellableItemPriceService,
     ILogger<AdminActivatePriceCommandHandler> logger) : IRequestHandler<AdminActivatePriceCommand, Result<Unit>>
 {
@@ -16,6 +20,22 @@ public class AdminActivatePriceCommandHandler(
     {
         logger.LogInformation("Called AdminActivatePriceCommandHandler, activating price {SellableItemPriceID}",
             request.SellableItemPriceID);
+
+        Result<SellableItemPriceEntity> targetPriceResult =
+            await sellableItemPricePort.GetSellableItemPriceById(request.SellableItemPriceID, cancellationToken);
+
+        if (targetPriceResult.IsFailure)
+        {
+            return Result.Failure<Unit>(targetPriceResult.Error);
+        }
+
+        if (!string.Equals(targetPriceResult.Value.SellableItemID, request.SellableItemID, StringComparison.Ordinal))
+        {
+            logger.LogWarning(
+                "Price {SellableItemPriceID} belongs to SellableItemID {ActualSellableItemID}, not {RequestedSellableItemID}",
+                request.SellableItemPriceID, targetPriceResult.Value.SellableItemID, request.SellableItemID);
+            return Result.Failure<Unit>(CatalogErrors.SellableItemPriceNotFound);
+        }
 
         TransactionalWriteBatch productCreationBatch = new(Guid.NewGuid().ToString());
         Result<IEnumerable<ITransactionalWriteOperation>> disableResult = await sellableItemPriceService

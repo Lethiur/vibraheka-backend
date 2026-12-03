@@ -16,4 +16,8 @@ public interface ISubscriptionPlanRepository
     
     
     public Task<Result<SubscriptionPlanEntity>> SaveSubscriptionPlanAsync(SubscriptionPlanEntity entity, CancellationToken cancellationToken);
+
+    public Task<Result<SubscriptionPlanEntity>> GetByIdAsync(string subscriptionPlanId, CancellationToken cancellationToken);
+
+    public Task<Result<Unit>> UpdateSubscriptionPlanAsync(SubscriptionPlanEntity entity, CancellationToken cancellationToken);
 }

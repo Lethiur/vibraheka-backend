@@ -95,4 +95,50 @@ public class EventRepository(
             .MapError(error => error == GenericPersistenceErrors.NoRecordsFound ? EventErrors.EventNotFound : error)
             .Bind(model => Delete(model, cancellationToken));
     }
+
+    public Task<Result<Unit>> UpdateEventAsync(EventEntity eventEntity, CancellationToken cancellationToken)
+    {
+        Dictionary<string, AttributeValue> key = new()
+        {
+            { nameof(EventDBModel.EventID), new AttributeValue { S = eventEntity.EventID } }
+        };
+
+        DynamoExpression update = new()
+        {
+            Expression =
+                "set #name = :name, #description = :description, #eventDateUtc = :eventDateUtc, #duration = :duration, #eventTimezone = :eventTimezone, #lastModified = :lastModified, #lastModifiedBy = :lastModifiedBy",
+            AttributeNames =
+            {
+                ["#name"] = nameof(EventDBModel.Name),
+                ["#description"] = nameof(EventDBModel.Description),
+                ["#eventDateUtc"] = nameof(EventDBModel.EventDateUtc),
+                ["#duration"] = nameof(EventDBModel.Duration),
+                ["#eventTimezone"] = nameof(EventDBModel.EventTimezone),
+                ["#lastModified"] = nameof(EventDBModel.LastModified),
+                ["#lastModifiedBy"] = nameof(EventDBModel.LastModifiedBy)
+            },
+            AttributeValues =
+            {
+                { ":name", new AttributeValue { S = eventEntity.Name } },
+                { ":description", new AttributeValue { S = eventEntity.Description } },
+                { ":eventDateUtc", new AttributeValue { S = eventEntity.EventDateUtc.ToString("O", CultureInfo.InvariantCulture) } },
+                { ":duration", new AttributeValue { N = eventEntity.Duration.ToString(CultureInfo.InvariantCulture) } },
+                { ":eventTimezone", new AttributeValue { S = eventEntity.EventTimezone } },
+                { ":lastModified", new AttributeValue { S = eventEntity.LastModified.ToString("O", CultureInfo.InvariantCulture) } },
+                { ":lastModifiedBy", new AttributeValue { S = eventEntity.LastModifiedBy ?? string.Empty } }
+            }
+        };
+
+        DynamoExpression condition = new()
+        {
+            Expression = "attribute_exists(#pk)",
+            AttributeNames = { ["#pk"] = nameof(EventDBModel.EventID) }
+        };
+
+        return UpdateAsync(key, update, condition, cancellationToken)
+            .MapError(error => error is GenericPersistenceErrors.ConditionalCheckFailed
+                or GenericPersistenceErrors.NoRecordsFound
+                ? EventErrors.EventNotFound
+                : error);
+    }
 }

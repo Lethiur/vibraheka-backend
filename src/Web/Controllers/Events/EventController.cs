@@ -4,6 +4,7 @@ using VibraHeka.Application.Catalog.Commands.AdminActivateProduct;
 using VibraHeka.Application.Catalog.Commands.AdminDeactivateProduct;
 using VibraHeka.Application.Events.Commands.AdminCreateEvent;
 using VibraHeka.Application.Events.Commands.AdminDeleteEvent;
+using VibraHeka.Application.Events.Commands.AdminUpdateEvent;
 using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
 using VibraHeka.Domain.Events.Entities;
@@ -100,6 +101,33 @@ public class EventController(IMediator mediator, EventMapper mapper) : IEventsCo
     public override async Task<IActionResult> DeleteEvent(Guid eventId, CancellationToken cancellationToken = default)
     {
         Result<Unit> result = await mediator.Send(new AdminDeleteEventCommand(eventId.ToString()), cancellationToken);
+
+        if (result.IsFailure)
+        {
+            if (result.Error == EventErrors.EventNotFound)
+            {
+                return NotFound();
+            }
+
+            return BadRequest(new BadRequestResponse { ErrorCode = result.Error });
+        }
+
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Updates an existing event by its unique identifier.
+    /// </summary>
+    /// <param name="eventId">The unique identifier of the event to update.</param>
+    /// <param name="body">The updated event details.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    public override async Task<IActionResult> UpdateEvent(
+        Guid eventId,
+        UpdateEventRequest body,
+        CancellationToken cancellationToken = default)
+    {
+        AdminUpdateEventCommand command = mapper.ToUpdateCommand(eventId.ToString(), body);
+        Result<Unit> result = await mediator.Send(command, cancellationToken);
 
         if (result.IsFailure)
         {

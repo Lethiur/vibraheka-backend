@@ -51,7 +51,17 @@ public class AdminCreatePriceCommandHandler(
         TransactionalWriteBatch productCreationBatch = new(Guid.NewGuid().ToString());
         if (request.SetToActive)
         {
-            await sellableItemPriceService.CreateTransactionToDisableAllPricesAsync(request.SellableItemID, cancellationToken).Tap(productCreationBatch.AddRange);
+            Result<IEnumerable<ITransactionalWriteOperation>> disableResult =
+                await sellableItemPriceService.CreateTransactionToDisableAllPricesAsync(request.SellableItemID, cancellationToken);
+            if (disableResult.IsFailure)
+            {
+                logger.LogError(
+                    "Failed to prepare deactivation of active prices for SellableItemID {SellableItemID}: {Error}",
+                    request.SellableItemID, disableResult.Error);
+                return Result.Failure<string>(disableResult.Error);
+            }
+
+            productCreationBatch.AddRange(disableResult.Value);
         }
 
         (bool _, bool isGatewayOperationFailed, ProductGatewayCreatedResponseModel gatewayResponse, string gatewayError) =

@@ -20,4 +20,5 @@ public interface IEventRepositoryPort
     Task<Result<UserEventRegistration>> RegisterAttendeeAsync(RegisterAttendeeModel model, CancellationToken token);
     Task<Result<Unit>> UnRegisterAttendeeAsync(UnRegisterAttendeeModel model, CancellationToken token);
     Task<Result<Unit>> UpdateEventStatusAsync(UpdateEventStatusModel model, CancellationToken token);
+    Task<Result<Unit>> UpdateEventAsync(EventEntity eventEntity, CancellationToken token);
 }

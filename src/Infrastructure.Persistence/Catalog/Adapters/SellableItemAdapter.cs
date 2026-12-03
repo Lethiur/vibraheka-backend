@@ -42,4 +42,10 @@ public class SellableItemAdapter(ISellableItemRepository repository, ISellableIt
     {
         throw new NotImplementedException();
     }
+
+    public Task<Result<Unit>> UpdateNameAsync(string sellableItemId, string name, string modifiedBy,
+        CancellationToken cancellationToken)
+    {
+        return repository.UpdateNameAsync(sellableItemId, name, modifiedBy, cancellationToken);
+    }
 }

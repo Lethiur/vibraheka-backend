@@ -16,4 +16,10 @@ public interface ISubscriptionPlanPort
         CancellationToken cancellationToken);
     
     public Task<Result<IEnumerable<SubscriptionPlanEntity>>> GetAllAsync(CancellationToken cancellationToken);
+
+    public Task<Result<SubscriptionPlanEntity>> GetByIdAsync(string subscriptionPlanId,
+        CancellationToken cancellationToken);
+
+    public Task<Result<Unit>> UpdateSubscriptionPlanAsync(SubscriptionPlanEntity subscriptionPlanEntity,
+        CancellationToken cancellationToken);
 }

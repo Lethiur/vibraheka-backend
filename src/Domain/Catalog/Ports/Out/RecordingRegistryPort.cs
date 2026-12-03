@@ -14,4 +14,6 @@ public interface IRecordingRegistryPort
     Task<Result<Unit>> DeactivateRecordingAsync(string recordingId, CancellationToken cancellationToken);
     
     Task<Result<Unit>> ActivateRecordingAsync(string recordingId, CancellationToken cancellationToken);
+
+    Task<Result<Unit>> UpdateRecordingAsync(RecordingEntity recording, CancellationToken cancellationToken);
 }

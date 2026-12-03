@@ -63,28 +63,7 @@ public class SellableItemPriceRepository(
     public Task<Result<IEnumerable<SellableItemPriceEntity>>> GetAllActivePricesBySellableItemId(string sellableItemId,
         CancellationToken cancellationToken)
     {
-        DynamoExpression expression = new()
-        {
-            IndexName = "SellableItemID-Index",
-            Expression = "#sid = :sid",
-            FilterExpression = "#active = :active",
-            AttributeNames = new()
-            {
-                ["#sid"] = nameof(SellableItemPriceDBModel.SellableItemID),
-                ["#active"] = nameof(SellableItemPriceDBModel.IsActive),
-            },
-            AttributeValues = new()
-            {
-                [":sid"] = new AttributeValue { S = sellableItemId },
-                [":active"] = new AttributeValue { N = "1" },
-            },
-        };
-
-
-        return QueryIndexAsync(expression, cancellationToken)
-            .MapError(error => error == GenericPersistenceErrors.NoRecordsFound
-                ? CatalogErrors.SellableItemPriceNotFound
-                : CatalogErrors.FailedToQuerySellableItemPrice)
-            .Map(models => models.Select(mapper.ToDomain));
+        return GetBySellableItemIdAsync(sellableItemId, cancellationToken)
+            .Map(prices => prices.Where(price => price.IsActive));
     }
 }

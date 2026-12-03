@@ -2,6 +2,7 @@ using CSharpFunctionalExtensions;
 using Infrastructure.Rest.Client.Stripe.Client;
 using Infrastructure.Rest.Client.Stripe.Enums;
 using Infrastructure.Rest.Client.Stripe.Models;
+using MediatR;
 using Microsoft.Extensions.Logging;
 using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Application.Catalog.Ports.Out;
@@ -15,7 +16,8 @@ namespace Infrastructure.Rest.Client.Stripe.Adapter;
 /// the creation of products and pricing information in the Stripe gateway.
 /// This class acts as an implementation of the <see cref="IProductCreationWritePort"/> interface.
 /// </summary>
-public class CatalogAdapter(StripeAPIClient Client, ILogger<CatalogAdapter> Logger) : IProductCreationWritePort
+public class CatalogAdapter(StripeAPIClient Client, ILogger<CatalogAdapter> Logger)
+    : IProductCreationWritePort, IProductUpdateWritePort
 {
     /// <summary>
     /// Creates a product and its associated pricing information in the payment gateway (Stripe).
@@ -113,5 +115,26 @@ public class CatalogAdapter(StripeAPIClient Client, ILogger<CatalogAdapter> Logg
             {
                 ProductGatewayID = price.ExternalProductID, ProductGatewayPriceID = response
             });
+    }
+
+    /// <summary>
+    /// Updates an existing product's name and description in Stripe.
+    /// </summary>
+    public Task<Result<Unit>> UpdateProductInGatewayAsync(
+        string externalProductId,
+        string name,
+        string description,
+        CancellationToken cancellationToken)
+    {
+        Logger.LogInformation("Updating product {ExternalProductId} in Stripe gateway", externalProductId);
+
+        UpdateProductRequest request = new()
+        {
+            ExternalProductId = externalProductId,
+            Name = name,
+            Description = description
+        };
+
+        return Client.UpdateProductAsync(request, cancellationToken);
     }
 }
