@@ -26,10 +26,7 @@ resource "aws_dynamodb_table" "Recordings_Records" {
   restore_to_latest_time = true
 
   tags = merge(local.tags, {
-    Component = "DynamoDB",
-  })
-  tags_all = merge(local.tags, {
-    Component = "DynamoDB",
+    Component = "DynamoDB"
   })
 }
 

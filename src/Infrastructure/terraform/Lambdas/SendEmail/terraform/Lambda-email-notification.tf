@@ -1,4 +1,4 @@
-﻿resource "aws_lambda_function" "send_email_notifications" {
+resource "aws_lambda_function" "send_email_notifications" {
   function_name = "vibraheka-send-email-notifications-${terraform.workspace}"
   role          = aws_iam_role.VH_email_lambda_role.arn
   handler       = "lambda_send_email_notifications.handler"
@@ -13,18 +13,16 @@
     variables = local.send_email_environment_variables
   }
 
-  tags = {
-    Environment = terraform.workspace
-    Application = "VibraHeka"
-  }
+  tags = merge(local.tags, {
+    Component = "Lambda"
+  })
 }
 
 resource "aws_cloudwatch_log_group" "VH_send_email_notifications_lambda_logs" {
   name              = "/aws/lambda/${aws_lambda_function.send_email_notifications.function_name}"
   retention_in_days = 7
 
-  tags = {
-    Environment = terraform.workspace
-    Application = "VibraHeka"
-  }
+  tags = merge(local.tags, {
+    Component = "CloudWatch"
+  })
 }

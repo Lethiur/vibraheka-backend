@@ -13,6 +13,10 @@ resource "aws_iam_role" "lambda_role" {
       }
     ]
   })
+
+  tags = merge(local.tags, {
+    Component = "IAM"
+  })
 }
 
 resource "aws_iam_role_policy_attachment" "lambda_dynamodb_attachment" {
@@ -36,16 +40,15 @@ resource "aws_lambda_function" "stripe_lambda" {
 
   environment {
     variables = {
-      STRIPE_SECRET_KEY          = var.stripe_secret_key
-      DYNAMO_TABLE_NAME          = var.subscription_db_table_name
+      STRIPE_SECRET_KEY           = var.stripe_secret_key
+      DYNAMO_TABLE_NAME           = var.subscription_db_table_name
       NOTIFICATION_EVENT_BUS_NAME = var.notification_event_bus_name
     }
   }
 
-  tags = {
-    Environment = terraform.workspace
-    Application = "VibraHeka"
-  }
+  tags = merge(local.tags, {
+    Component = "Lambda"
+  })
 
   # Ensure IAM policy attachments are fully applied before Lambda creation.
   depends_on = [
@@ -59,9 +62,8 @@ resource "aws_cloudwatch_log_group" "stripe_lambda_logs" {
   name              = "/aws/lambda/${aws_lambda_function.stripe_lambda.function_name}"
   retention_in_days = 7
 
-  tags = {
-    Environment = terraform.workspace
-    Application = "VibraHeka"
-  }
+  tags = merge(local.tags, {
+    Component = "CloudWatch"
+  })
 }
 

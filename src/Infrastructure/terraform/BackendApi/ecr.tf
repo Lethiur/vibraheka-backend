@@ -14,10 +14,11 @@ resource "aws_ecr_repository" "backend" {
   }
 
   tags = merge(local.tags, {
-    Component = "ECR"
-    Name = local.repository_name_safe
+    Component  = "ECR"
+    Persistent = "true"
+    Name       = local.repository_name_safe
   })
-  
+
 }
 
 # Lifecycle policy to avoid unbounded image growth in ECR.

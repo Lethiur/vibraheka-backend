@@ -5,8 +5,8 @@ resource "aws_vpc" "backend" {
   enable_dns_hostnames = true
 
   tags = merge(local.tags, {
-    Component = "CloudFront"
-    Name = "${var.context.resource_prefix}-BackendVPC"
+    Component = "VPC"
+    Name      = "${var.context.resource_prefix}-BackendVPC"
   })
 }
 
@@ -18,8 +18,8 @@ resource "aws_subnet" "private_a" {
   availability_zone       = data.aws_availability_zones.available.names[0]
 
   tags = merge(local.tags, {
-    Component = "IAM"
-    Name = "${var.context.resource_prefix}-private-a"
+    Component = "VPC"
+    Name      = "${var.context.resource_prefix}-private-a"
   })
 }
 
@@ -27,8 +27,8 @@ resource "aws_subnet" "private_a" {
 resource "aws_internet_gateway" "backend" {
   vpc_id = aws_vpc.backend.id
   tags = merge(local.tags, {
-    Component = "Gateway"
-    Name = "${var.context.resource_prefix}-backend-igw"
+    Component = "VPC"
+    Name      = "${var.context.resource_prefix}-backend-igw"
   })
 }
 
@@ -40,10 +40,10 @@ resource "aws_route_table" "public" {
     cidr_block = "0.0.0.0/0"
     gateway_id = aws_internet_gateway.backend.id
   }
-  
+
   tags = merge(local.tags, {
-    Component = "Gateway"
-    Name = "${var.context.resource_prefix}-route-table-public"
+    Component = "VPC"
+    Name      = "${var.context.resource_prefix}-route-table-public"
   })
 }
 

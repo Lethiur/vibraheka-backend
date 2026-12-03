@@ -20,6 +20,7 @@ resource "aws_iam_policy" "SSM_Policy" {
   })
 
   tags = merge(local.tags, {
-    Component = "IAM"
+    Component  = "IAM"
+    Persistent = "false"
   })
 }

@@ -13,6 +13,10 @@ resource "aws_iam_policy" "stripe_put_events" {
       }
     ]
   })
+
+  tags = merge(local.tags, {
+    Component = "IAM"
+  })
 }
 
 resource "aws_iam_policy" "notifications_put_events" {
@@ -28,6 +32,10 @@ resource "aws_iam_policy" "notifications_put_events" {
         Resource = var.notification_event_bus_arn
       }
     ]
+  })
+
+  tags = merge(local.tags, {
+    Component = "IAM"
   })
 }
 
@@ -57,6 +65,10 @@ resource "aws_iam_policy" "stripe_lambda_dynamodb_policy" {
         ]
       }
     ]
+  })
+
+  tags = merge(local.tags, {
+    Component = "IAM"
   })
 }
 

@@ -2,7 +2,7 @@ resource "aws_dynamodb_table" "Users_Profile" {
   name         = "${local.table_prefix}Profiles"
   billing_mode = "PAY_PER_REQUEST"
   hash_key     = "Id"
-  
+
   attribute {
     name = "Id"
     type = "S"
@@ -29,16 +29,13 @@ resource "aws_dynamodb_table" "Users_Profile" {
     name               = "Role-Index"
     hash_key           = "Role"
     projection_type    = "INCLUDE"
-    non_key_attributes =  ["Id", "Email", "FirstName", "MiddleName", "Last Name", "Role", "TimezoneID"]
+    non_key_attributes = ["Id", "Email", "FirstName", "MiddleName", "Last Name", "Role", "TimezoneID"]
   }
-  
+
   restore_to_latest_time = true
 
   tags = merge(local.tags, {
-    Component = "DynamoDB",
-  })
-  tags_all = merge(local.tags, {
-    Component = "DynamoDB",
+    Component = "DynamoDB"
   })
 }
 

@@ -13,6 +13,16 @@ output "api_gateway_id" {
   description = "ID of the backend API Gateway HTTP API."
 }
 
+output "api_gateway_custom_domain_name" {
+  value       = aws_apigatewayv2_domain_name.backend.domain_name
+  description = "Custom Route53 domain name attached to the backend API Gateway."
+}
+
+output "api_gateway_custom_domain_url" {
+  value       = "https://${aws_apigatewayv2_domain_name.backend.domain_name}"
+  description = "Base HTTPS URL for the backend API Gateway custom domain."
+}
+
 output "backend_instance_id" {
   value       = aws_instance.backend.id
   description = "Public EC2 instance id serving backend traffic."

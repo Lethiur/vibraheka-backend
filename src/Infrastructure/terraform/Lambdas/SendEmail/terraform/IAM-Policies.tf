@@ -1,5 +1,5 @@
-﻿resource "aws_iam_role_policy_attachment" "VH_read_ssm_parameter" {
-  role = aws_iam_role.VH_email_lambda_role.name
+resource "aws_iam_role_policy_attachment" "VH_read_ssm_parameter" {
+  role       = aws_iam_role.VH_email_lambda_role.name
   policy_arn = var.ssm_read_parameter_policy_arn
 }
 
@@ -58,13 +58,9 @@ resource "aws_iam_role" "VH_email_lambda_role" {
       }
     ]
   })
-  tags = {
-    created : "terraform",
-    environment : terraform.workspace,
-    system : "VibraHeka",
-    service : "PAM",
-    dev : terraform.workspace != "prod"
-  }
+  tags = merge(local.tags, {
+    Component = "IAM"
+  })
 }
 
 resource "aws_iam_policy" "kms_policy" {
@@ -79,13 +75,9 @@ resource "aws_iam_policy" "kms_policy" {
       }
     ]
   })
-  tags = {
-    created : "terraform",
-    environment : terraform.workspace,
-    system : "VibraHeka",
-    service : "PAM",
-    dev : terraform.workspace != "prod"
-  }
+  tags = merge(local.tags, {
+    Component = "IAM"
+  })
 }
 
 

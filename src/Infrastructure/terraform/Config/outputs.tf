@@ -1,8 +1,8 @@
-output "ssm_email_verification_template_id_parameter_name"{
+output "ssm_email_verification_template_id_parameter_name" {
   value = aws_ssm_parameter.Verification_Email_Template.name
 }
 
-output "ssm_email_password_reset_template_id_parameter_name"{
+output "ssm_email_password_reset_template_id_parameter_name" {
   value = aws_ssm_parameter.Password_Reset_Email_Template.name
 }
 
@@ -29,6 +29,10 @@ output "ssm_subscription_reactivated_template_id_parameter_name" {
   value = aws_ssm_parameter.Subscription_Reactivated_Email_Template.name
 }
 
-output "ssm_read_vh_parameters_policy_arn"{
+output "ssm_read_vh_parameters_policy_arn" {
   value = aws_iam_policy.SSM_Policy.arn
+}
+
+output "ssm_frontend_url_parameter_name" {
+  value = aws_ssm_parameter.Frontend_Url.name
 }

@@ -1,5 +1,9 @@
 resource "aws_cloudwatch_event_bus" "notifications" {
   name = "vibraheka-notifications-${terraform.workspace}"
+
+  tags = merge(local.tags, {
+    Component = "EventBridge"
+  })
 }
 
 resource "aws_cloudwatch_event_rule" "notification_email_requested" {
@@ -7,8 +11,12 @@ resource "aws_cloudwatch_event_rule" "notification_email_requested" {
   event_bus_name = aws_cloudwatch_event_bus.notifications.name
 
   event_pattern = jsonencode({
-    source = ["vibraheka.payments"]
+    source        = ["vibraheka.payments"]
     "detail-type" = ["email.notification.requested"]
+  })
+
+  tags = merge(local.tags, {
+    Component = "EventBridge"
   })
 }
 
