@@ -17,4 +17,6 @@ public interface IRecordingRepository
     Task<Result<Unit>> DeactivateRecording(string recordingId, CancellationToken cancellationToken);
     
     Task<Result<Unit>> ActivateRecording(string recordingId, CancellationToken cancellationToken);
+
+    Task<Result<Unit>> UpdateRecordingAsync(RecordingEntity recording, CancellationToken cancellationToken);
 }

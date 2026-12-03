@@ -97,6 +97,41 @@ public class ZoomApiClient(ILogger<ZoomApiClient> Logger, HttpClient Client)
     }
 
     /// <summary>
+    /// Updates an existing scheduled Zoom meeting.
+    /// </summary>
+    /// <param name="authToken">The authentication token required to authorize the operation.</param>
+    /// <param name="meetingId">The unique identifier of the meeting to update.</param>
+    /// <param name="request">The updated meeting payload.</param>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+    /// <returns>A result object indicating success or failure of the meeting update operation.</returns>
+    public async Task<Result<Unit>> UpdateMeetingAsync(string authToken, long meetingId,
+        ZoomUpdateMeetingRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            string url = string.Format(ZoomMeetingUrl, meetingId);
+            using HttpRequestMessage requestMessage = new(HttpMethod.Patch, url);
+            requestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", authToken);
+            requestMessage.Content = JsonContent.Create(request);
+
+            using HttpResponseMessage response = await Client.SendAsync(requestMessage, cancellationToken);
+            if (response.StatusCode != HttpStatusCode.NoContent && response.StatusCode != HttpStatusCode.OK)
+            {
+                string errorContent = await response.Content.ReadAsStringAsync(cancellationToken);
+                Logger.LogError("Failed to update Zoom meeting: {StatusCode}, error: {Error}", response.StatusCode, errorContent);
+                return Result.Failure<Unit>(ZoomErrors.FailedToUpdateMeeting);
+            }
+
+            return Result.Success(Unit.Value);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Unexpected error while updating Zoom meeting {MeetingId}", meetingId);
+            return Result.Failure<Unit>(ZoomErrors.FailedToUpdateMeeting);
+        }
+    }
+
+    /// <summary>
     /// Deletes a scheduled meeting in the Zoom system based on the provided meeting ID.
     /// </summary>
     /// <param name="authToken">The authentication token required to authorize the operation.</param>

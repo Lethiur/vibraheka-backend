@@ -37,4 +37,9 @@ public class RecordingsAdapter(IRecordingRepository repository) : IRecordingRegi
     {
         return repository.ActivateRecording(recordingId, cancellationToken);
     }
+
+    public Task<Result<Unit>> UpdateRecordingAsync(RecordingEntity recording, CancellationToken cancellationToken)
+    {
+        return repository.UpdateRecordingAsync(recording, cancellationToken);
+    }
 }

@@ -2,6 +2,7 @@ using CSharpFunctionalExtensions;
 using Infrastructure.Rest.Client.Stripe.Enums;
 using Infrastructure.Rest.Client.Stripe.Errors;
 using Infrastructure.Rest.Client.Stripe.Models;
+using MediatR;
 using Microsoft.Extensions.Logging;
 using Stripe;
 using Stripe.Checkout;
@@ -87,6 +88,40 @@ public class StripeAPIClient(ILogger<StripeAPIClient> logger)
         {
             logger.LogError(ex, "Unexpected error while creating product and price");
             return Result.Failure<CreateProductAndPriceResponse>(StripeErrors.FailedToCreateProductAndPrice);
+        }
+    }
+
+    /// <summary>
+    /// Updates an existing product's name and description in Stripe.
+    /// </summary>
+    /// <param name="request">The product identifier and updated name and description.</param>
+    /// <param name="cancellationToken">A token to observe cancellation requests.</param>
+    /// <returns>A result indicating whether the product update succeeded.</returns>
+    public async Task<Result<Unit>> UpdateProductAsync(
+        UpdateProductRequest request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            ProductService productService = new();
+            ProductUpdateOptions options = new()
+            {
+                Name = request.Name,
+                Description = request.Description
+            };
+
+            await productService.UpdateAsync(request.ExternalProductId, options, cancellationToken: cancellationToken);
+            return Result.Success(Unit.Value);
+        }
+        catch (StripeException stripeEx)
+        {
+            logger.LogError(stripeEx, "Stripe error while updating product {ProductId}", request.ExternalProductId);
+            return Result.Failure<Unit>(StripeErrors.FailedToUpdateProduct);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Unexpected error while updating product {ProductId}", request.ExternalProductId);
+            return Result.Failure<Unit>(StripeErrors.FailedToUpdateProduct);
         }
     }
 

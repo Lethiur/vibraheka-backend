@@ -14,4 +14,6 @@ public class EventEntity : ProductEntity
 
     public string EventLink { get; set; } = string.Empty;
 
+    public string? ExternalMeetingId { get; set; }
+
 }

@@ -27,4 +27,14 @@ public class SubscriptionPlanAdapter(ISubscriptionPlanRepository repository) : I
     {
         return repository.GetAllAsync(cancellationToken);
     }
+
+    public Task<Result<SubscriptionPlanEntity>> GetByIdAsync(string subscriptionPlanId, CancellationToken cancellationToken)
+    {
+        return repository.GetByIdAsync(subscriptionPlanId, cancellationToken);
+    }
+
+    public Task<Result<Unit>> UpdateSubscriptionPlanAsync(SubscriptionPlanEntity subscriptionPlanEntity, CancellationToken cancellationToken)
+    {
+        return repository.UpdateSubscriptionPlanAsync(subscriptionPlanEntity, cancellationToken);
+    }
 }

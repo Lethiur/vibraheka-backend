@@ -1,11 +1,15 @@
+using System.Globalization;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.DataModel;
+using Amazon.DynamoDBv2.Model;
 using CSharpFunctionalExtensions;
 using Infrastructure.Persistence.Catalog.Mappers;
 using Infrastructure.Persistence.Catalog.Models;
+using MediatR;
 using Microsoft.Extensions.Logging;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Errors;
+using VibraHeka.Infrastructure;
 using VibraHeka.Infrastructure.Exceptions;
 using VibraHeka.Infrastructure.Persistence.Repository;
 namespace Infrastructure.Persistence.Catalog.Repositories;
@@ -30,5 +34,43 @@ public class SellableItemRepository(
         CancellationToken cancellationToken)
     {
         return FindByID(sellableItemID, cancellationToken).Map(mapper.ToDomain);
+    }
+
+    public Task<Result<Unit>> UpdateNameAsync(string sellableItemId, string name, string modifiedBy,
+        CancellationToken cancellationToken)
+    {
+        Dictionary<string, AttributeValue> key = new()
+        {
+            { nameof(SellableItemDBModel.SellableItemID), new AttributeValue { S = sellableItemId } }
+        };
+
+        DynamoExpression update = new()
+        {
+            Expression = "set #name = :name, #lastModified = :lastModified, #lastModifiedBy = :lastModifiedBy",
+            AttributeNames =
+            {
+                ["#name"] = nameof(SellableItemDBModel.Name),
+                ["#lastModified"] = nameof(SellableItemDBModel.LastModified),
+                ["#lastModifiedBy"] = nameof(SellableItemDBModel.LastModifiedBy)
+            },
+            AttributeValues =
+            {
+                { ":name", new AttributeValue { S = name } },
+                { ":lastModified", new AttributeValue { S = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture) } },
+                { ":lastModifiedBy", new AttributeValue { S = modifiedBy } }
+            }
+        };
+
+        DynamoExpression condition = new()
+        {
+            Expression = "attribute_exists(#pk)",
+            AttributeNames = { ["#pk"] = nameof(SellableItemDBModel.SellableItemID) }
+        };
+
+        return UpdateAsync(key, update, condition, cancellationToken)
+            .MapError(error => error is GenericPersistenceErrors.ConditionalCheckFailed
+                or GenericPersistenceErrors.NoRecordsFound
+                ? CatalogErrors.SellableItemNotFound
+                : error);
     }
 }

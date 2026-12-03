@@ -85,6 +85,41 @@ public sealed class SellableItemPriceServiceTest
     }
 
     [Test]
+    [DisplayName("Should deactivate all other active prices when multiple active prices coexist")]
+    public async Task ShouldDeactivateAllOtherActivePricesWhenMultipleCoexist()
+    {
+        string itemId = Guid.NewGuid().ToString();
+        string targetPriceId = Guid.NewGuid().ToString();
+        string active15EurId = Guid.NewGuid().ToString();
+        string active44EurId = Guid.NewGuid().ToString();
+
+        SellableItemPriceEntity targetPrice = new() { SellableItemPriceID = targetPriceId, SellableItemID = itemId, IsActive = true };
+        SellableItemPriceEntity active15Eur = new() { SellableItemPriceID = active15EurId, SellableItemID = itemId, IsActive = true };
+        SellableItemPriceEntity active44Eur = new() { SellableItemPriceID = active44EurId, SellableItemID = itemId, IsActive = true };
+
+        Mock<ITransactionalWriteOperation> op15 = new();
+        Mock<ITransactionalWriteOperation> op44 = new();
+
+        _readPortMock
+            .Setup(x => x.GetAllActivePricesBySellableItemIdAsync(itemId, CancellationToken.None))
+            .ReturnsAsync(Result.Success<IEnumerable<SellableItemPriceEntity>>([targetPrice, active15Eur, active44Eur]));
+        _writePortMock.Setup(x => x.DeactivatePrice(active15Eur)).Returns(op15.Object);
+        _writePortMock.Setup(x => x.DeactivatePrice(active44Eur)).Returns(op44.Object);
+
+        Result<IEnumerable<ITransactionalWriteOperation>> result =
+            await _service.CreateTransactionToDisableAllPricesAsync(itemId, CancellationToken.None, excludePriceId: targetPriceId);
+
+        Assert.That(result.IsSuccess, Is.True);
+        List<ITransactionalWriteOperation> ops = result.Value.ToList();
+        Assert.That(ops, Has.Count.EqualTo(2));
+        Assert.That(ops, Is.EquivalentTo(new[] { op15.Object, op44.Object }));
+
+        _writePortMock.Verify(x => x.DeactivatePrice(active15Eur), Times.Once);
+        _writePortMock.Verify(x => x.DeactivatePrice(active44Eur), Times.Once);
+        _writePortMock.Verify(x => x.DeactivatePrice(targetPrice), Times.Never);
+    }
+
+    [Test]
     [DisplayName("Should return failure when fetching active prices fails")]
     public async Task ShouldReturnFailureWhenPortFails()
     {

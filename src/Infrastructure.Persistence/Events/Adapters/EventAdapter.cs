@@ -53,4 +53,9 @@ public class EventAdapter(EventRepository repository) : IEventRepositoryPort
     {
         throw new NotImplementedException();
     }
+
+    public Task<Result<Unit>> UpdateEventAsync(EventEntity eventEntity, CancellationToken token)
+    {
+        return repository.UpdateEventAsync(eventEntity, token);
+    }
 }

@@ -1,0 +1,24 @@
+type: object
+title: UpdateRecordingRequest
+description: Represents the data transfer object for updating a recording
+
+required:
+  - name
+  - description
+  - type
+  - tier
+
+additionalProperties: false
+properties:
+  name:
+    type: string
+    minLength: 3
+    description: The name of the recording.
+  description:
+    type: string
+    description: A brief description of the recording.
+    minLength: 3
+  type:
+    $ref: '../Enums/RecordingType.yml#/components/schemas/RecordingType'
+  tier:
+    $ref: '../Enums/RecordingTier.yml#/components/schemas/RecordingTier'

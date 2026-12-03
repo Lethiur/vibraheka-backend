@@ -19,6 +19,14 @@ public partial class ZoomMeetingMapper
     [MapValue(nameof(ZoomCreateMeetingRequest.SendZoomEmail), true)]
     public partial ZoomCreateMeetingRequest ToZoomRequest(CreateEventModel model);
 
+    [MapProperty(nameof(UpdateEventMeetingModel.Name), nameof(ZoomUpdateMeetingRequest.Topic))]
+    [MapProperty(nameof(UpdateEventMeetingModel.Description), nameof(ZoomUpdateMeetingRequest.Agenda))]
+    [MapProperty(nameof(UpdateEventMeetingModel.StartDate), nameof(ZoomUpdateMeetingRequest.StartTimeUtc))]
+    [MapProperty(nameof(UpdateEventMeetingModel.Duration), nameof(ZoomUpdateMeetingRequest.DurationInMinutes))]
+    [MapProperty(nameof(UpdateEventMeetingModel.EventTimezone), nameof(ZoomUpdateMeetingRequest.Timezone))]
+    [MapperIgnoreSource(nameof(UpdateEventMeetingModel.MeetingId))]
+    public partial ZoomUpdateMeetingRequest ToZoomUpdateRequest(UpdateEventMeetingModel model);
+
 
     [MapProperty(nameof(ZoomCreateMeetingResponse.Id), nameof(CreateEventResult.EventID))]
     [MapProperty(nameof(ZoomCreateMeetingResponse.JoinUrl), nameof(CreateEventResult.JoinURL))]

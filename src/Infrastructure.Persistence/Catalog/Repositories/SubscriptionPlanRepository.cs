@@ -1,4 +1,5 @@
-﻿using Amazon.DynamoDBv2;
+﻿using System.Globalization;
+using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.DataModel;
 using Amazon.DynamoDBv2.Model;
 using CSharpFunctionalExtensions;
@@ -41,6 +42,57 @@ public class SubscriptionPlanRepository(
     public Task<Result<SubscriptionPlanEntity>> SaveSubscriptionPlanAsync(SubscriptionPlanEntity entity, CancellationToken cancellationToken)
     {
         return Save(mapper.FromDomain(entity), cancellationToken).Map(_ => entity);
+    }
+
+    public Task<Result<SubscriptionPlanEntity>> GetByIdAsync(string subscriptionPlanId, CancellationToken cancellationToken)
+    {
+        return FindByID(subscriptionPlanId, cancellationToken)
+            .MapError(error => error == GenericPersistenceErrors.NoRecordsFound
+                ? CatalogErrors.SubscriptionPlanNotFound
+                : error)
+            .Map(mapper.ToDomain);
+    }
+
+    public Task<Result<Unit>> UpdateSubscriptionPlanAsync(SubscriptionPlanEntity entity, CancellationToken cancellationToken)
+    {
+        Dictionary<string, AttributeValue> key = new()
+        {
+            { nameof(SubscriptionPlanDBModel.SubscriptionPlanID), new AttributeValue { S = entity.SubscriptionPlanID } }
+        };
+
+        DynamoExpression update = new()
+        {
+            Expression =
+                "set #name = :name, #description = :description, #includesFullCatalog = :includesFullCatalog, #lastModified = :lastModified, #lastModifiedBy = :lastModifiedBy",
+            AttributeNames =
+            {
+                ["#name"] = nameof(SubscriptionPlanDBModel.Name),
+                ["#description"] = nameof(SubscriptionPlanDBModel.Description),
+                ["#includesFullCatalog"] = nameof(SubscriptionPlanDBModel.IncludesFullCatalog),
+                ["#lastModified"] = nameof(SubscriptionPlanDBModel.LastModified),
+                ["#lastModifiedBy"] = nameof(SubscriptionPlanDBModel.LastModifiedBy)
+            },
+            AttributeValues =
+            {
+                { ":name", new AttributeValue { S = entity.Name } },
+                { ":description", new AttributeValue { S = entity.Description } },
+                { ":includesFullCatalog", new AttributeValue { N = entity.IncludesFullCatalog ? "1" : "0" } },
+                { ":lastModified", new AttributeValue { S = entity.LastModified.ToString("O", CultureInfo.InvariantCulture) } },
+                { ":lastModifiedBy", new AttributeValue { S = entity.LastModifiedBy ?? string.Empty } }
+            }
+        };
+
+        DynamoExpression condition = new()
+        {
+            Expression = "attribute_exists(#pk)",
+            AttributeNames = { ["#pk"] = nameof(SubscriptionPlanDBModel.SubscriptionPlanID) }
+        };
+
+        return UpdateAsync(key, update, condition, cancellationToken)
+            .MapError(error => error is GenericPersistenceErrors.ConditionalCheckFailed
+                or GenericPersistenceErrors.NoRecordsFound
+                ? CatalogErrors.SubscriptionPlanNotFound
+                : error);
     }
 
     private Task<Result<Unit>> UpdateVisibilityAsync(string subscriptionPlanId, bool isActive,

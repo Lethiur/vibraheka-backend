@@ -1,5 +1,6 @@
 ﻿using Riok.Mapperly.Abstractions;
 using VibraHeka.Application.Catalog.Commands.AdminAddSubscriptionPlan;
+using VibraHeka.Application.Catalog.Commands.AdminUpdateSubscriptionPlan;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Web.Catalog.Subscriptions.Controllers;
 using DomainBillingInterval = VibraHeka.Domain.Catalog.Enums.BillingInterval;
@@ -20,6 +21,15 @@ public partial class SubscriptionPlanMapper
     [MapProperty(nameof(CreateSubscriptionPlanRequest.Currency), nameof(AdminAddSubscriptionPlanCommand.CurrencyCode))]
     [MapProperty(nameof(CreateSubscriptionPlanRequest.BillingInterval), nameof(AdminAddSubscriptionPlanCommand.Interval))]
     public partial AdminAddSubscriptionPlanCommand ToCommand(CreateSubscriptionPlanRequest entity);
+
+    public AdminUpdateSubscriptionPlanCommand ToUpdateCommand(
+        string subscriptionPlanId,
+        UpdateSubscriptionPlanRequest request) =>
+        MapToUpdateCommand(request, subscriptionPlanId);
+
+    private partial AdminUpdateSubscriptionPlanCommand MapToUpdateCommand(
+        UpdateSubscriptionPlanRequest request,
+        string subscriptionPlanId);
 
     private DomainBillingInterval MapBillingInterval(BillingInterval interval) => interval switch
     {

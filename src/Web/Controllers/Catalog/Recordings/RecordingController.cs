@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using VibraHeka.Application.Catalog.Commands.AdminActivateProduct;
 using VibraHeka.Application.Catalog.Commands.AdminAddRecording;
 using VibraHeka.Application.Catalog.Commands.AdminDeactivateProduct;
+using VibraHeka.Application.Catalog.Commands.AdminUpdateRecording;
 using VibraHeka.Application.Catalog.Commands.DeleteRecording;
 using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Application.Catalog.Queries.AdminGetRecordings;
@@ -155,6 +156,33 @@ public class RecordingController(IMediator mediator, RecordingMapper mapper) : I
 
             return new BadRequestObjectResult(new BadRequestResponse { ErrorCode = result.Error });
 
+        }
+
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Updates the metadata details of an existing recording. Only administrators can perform this action.
+    /// </summary>
+    /// <param name="recordingId">The unique identifier of the recording to update.</param>
+    /// <param name="body">Updated recording details.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    public override async Task<IActionResult> AdminUpdateRecordingDetails(
+        Guid recordingId,
+        UpdateRecordingRequest body,
+        CancellationToken cancellationToken = default)
+    {
+        AdminUpdateRecordingCommand command = mapper.ToUpdateCommand(recordingId.ToString(), body);
+        Result<Unit> result = await mediator.Send(command, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            if (result.Error == RecordingErrors.NotFound)
+            {
+                return NotFound();
+            }
+
+            return BadRequest(new BadRequestResponse { ErrorCode = result.Error });
         }
 
         return NoContent();

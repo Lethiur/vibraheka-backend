@@ -39,6 +39,7 @@ public static class DependencyInjection
     private static void AttachAdapters(this IServiceCollection services)
     {
         services.AddSingleton<IProductCreationWritePort, CatalogAdapter>();
+        services.AddSingleton<IProductUpdateWritePort, CatalogAdapter>();
         services.AddSingleton<IEventMeetingPort, MeetingAdapter>();
         services.AddSingleton<IPaymentsPort, PaymentsAdapter>();
     }

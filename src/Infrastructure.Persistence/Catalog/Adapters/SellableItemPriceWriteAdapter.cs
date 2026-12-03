@@ -23,47 +23,44 @@ public class SellableItemPriceWriteAdapter(
 
     public ITransactionalWriteOperation DeactivatePrice(SellableItemPriceEntity price)
     {
-        ITransactWrite<SellableItemPriceDBModel> transaction =
-            Context.CreateTransactWrite<SellableItemPriceDBModel>();
-        
-        Expression expression = new()
-        {
-            ExpressionStatement = "SET #isActive = :false",
-            ExpressionAttributeNames = new Dictionary<string, string>
-            {
-                ["#isActive"] = nameof(SellableItemPriceEntity.IsActive)
-            },
-            ExpressionAttributeValues = new Dictionary<string, DynamoDBEntry>
-            {
-                [":false"] = new Primitive("0", true)
-            }
-        };
-        
-        transaction.AddSaveItem(hashKey:price.SellableItemPriceID, conditionExpression: null, updateExpression: expression);
-        
-        return new DynamoTransactionalWriteOperation(transaction);
+        return CreateUpdateIsActiveOperation(price.SellableItemPriceID, isActive: false);
     }
 
     public ITransactionalWriteOperation ActivatePrice(string sellableItemPrice)
     {
+        return CreateUpdateIsActiveOperation(sellableItemPrice, isActive: true);
+    }
+
+    private DynamoTransactionalWriteOperation CreateUpdateIsActiveOperation(string sellableItemPriceId, bool isActive)
+    {
         ITransactWrite<SellableItemPriceDBModel> transaction =
             Context.CreateTransactWrite<SellableItemPriceDBModel>();
-        
+
+        string valuePlaceholder = isActive ? ":true" : ":false";
         Expression expression = new()
         {
-            ExpressionStatement = "SET #isActive = :true",
+            ExpressionStatement = $"SET #isActive = {valuePlaceholder}",
             ExpressionAttributeNames = new Dictionary<string, string>
             {
-                ["#isActive"] = nameof(SellableItemPriceEntity.IsActive)
+                ["#isActive"] = nameof(SellableItemPriceDBModel.IsActive)
             },
             ExpressionAttributeValues = new Dictionary<string, DynamoDBEntry>
             {
-                [":true"] = new Primitive("1", true)
+                [valuePlaceholder] = new Primitive(isActive ? "1" : "0", true)
             }
         };
-        
-        transaction.AddSaveItem(hashKey:sellableItemPrice, conditionExpression: null, updateExpression: expression);
-        
+
+        Expression condition = new()
+        {
+            ExpressionStatement = "attribute_exists(#pk)",
+            ExpressionAttributeNames = new Dictionary<string, string>
+            {
+                ["#pk"] = nameof(SellableItemPriceDBModel.SellableItemPriceID)
+            }
+        };
+
+        transaction.AddSaveItem(hashKey: sellableItemPriceId, conditionExpression: condition, updateExpression: expression);
+
         return new DynamoTransactionalWriteOperation(transaction);
     }
 }

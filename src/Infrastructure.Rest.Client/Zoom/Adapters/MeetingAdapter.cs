@@ -46,6 +46,26 @@ public class MeetingAdapter(
     }
 
     /// <summary>
+    /// Updates an existing meeting using the provided event details.
+    /// </summary>
+    /// <param name="model">The model containing the updated meeting details.</param>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+    /// <returns>A result indicating success or failure of the operation.</returns>
+    public async Task<Result<Unit>> UpdateMeetingAsync(UpdateEventMeetingModel model,
+        CancellationToken cancellationToken)
+    {
+        (_, bool isFailure, string? authToken, string? error) = await zoomAuthService.GetAuthTokenAsync(cancellationToken);
+        if (isFailure)
+        {
+            Logger.LogError("Failed to get Zoom auth token: {Error}", error);
+            return Result.Failure<Unit>(error);
+        }
+
+        ZoomUpdateMeetingRequest request = Mapper.ToZoomUpdateRequest(model);
+        return await Client.UpdateMeetingAsync(authToken, model.MeetingId, request, cancellationToken);
+    }
+
+    /// <summary>
     /// Deletes an existing meeting using the specified meeting ID.
     /// </summary>
     /// <param name="meetingId">The unique identifier of the meeting to be deleted.</param>

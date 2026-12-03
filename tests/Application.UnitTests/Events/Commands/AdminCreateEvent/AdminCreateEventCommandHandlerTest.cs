@@ -82,13 +82,17 @@ public sealed class AdminCreateEventCommandHandlerTest
                 CancellationToken.None))
             .ReturnsAsync(Result.Success(Unit.Value));
 
+        EventEntity? capturedEntity = null;
         _repositoryPortMock
             .Setup(x => x.SaveEventAsync(It.IsAny<EventEntity>(), CancellationToken.None))
+            .Callback<EventEntity, CancellationToken>((e, _) => capturedEntity = e)
             .ReturnsAsync((EventEntity e, CancellationToken _) => Result.Success(e));
 
         Result<string> result = await _handler.Handle(command, CancellationToken.None);
 
         Assert.That(result.IsSuccess, Is.True);
+        Assert.That(capturedEntity, Is.Not.Null);
+        Assert.That(capturedEntity!.ExternalMeetingId, Is.EqualTo("123456789"));
         Assert.That(capturedModel, Is.Not.Null);
         Assert.That(capturedModel!.EventPassword, Is.Not.Null.And.Not.Empty);
         Assert.That(capturedModel.EventPassword.Length, Is.LessThanOrEqualTo(10));

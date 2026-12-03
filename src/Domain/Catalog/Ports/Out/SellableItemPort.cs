@@ -15,4 +15,7 @@ public interface ISellableItemPort
     public Task<Result<Unit>> ActivateSellableItemAsync(string referenceID, CancellationToken cancellationToken);
 
     public Task<Result<Unit>> DeleteSellableItemAsync(string referenceID, CancellationToken cancellationToken);
+
+    public Task<Result<Unit>> UpdateNameAsync(string sellableItemId, string name, string modifiedBy,
+        CancellationToken cancellationToken);
 }

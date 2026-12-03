@@ -132,4 +132,37 @@ paths:
           description: Forbidden. The user does not have permission to delete the event.
         '404':
           description: Event not found.
+    patch:
+      tags:
+        - AdminEvents
+      description: Updates an event by its unique identifier.
+      operationId: updateEvent
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            $ref: '../Common/Fields/ID.yml'
+          description: The unique identifier of the event to update.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './Components/Requests/UpdateEventRequest.yml'
+      responses:
+        '204':
+          description: Event updated successfully.
+        '400':
+          description: Bad request due to invalid input data.
+          content:
+            application/json:
+              schema:
+                $ref: '../Common/Response/BadRequestResponse.yml'
+        '401':
+          description: Unauthorized. The user is not authenticated.
+        '403':
+          description: Forbidden. The user does not have permission to update the event.
+        '404':
+          description: Event not found.
         

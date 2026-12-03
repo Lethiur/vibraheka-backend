@@ -1,5 +1,7 @@
-﻿using Riok.Mapperly.Abstractions;
+﻿using NMoneys;
+using Riok.Mapperly.Abstractions;
 using VibraHeka.Application.Events.Commands.AdminCreateEvent;
+using VibraHeka.Application.Events.Commands.AdminUpdateEvent;
 using VibraHeka.Application.Events.Queries.GetEvents;
 using VibraHeka.Domain.Events.Entities;
 using VibraHeka.Web.Events;
@@ -13,7 +15,26 @@ public partial class EventMapper
     [MapProperty(nameof(CreateEventRequest.Name), nameof(AdminCreateEventCommand.EventName))]
     [MapProperty(nameof(CreateEventRequest.Description), nameof(AdminCreateEventCommand.EventDescription))]
     [MapProperty(nameof(CreateEventRequest.Timezone), nameof(AdminCreateEventCommand.EventTimezone))]
+    [MapProperty(nameof(CreateEventRequest.Price), nameof(AdminCreateEventCommand.Price))]
+    [MapProperty(nameof(CreateEventRequest.Duration), nameof(AdminCreateEventCommand.Duration), Use = nameof(MapDuration))]
+    [MapProperty(nameof(CreateEventRequest.CurrencyCode), nameof(AdminCreateEventCommand.CurrencyCode), Use = nameof(MapCurrencyCode))]
     public partial AdminCreateEventCommand ToCommand(CreateEventRequest request);
+
+    public AdminUpdateEventCommand ToUpdateCommand(string eventId, UpdateEventRequest request) =>
+        MapToUpdateCommand(request, eventId);
+
+    [MapProperty(nameof(UpdateEventRequest.Name), nameof(AdminUpdateEventCommand.EventName))]
+    [MapProperty(nameof(UpdateEventRequest.Description), nameof(AdminUpdateEventCommand.EventDescription))]
+    [MapProperty(nameof(UpdateEventRequest.StartDate), nameof(AdminUpdateEventCommand.EventDate))]
+    [MapProperty(nameof(UpdateEventRequest.Timezone), nameof(AdminUpdateEventCommand.EventTimezone))]
+    private partial AdminUpdateEventCommand MapToUpdateCommand(UpdateEventRequest request, string eventId);
+
+    private static int MapDuration(double duration) => (int)duration;
+
+    private static CurrencyIsoCode MapCurrencyCode(string currencyCode) =>
+        Enum.TryParse<CurrencyIsoCode>(currencyCode, ignoreCase: true, out CurrencyIsoCode parsed)
+            ? parsed
+            : default;
     
     [MapProperty(nameof(GetEventsRequest.From), nameof(GetEventsQuery.StartDate))]
     [MapProperty(nameof(GetEventsRequest.To), nameof(GetEventsQuery.EndDate))]
@@ -29,6 +50,7 @@ public partial class EventMapper
     [MapperIgnoreSource(nameof(EventEntity.CreatedBy))]
     [MapperIgnoreSource(nameof(EventEntity.LastModifiedBy))]
     [MapperIgnoreSource(nameof(EventEntity.EventID))]
+    [MapperIgnoreSource(nameof(EventEntity.ExternalMeetingId))]
     public partial EventDTO ToResponse(EventEntity entity);
     
     [MapProperty(nameof(id), nameof(CreateEventResponse.Id))]

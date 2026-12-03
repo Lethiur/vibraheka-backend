@@ -1,4 +1,5 @@
-﻿using System.Security.Cryptography;
+﻿using System.Globalization;
+using System.Security.Cryptography;
 using CSharpFunctionalExtensions;
 using Microsoft.Extensions.Logging;
 using NMoneys;
@@ -60,7 +61,8 @@ public class AdminCreateEventCommandHandler(
             LastModified = DateTimeOffset.UtcNow,
             LastModifiedBy = currentUser.UserId,
             Status = EventStatus.Ready,
-            EventLink = value.JoinURL
+            EventLink = value.JoinURL,
+            ExternalMeetingId = value.EventID > 0 ? value.EventID.ToString(CultureInfo.InvariantCulture) : null
         };
 
         (bool _, bool sellableItemRegistrationFailure) = await sellableItemPort.RegisterSellableItemAsync(entity,
