@@ -16,26 +16,20 @@ resource "aws_acm_certificate" "wildcard" {
 }
 
 resource "aws_route53_record" "wildcard_cert_validation" {
-  for_each = local.manage_global_resources ? {
-    for dvo in aws_acm_certificate.wildcard[0].domain_validation_options : dvo.domain_name => {
-      name   = dvo.resource_record_name
-      record = dvo.resource_record_value
-      type   = dvo.resource_record_type
-    }
-  } : {}
+  count = local.manage_global_resources ? 1 : 0
 
   allow_overwrite = true
-  name            = each.value.name
-  records         = [each.value.record]
+  name            = tolist(aws_acm_certificate.wildcard[0].domain_validation_options)[0].resource_record_name
+  records         = [tolist(aws_acm_certificate.wildcard[0].domain_validation_options)[0].resource_record_value]
   ttl             = 60
-  type            = each.value.type
+  type            = tolist(aws_acm_certificate.wildcard[0].domain_validation_options)[0].resource_record_type
   zone_id         = local.route53_zone_id
 }
 
 resource "aws_acm_certificate_validation" "wildcard" {
   count                   = local.manage_global_resources ? 1 : 0
   certificate_arn         = aws_acm_certificate.wildcard[0].arn
-  validation_record_fqdns = [for record in aws_route53_record.wildcard_cert_validation : record.fqdn]
+  validation_record_fqdns = [aws_route53_record.wildcard_cert_validation[0].fqdn]
 }
 
 data "aws_acm_certificate" "wildcard" {
