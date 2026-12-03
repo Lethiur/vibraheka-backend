@@ -1,6 +1,5 @@
 variable "context" {
   type = object({
-    common_tags     = map(string)
     project_name    = string
     workspace       = string
     resource_prefix = string
@@ -8,12 +7,13 @@ variable "context" {
 }
 
 locals {
-  module_name = "Infrastructure"
+  module_name = "BackendApi"
   module_tags = {
-    Module = local.module_name
+    Module     = local.module_name
+    Persistent = "false"
   }
 
-  tags = merge(var.context.common_tags, local.module_tags)
+  tags = local.module_tags
 }
 
 variable "vpc_cidr" {

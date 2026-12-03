@@ -32,8 +32,8 @@ resource "aws_security_group" "backend_instance" {
   }
 
   tags = merge(local.tags, {
-    Component = "EC2"
-    Name = "${var.context.project_name}-${var.context.workspace}-BackendEC2SG"
+    Component = "SecurityGroup"
+    Name      = "${var.context.project_name}-${var.context.workspace}-BackendEC2SG"
   })
 }
 
@@ -56,7 +56,7 @@ resource "aws_iam_role" "backend_ec2_role" {
 
   tags = merge(local.tags, {
     Component = "IAM"
-    Name = "${var.context.project_name}-${var.context.workspace}-BackendEC2Role"
+    Name      = "${var.context.project_name}-${var.context.workspace}-BackendEC2Role"
   })
 }
 
@@ -78,7 +78,7 @@ resource "aws_iam_instance_profile" "backend" {
   role = aws_iam_role.backend_ec2_role.name
   tags = merge(local.tags, {
     Component = "IAM"
-    Name = "${var.context.project_name}-${var.context.workspace}-BackendEC2InstanceProfile"
+    Name      = "${var.context.project_name}-${var.context.workspace}-BackendEC2InstanceProfile"
   })
 }
 
@@ -91,18 +91,18 @@ resource "tls_private_key" "backend_ssh" {
 
 # Key pair registered in EC2 for SSH.
 resource "aws_key_pair" "backend" {
-  count = var.enable_ssh_ingress ? 1 : 0
+  count      = var.enable_ssh_ingress ? 1 : 0
   key_name   = "vibraheka-backend-ssh-${terraform.workspace}"
-  public_key = trimspace(var.existing_ssh_public_key) == ""  ? tls_private_key.backend_ssh[0].public_key_openssh : var.existing_ssh_public_key
+  public_key = trimspace(var.existing_ssh_public_key) == "" ? tls_private_key.backend_ssh[0].public_key_openssh : var.existing_ssh_public_key
   tags = merge(local.tags, {
     Component = "SSH"
-    Name = "${var.context.project_name}-${var.context.workspace}-BackendKeyPair"
+    Name      = "${var.context.project_name}-${var.context.workspace}-BackendKeyPair"
   })
 }
 
 # Generated private key stored securely for retrieval from CI (GitHub Actions).
 resource "aws_ssm_parameter" "backend_ssh_private_key" {
-  count = var.enable_ssh_ingress ? 1 : 0
+  count       = var.enable_ssh_ingress ? 1 : 0
   name        = "/${var.ssm_namespace}/backend/ec2/ssh-private-key"
   description = "Private SSH key for backend EC2 instance in ${terraform.workspace}."
   type        = "SecureString"
@@ -111,8 +111,8 @@ resource "aws_ssm_parameter" "backend_ssh_private_key" {
 
   tags = merge(local.tags, {
     Component = "SSM"
-    Name = "${var.context.project_name}-${var.context.workspace}-SSMParameter"
-    })
+    Name      = "${var.context.project_name}-${var.context.workspace}-SSMParameter"
+  })
 }
 
 # Single public EC2 instance with Elastic IP (minimal VPC setup).
@@ -150,8 +150,8 @@ resource "aws_instance" "backend" {
               EOF
 
   tags = merge(local.tags, {
-    Component = "IAM"
-    Name = "${var.context.resource_prefix}-Backend"
+    Component = "EC2"
+    Name      = "${var.context.resource_prefix}-Backend"
   })
 }
 
@@ -160,7 +160,7 @@ resource "aws_eip" "backend" {
 
   tags = merge(local.tags, {
     Component = "EIP"
-    Name = "${var.context.resource_prefix}-backend-eip"
+    Name      = "${var.context.resource_prefix}-backend-eip"
   })
 }
 

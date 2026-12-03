@@ -2,13 +2,9 @@ resource "aws_s3_bucket" "VH_recordings" {
   bucket        = "vibraheka-recordings-${terraform.workspace}"
   force_destroy = true
 
-  tags = {
-    created     = "terraform"
-    environment = terraform.workspace
-    system      = "VibraHeka"
-    service     = "Recordings"
-    dev         = tostring(terraform.workspace != "prod")
-  }
+  tags = merge(local.tags, {
+    Component = "S3"
+  })
 }
 
 # Block ALL public access — bucket is fully private

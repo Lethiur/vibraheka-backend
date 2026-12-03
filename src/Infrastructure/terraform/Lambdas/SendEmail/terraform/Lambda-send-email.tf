@@ -1,4 +1,4 @@
-﻿resource "aws_lambda_function" "send_email_cognito" {
+resource "aws_lambda_function" "send_email_cognito" {
   function_name = "vibraheka-send-email-cognito-${terraform.workspace}"
   role          = aws_iam_role.VH_email_lambda_role.arn
   handler       = "lambda_send_email_cognito.handler"
@@ -13,18 +13,16 @@
     variables = local.send_email_environment_variables
   }
 
-  tags = {
-    Environment = terraform.workspace
-    Application = "VibraHeka"
-  }
+  tags = merge(local.tags, {
+    Component = "Lambda"
+  })
 }
 
 resource "aws_cloudwatch_log_group" "VH_send_email_cognito_lambda_logs" {
   name              = "/aws/lambda/${aws_lambda_function.send_email_cognito.function_name}"
   retention_in_days = 7
 
-  tags = {
-    Environment = terraform.workspace
-    Application = "VibraHeka"
-  }
+  tags = merge(local.tags, {
+    Component = "CloudWatch"
+  })
 }

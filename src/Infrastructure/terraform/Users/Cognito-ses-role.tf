@@ -1,4 +1,4 @@
-﻿resource "aws_iam_role" "VH_cognito_ses_role" {
+resource "aws_iam_role" "VH_cognito_ses_role" {
   name = "${local.table_prefix}cognito-ses-role"
 
   assume_role_policy = jsonencode({
@@ -11,8 +11,9 @@
       Action = "sts:AssumeRole"
     }]
   })
-  tags = merge(local.tags,{
-    Component = "IAM"
+  tags = merge(local.tags, {
+    Component  = "IAM"
+    Persistent = "false"
   })
 }
 

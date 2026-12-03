@@ -22,10 +22,6 @@ data "aws_ami" "amazon_linux_2023_arm64" {
     name   = "virtualization-type"
     values = ["hvm"]
   }
-
-  tags = merge(local.tags, {
-    Component = "AMI"
-  })
 }
 
 # Existing public Route53 hosted zone for the root domain.

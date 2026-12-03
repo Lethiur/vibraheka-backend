@@ -8,7 +8,7 @@ resource "aws_dynamodb_table" "Email_Templates" {
     name = "ID"
     type = "S"
   }
-  
+
   restore_to_latest_time = true
 
   point_in_time_recovery {
@@ -16,10 +16,7 @@ resource "aws_dynamodb_table" "Email_Templates" {
   }
 
   tags = merge(local.tags, {
-    Component = "DynamoDB",
-  })
-  tags_all = merge(local.tags, {
-    Component = "DynamoDB",
+    Component = "DynamoDB"
   })
 
 }

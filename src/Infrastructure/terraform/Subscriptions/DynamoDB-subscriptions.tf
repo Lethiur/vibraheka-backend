@@ -27,23 +27,18 @@ resource "aws_dynamodb_table" "Subscription_Records" {
 
 
   global_secondary_index {
-    name               = "User-Index"
-    hash_key           = "UserID"
-    projection_type    = "ALL"
+    name            = "User-Index"
+    hash_key        = "UserID"
+    projection_type = "ALL"
   }
 
   point_in_time_recovery {
     enabled = true
   }
   restore_to_latest_time = true
-  
-  
-  tags = merge(local.tags, {
-    Component = "DynamoDB",
-  })
-  tags_all = merge(local.tags, {
-    Component = "DynamoDB",
-  })
+
+
+  tags = local.tags
 }
 
 

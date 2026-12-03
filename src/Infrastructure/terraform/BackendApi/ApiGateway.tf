@@ -68,7 +68,7 @@ resource "aws_acm_certificate" "backend_api" {
   }
 
   tags = merge(local.tags, {
-    Component = "ApiGateway"
+    Component = "ACM"
     Name      = "${var.context.resource_prefix}BackendApiCert"
   })
 }

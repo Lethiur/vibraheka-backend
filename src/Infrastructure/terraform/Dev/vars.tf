@@ -1,6 +1,5 @@
 variable "context" {
   type = object({
-    common_tags     = map(string)
     resource_prefix = string
   })
 }
@@ -14,5 +13,5 @@ locals {
   }
 
   table_prefix = "${var.context.resource_prefix}${local.module_name}-"
-  tags         = merge(var.context.common_tags, local.module_tags)
+  tags         = local.module_tags
 }

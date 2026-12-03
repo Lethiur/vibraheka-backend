@@ -1,15 +1,20 @@
 
 locals {
+  is_production = terraform.workspace == "main"
+
+  common_tags = {
+    Project         = var.project_name
+    Environment     = terraform.workspace
+    EnvironmentType = local.is_production ? "production" : "development"
+    IsProduction    = tostring(local.is_production)
+    Layer           = "Backend"
+    ManagedBy       = "Terraform"
+  }
+
   context = {
     project_name    = var.project_name
     workspace       = trim(replace(lower(terraform.workspace), "_", "-"), "-")
     resource_prefix = "${var.project_name}-${terraform.workspace}-"
-    common_tags = {
-      Project     = var.project_name
-      Environment = terraform.workspace
-      dev         = terraform.workspace != "prod" ? "true" : "false"
-      ManagedBy   = "Terraform"
-    }
   }
   ssm_namespace = terraform.workspace == "default" ? "/${var.project_name}/" : "/${var.project_name}/${terraform.workspace}/"
 }

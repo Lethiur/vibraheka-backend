@@ -20,13 +20,9 @@ resource "aws_lambda_function" "create_challenge" {
       TOKEN_SECRET      = var.password_reset_token_secret
     }
   }
-  tags = {
-    created : "terraform",
-    environment : terraform.workspace,
-    system : "VibraHeka",
-    service : "PAM",
-    dev : terraform.workspace != "prod"
-  }
+  tags = merge(local.tags, {
+    Component = "Lambda"
+  })
 }
 
 ###############################

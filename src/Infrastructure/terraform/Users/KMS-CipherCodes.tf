@@ -3,12 +3,13 @@ resource "aws_kms_key" "VibraHeka_PAM_cognito_kms" {
   deletion_window_in_days = 7
   enable_key_rotation     = false
   tags = merge(local.tags, {
-    "Name" : "${local.table_prefix}KMSKey"
+    Component = "KMS"
+    Name      = "${local.table_prefix}KMSKey"
   })
 }
 
 resource "aws_kms_alias" "PAM_cognito_kms_alias" {
-  name = "alias/${local.table_prefix}cognito-email-sender"
+  name          = "alias/${local.table_prefix}cognito-email-sender"
   target_key_id = aws_kms_key.VibraHeka_PAM_cognito_kms.key_id
 }
 
