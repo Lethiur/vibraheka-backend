@@ -1,4 +1,14 @@
-﻿variable "ssm_namespace" {}
+variable "ssm_namespace" {}
+
+variable "base_domain" {
+  description = "Root domain for the production frontend URL."
+  type        = string
+}
+
+variable "frontend_preview_domain" {
+  description = "Default Amplify domain used for non-main frontend preview environments."
+  type        = string
+}
 
 variable "context" {
   type = object({
@@ -16,6 +26,6 @@ locals {
     Component  = "SSM"
     Persistent = "true"
   }
-  
+
   tags = merge(var.context.common_tags, local.module_tags)
 }

@@ -1,8 +1,8 @@
 variable "context" {
   type = object({
-    common_tags = map(string)
-    project_name = string
-    workspace = string
+    common_tags     = map(string)
+    project_name    = string
+    workspace       = string
     resource_prefix = string
   })
 }
@@ -59,5 +59,10 @@ variable "ecr_repository_name" {
 
 variable "ssm_namespace" {
   description = "The namespace for the SSM parameters"
-  type = string
+  type        = string
+}
+
+variable "base_domain" {
+  description = "Root Route53 hosted zone domain name used for custom API Gateway subdomains."
+  type        = string
 }

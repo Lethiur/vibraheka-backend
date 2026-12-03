@@ -1,33 +1,33 @@
-﻿
+
 locals {
   context = {
-    project_name = var.project_name
-    workspace   = trim(replace(lower(terraform.workspace), "_", "-"), "-")
+    project_name    = var.project_name
+    workspace       = trim(replace(lower(terraform.workspace), "_", "-"), "-")
     resource_prefix = "${var.project_name}-${terraform.workspace}-"
     common_tags = {
-      Project = var.project_name
+      Project     = var.project_name
       Environment = terraform.workspace
-      dev = terraform.workspace != "prod" ? "true" : "false"
-      ManagedBy = "Terraform"
+      dev         = terraform.workspace != "prod" ? "true" : "false"
+      ManagedBy   = "Terraform"
     }
   }
   ssm_namespace = terraform.workspace == "default" ? "/${var.project_name}/" : "/${var.project_name}/${terraform.workspace}/"
 }
 
-variable project_name {
+variable "project_name" {
   description = "The name of the project for this instance"
-  type = string
-  default = "VibraHeka"
+  type        = string
+  default     = "VibraHeka"
 }
 
-variable prod_deployment {
-  type = bool
-  default = false
+variable "prod_deployment" {
+  type        = bool
+  default     = false
   description = "Whether we are performing a production deployment"
 }
 
 variable "stripe_event_bus_arn" {
-  type = string
+  type        = string
   description = "The ARN of the Stripe event bus"
 }
 
@@ -83,6 +83,18 @@ variable "vpc_cidr" {
   description = "CIDR block for the private VPC hosting backend resources."
   type        = string
   default     = "10.60.0.0/16"
+}
+
+variable "base_domain" {
+  description = "Root Route53 hosted zone domain name used for custom API Gateway subdomains."
+  type        = string
+  default     = "vibraheka.com"
+}
+
+variable "frontend_preview_domain" {
+  description = "Default Amplify domain used for non-main frontend preview environments."
+  type        = string
+  default     = "d1jwg04dyl7qvc.amplifyapp.com"
 }
 
 

@@ -1,8 +1,10 @@
 
 module "Config" {
-  source        = "./Config"
-  context       = local.context
-  ssm_namespace = local.ssm_namespace
+  source                  = "./Config"
+  context                 = local.context
+  ssm_namespace           = local.ssm_namespace
+  base_domain             = var.base_domain
+  frontend_preview_domain = var.frontend_preview_domain
 }
 
 module "Emails" {
@@ -29,7 +31,7 @@ module "Events" {
 }
 
 module "Payments" {
-  source = "./Payments"
+  source  = "./Payments"
   context = local.context
 }
 
@@ -72,7 +74,7 @@ module "Lambda" {
   stripe_event_bus_arn                                  = var.stripe_event_bus_arn
   stripe_secret_key                                     = var.stripe_api_key
   password_reset_token_secret                           = var.password_reset_token_secret
-  password_reset_frontend_url                           = "${local.ssm_namespace}frontend/url"
+  password_reset_frontend_url                           = module.Config.ssm_frontend_url_parameter_name
   password_reset_token_ttl_minutes                      = var.password_reset_token_ttl_minutes
   dynamodb_subscription_table                           = module.Subscriptions.dynamodb_subscription_records_table_name
   dynamodb_subscription_table_arn                       = module.Subscriptions.dynamodb_subscription_records_table_arn
@@ -85,7 +87,7 @@ module "ActionLog" {
 }
 
 module "Recordings" {
-  source = "./Recordings"
+  source  = "./Recordings"
   context = local.context
 }
 
@@ -102,5 +104,6 @@ module "BackendApi" {
   private_subnet_a_cidr   = var.private_subnet_a_cidr
   ssh_allowed_cidrs       = var.ec2_allowed_ciders
   vpc_cidr                = var.vpc_cidr
+  base_domain             = var.base_domain
   context                 = local.context
 }

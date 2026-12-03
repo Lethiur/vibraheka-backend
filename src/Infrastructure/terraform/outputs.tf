@@ -35,7 +35,7 @@ output "subscriptions_table_name" {
 }
 
 output "ssm_frontend_url" {
-  value = "${local.ssm_namespace}frontend/url"
+  value = module.Config.ssm_frontend_url_parameter_name
 }
 
 output "subscriptions_table_user_index_name" {
@@ -52,6 +52,14 @@ output "backend_api_gateway_base_route" {
 
 output "backend_api_gateway_id" {
   value = try(module.BackendApi[0].api_gateway_id, null)
+}
+
+output "backend_api_custom_domain_name" {
+  value = try(module.BackendApi[0].api_gateway_custom_domain_name, null)
+}
+
+output "backend_api_custom_domain_url" {
+  value = try(module.BackendApi[0].api_gateway_custom_domain_url, null)
 }
 
 output "backend_ec2_instance_id" {
