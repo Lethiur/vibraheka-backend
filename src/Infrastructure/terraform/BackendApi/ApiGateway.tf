@@ -58,51 +58,12 @@ resource "aws_apigatewayv2_stage" "default" {
   })
 }
 
-# Regional ACM certificate for the workspace backend subdomain.
-resource "aws_acm_certificate" "backend_api" {
-  domain_name       = local.backend_domain_name
-  validation_method = "DNS"
-
-  lifecycle {
-    create_before_destroy = true
-  }
-
-  tags = merge(local.tags, {
-    Component = "ACM"
-    Name      = "${var.context.resource_prefix}BackendApiCert"
-  })
-}
-
-# DNS validation record(s) in Route53 for the ACM certificate.
-resource "aws_route53_record" "backend_api_cert_validation" {
-  for_each = {
-    for dvo in aws_acm_certificate.backend_api.domain_validation_options : dvo.domain_name => {
-      name   = dvo.resource_record_name
-      record = dvo.resource_record_value
-      type   = dvo.resource_record_type
-    }
-  }
-
-  allow_overwrite = true
-  name            = each.value.name
-  records         = [each.value.record]
-  ttl             = 60
-  type            = each.value.type
-  zone_id         = data.aws_route53_zone.vibraheka.zone_id
-}
-
-# Wait until ACM finishes validating the certificate via DNS.
-resource "aws_acm_certificate_validation" "backend_api" {
-  certificate_arn         = aws_acm_certificate.backend_api.arn
-  validation_record_fqdns = [for record in aws_route53_record.backend_api_cert_validation : record.fqdn]
-}
-
 # Custom domain name in API Gateway v2 (HTTP API requires REGIONAL endpoint).
 resource "aws_apigatewayv2_domain_name" "backend" {
   domain_name = local.backend_domain_name
 
   domain_name_configuration {
-    certificate_arn = aws_acm_certificate_validation.backend_api.certificate_arn
+    certificate_arn = var.acm_certificate_arn
     endpoint_type   = "REGIONAL"
     security_policy = "TLS_1_2"
   }
@@ -122,7 +83,7 @@ resource "aws_apigatewayv2_api_mapping" "backend" {
 
 # Route53 A ALIAS record pointing <workspace>-backend.vibraheka.com to API Gateway.
 resource "aws_route53_record" "backend_api" {
-  zone_id         = data.aws_route53_zone.vibraheka.zone_id
+  zone_id         = var.route53_zone_id
   name            = aws_apigatewayv2_domain_name.backend.domain_name
   type            = "A"
   allow_overwrite = true

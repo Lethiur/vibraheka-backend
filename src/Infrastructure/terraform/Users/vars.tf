@@ -20,6 +20,11 @@ variable "lambda_save_verification_code_arn" {
   description = "The arn of the lambda in charge of saving the verification code in dynamo"
 }
 
+variable "kms_key_arn" {
+  type        = string
+  description = "ARN of the shared KMS key used by Cognito custom email sender"
+}
+
 locals {
   module_name = "Users"
   module_tags = {

@@ -129,6 +129,25 @@ jobs:
         working-directory: ${{ env.TERRAFORM_DIR }}
         run: terraform workspace select -or-create "${{ needs.prepare.outputs.prod_workspace }}"
 
+      - name: Import shared global Route53 hosted zone on main (idempotent)
+        if: needs.prepare.outputs.prod_workspace == 'main'
+        working-directory: ${{ env.TERRAFORM_DIR }}
+        env:
+          TF_VAR_prod_deployment: "true"
+          TF_VAR_stripe_api_key: ${{ secrets.STRIPE_API_KEY_MAIN }}
+          TF_VAR_stripe_event_bus_arn: ${{ secrets.STRIPE_EVENT_BUS_ARN_MAIN }}
+          TF_VAR_password_reset_token_secret: ${{ secrets.PASSWORD_RESET_TOKEN_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! terraform state show 'module.Global.aws_route53_zone.vibraheka[0]' >/dev/null 2>&1; then
+            ZONE_ID="$(aws route53 list-hosted-zones-by-name --dns-name "vibraheka.com." --max-items 1 --query "HostedZones[?Name=='vibraheka.com.' && Config.PrivateZone==\`false\`].Id | [0]" --output text | sed 's#^/hostedzone/##')"
+            if [[ -n "${ZONE_ID:-}" && "${ZONE_ID}" != "None" ]]; then
+              echo "Importing existing Route53 zone ${ZONE_ID} into module.Global.aws_route53_zone.vibraheka[0]..."
+              terraform import 'module.Global.aws_route53_zone.vibraheka[0]' "${ZONE_ID}"
+            fi
+          fi
+
       - name: Terraform apply (prod)
         working-directory: ${{ env.TERRAFORM_DIR }}
         env:

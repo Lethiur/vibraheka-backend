@@ -66,3 +66,13 @@ variable "base_domain" {
   description = "Root Route53 hosted zone domain name used for custom API Gateway subdomains."
   type        = string
 }
+
+variable "route53_zone_id" {
+  description = "Hosted Zone ID of the shared Route53 root domain."
+  type        = string
+}
+
+variable "acm_certificate_arn" {
+  description = "ARN of the shared regional wildcard ACM certificate (*.vibraheka.com)."
+  type        = string
+}
