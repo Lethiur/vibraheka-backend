@@ -17,18 +17,28 @@ public class ConfirmPasswordRecoveryCommandValidator : AbstractValidator<Confirm
 
         RuleFor(x => x.EncryptedToken)
             .NotEmpty()
-            .WithMessage(UserErrors.InvalidPasswordResetToken)
+            .WithMessage(AppErrors.GenericError)
             .NotNull()
-            .WithMessage(UserErrors.InvalidPasswordResetToken);
+            .WithMessage(AppErrors.GenericError);
 
         RuleFor(x => x.NewPassword)
             .Cascade(CascadeMode.Stop)
-            .ValidPassword();
+            .NotEmpty()
+            .WithMessage(AppErrors.GenericError)
+            .NotNull()
+            .WithMessage(AppErrors.GenericError)
+            .MinimumLength(6)
+            .WithMessage(AppErrors.GenericError);
 
         RuleFor(x => x.NewPasswordConfirmation)
             .Cascade(CascadeMode.Stop)
-            .ValidPassword()
+            .NotEmpty()
+            .WithMessage(AppErrors.GenericError)
+            .NotNull()
+            .WithMessage(AppErrors.GenericError)
+            .MinimumLength(6)
+            .WithMessage(AppErrors.GenericError)
             .Equal(x => x.NewPassword)
-            .WithMessage(UserErrors.InvalidPassword);
+            .WithMessage(AppErrors.GenericError);
     }
 }

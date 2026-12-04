@@ -2,7 +2,7 @@ using CSharpFunctionalExtensions;
 using VibraHeka.Application.Common.Exceptions;
 using VibraHeka.Domain.Common.Enums;
 using VibraHeka.Domain.Entities;
-using VibraHeka.Infrastructure.Exceptions;
+using static VibraHeka.Domain.Exceptions.ActionLogErrors;
 
 namespace VibraHeka.Infrastructure.IntegrationTests.Services.PrivilegeServiceTest;
 
@@ -71,7 +71,7 @@ public class CanExecuteActionTest : GenericPrivilegeServiceTest
     }
 
     [Test]
-    public async Task ShouldReturnGeneralPersistenceErrorWhenUserIdIsEmptyString()
+    public async Task ShouldReturnPersistenceFailedWhenUserIdIsEmptyString()
     {
         // Given: un user id vacio.
 
@@ -81,13 +81,13 @@ public class CanExecuteActionTest : GenericPrivilegeServiceTest
             ActionType.PasswordReset,
             CancellationToken.None);
 
-        // Then: en la implementacion actual se propaga error de persistencia.
+        // Then: en el entorno Dynamo se devuelve el error de persistencia del action log.
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(GenericPersistenceErrors.GeneralError));
+        Assert.That(result.Error, Is.EqualTo(PersistenceFailed));
     }
 
     [Test]
-    public async Task ShouldReturnGenericPersistenceErrorWhenReadOperationIsCancelled()
+    public async Task ShouldReturnPersistenceFailedWhenReadOperationIsCancelled()
     {
         // Given: un token de cancelacion ya cancelado.
         using CancellationTokenSource cts = new();
@@ -99,8 +99,8 @@ public class CanExecuteActionTest : GenericPrivilegeServiceTest
             ActionType.PasswordReset,
             cts.Token);
 
-        // Then: debe devolver error general de persistencia.
+        // Then: debe devolver el error de persistencia del action log.
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(GenericPersistenceErrors.GeneralError));
+        Assert.That(result.Error, Is.EqualTo(PersistenceFailed));
     }
 }

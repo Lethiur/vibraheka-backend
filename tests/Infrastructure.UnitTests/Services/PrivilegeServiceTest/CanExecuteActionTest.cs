@@ -1,7 +1,9 @@
 ﻿using CSharpFunctionalExtensions;
 using Moq;
+using VibraHeka.Application.Common.Exceptions;
 using VibraHeka.Domain.Common.Enums;
 using VibraHeka.Domain.Entities;
+using VibraHeka.Domain.Exceptions;
 using VibraHeka.Infrastructure.Exceptions;
 using static VibraHeka.Domain.Exceptions.ActionLogErrors;
 

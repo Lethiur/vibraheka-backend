@@ -18,7 +18,7 @@ public class ValidateAndReadTokenTest : GenericPasswordResetTokenServiceTest
 
         // Then: validation fails with invalid token error
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(UserErrors.InvalidPasswordResetToken));
+        Assert.That(result.Error, Is.EqualTo(AppErrors.GenericError));
     }
 
     [Test]
@@ -39,7 +39,7 @@ public class ValidateAndReadTokenTest : GenericPasswordResetTokenServiceTest
 
         // Then: validation fails with unexpected error from invalid config
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(UserErrors.UnexpectedError));
+        Assert.That(result.Error, Is.EqualTo(AppErrors.GenericError));
     }
 
     [Test]
@@ -53,7 +53,7 @@ public class ValidateAndReadTokenTest : GenericPasswordResetTokenServiceTest
 
         // Then: validation fails with invalid token error
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(UserErrors.InvalidPasswordResetToken));
+        Assert.That(result.Error, Is.EqualTo(AppErrors.GenericError));
     }
 
     [Test]
@@ -72,7 +72,7 @@ public class ValidateAndReadTokenTest : GenericPasswordResetTokenServiceTest
 
         // Then: validation fails with expired token error
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(UserErrors.PasswordResetTokenExpired));
+        Assert.That(result.Error, Is.EqualTo(AppErrors.GenericError));
     }
 
     [Test]
@@ -123,7 +123,7 @@ public class ValidateAndReadTokenTest : GenericPasswordResetTokenServiceTest
 
         // Then: validation fails with invalid token error
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(UserErrors.InvalidPasswordResetToken));
+        Assert.That(result.Error, Is.EqualTo(AppErrors.GenericError));
     }
 
     [Test]
@@ -146,7 +146,7 @@ public class ValidateAndReadTokenTest : GenericPasswordResetTokenServiceTest
 
         // Then: validation fails with invalid token error
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(UserErrors.InvalidPasswordResetToken));
+        Assert.That(result.Error, Is.EqualTo(AppErrors.GenericError));
     }
 
     [Test]
@@ -164,7 +164,7 @@ public class ValidateAndReadTokenTest : GenericPasswordResetTokenServiceTest
 
         // Assert
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(UserErrors.InvalidPasswordResetToken));
+        Assert.That(result.Error, Is.EqualTo(AppErrors.GenericError));
     }
 
     [Test]
@@ -195,6 +195,6 @@ public class ValidateAndReadTokenTest : GenericPasswordResetTokenServiceTest
 
         // Assert
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(UserErrors.InvalidPasswordResetToken));
+        Assert.That(result.Error, Is.EqualTo(AppErrors.GenericError));
     }
 }

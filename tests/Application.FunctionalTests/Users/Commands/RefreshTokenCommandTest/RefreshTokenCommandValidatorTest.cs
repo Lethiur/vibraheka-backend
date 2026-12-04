@@ -22,7 +22,7 @@ public class RefreshTokenCommandValidatorTest
     [TestCase("", Description = "Empty email")]
     [TestCase(null!, Description = "Null email")]
     [TestCase("invalid-email", Description = "Invalid email format")]
-    [Description("Given an invalid email, when validating, then it should fail with InvalidEmail error")]
+    [Description("Given an invalid email, when validating, then it should fail with a generic error")]
     public async Task ShouldHandleInvalidEmailCases(string? email)
     {
         // Given: A command
@@ -35,7 +35,7 @@ public class RefreshTokenCommandValidatorTest
         Assert.That(result.IsValid, Is.False);
         Assert.That(
             result.Errors,
-            Has.Some.Matches<ValidationFailure>(e => e.ErrorMessage == UserErrors.InvalidEmail));
+            Has.Some.Matches<ValidationFailure>(e => e.ErrorMessage == AppErrors.GenericError));
     }
 
     [TestCase("", Description = "Empty refresh token")]
@@ -56,7 +56,9 @@ public class RefreshTokenCommandValidatorTest
         Assert.That(result.IsValid, Is.False);
         Assert.That(
             result.Errors,
-            Has.Some.Matches<ValidationFailure>(e => e.PropertyName == nameof(RefreshTokenCommand.RefreshToken)));
+            Has.Some.Matches<ValidationFailure>(e =>
+                e.PropertyName == nameof(RefreshTokenCommand.RefreshToken) &&
+                e.ErrorMessage == AppErrors.GenericError));
     }
 
     [Test]

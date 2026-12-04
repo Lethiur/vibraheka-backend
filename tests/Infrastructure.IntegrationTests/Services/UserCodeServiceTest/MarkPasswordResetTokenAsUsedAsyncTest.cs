@@ -2,7 +2,7 @@ using CSharpFunctionalExtensions;
 using MediatR;
 using VibraHeka.Domain.Common.Enums;
 using VibraHeka.Domain.Entities;
-using VibraHeka.Infrastructure.Exceptions;
+using VibraHeka.Domain.Exceptions;
 
 namespace VibraHeka.Infrastructure.IntegrationTests.Services.UserCodeServiceTest;
 
@@ -53,6 +53,6 @@ public class MarkPasswordResetTokenAsUsedAsyncTest : GenericUserCodeServiceInteg
 
         // Then: debe retornar error de persistencia.
         Assert.That(markResult.IsFailure, Is.True);
-        Assert.That(markResult.Error, Is.EqualTo(GenericPersistenceErrors.GeneralError));
+        Assert.That(markResult.Error, Is.EqualTo(UserCodeErrors.PersistenceFailed));
     }
 }

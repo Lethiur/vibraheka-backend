@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Net;
 using NUnit.Framework;
 using VibraHeka.Application.Common.Exceptions;
 using VibraHeka.Domain.Entities;
@@ -34,8 +33,10 @@ public class VerificationAcceptanceTest : GenericAuthAcceptanceTest
         VerifyUserRequest command = new() { EncryptedCode = encryptedToken };
 
         // When: Endpoint is invoked
-        // Then: Should return 404 Not Found
-        await PerformCallAndExpectStatusCode(() => InvokeVerifyRegistrationEndpoint(command), HttpStatusCode.NotFound);
+        // Then: the verification failure must not reveal whether the user exists.
+        await PerformCallAndExpectError(
+            () => InvokeVerifyRegistrationEndpoint(command),
+            AppErrors.GenericError);
     }
 
     [Test]
@@ -56,7 +57,7 @@ public class VerificationAcceptanceTest : GenericAuthAcceptanceTest
         // When: The same token is reused
         // Then: Should return 400 Bad Request with PasswordResetTokenAlreadyUsed error
         await PerformCallAndExpectError(() => InvokeVerifyRegistrationEndpoint(command),
-            UserErrors.PasswordResetTokenAlreadyUsed);
+            AppErrors.GenericError);
     }
 
     [Test]
@@ -74,7 +75,7 @@ public class VerificationAcceptanceTest : GenericAuthAcceptanceTest
 
         // When
         await PerformCallAndExpectError(() => InvokeVerifyRegistrationEndpoint(command),
-            UserErrors.WrongVerificationCode);
+            AppErrors.GenericError);
     }
 
     // === INVALID TOKEN FORMAT TESTS ===
@@ -90,7 +91,7 @@ public class VerificationAcceptanceTest : GenericAuthAcceptanceTest
     {
         await PerformCallAndExpectError(
             () => InvokeVerifyRegistrationEndpoint(new VerifyUserRequest { EncryptedCode = encryptedCode }),
-            UserErrors.InvalidPasswordResetToken);
+            AppErrors.GenericError);
     }
 
     [Test]
@@ -101,6 +102,6 @@ public class VerificationAcceptanceTest : GenericAuthAcceptanceTest
         string expiredToken = CreateEncryptedToken("user@test.com", "123456", DateTimeOffset.UtcNow.AddMinutes(-20));
         await PerformCallAndExpectError(
             () => InvokeVerifyRegistrationEndpoint(new VerifyUserRequest { EncryptedCode = expiredToken }),
-            UserErrors.PasswordResetTokenExpired);
+            AppErrors.GenericError);
     }
 }

@@ -74,7 +74,7 @@ public class ConfirmPasswordRecoveryCommandHandlerTest
 
         // Then: the error is propagated and no downstream calls are executed
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(UserErrors.InvalidPasswordResetToken));
+        Assert.That(result.Error, Is.EqualTo(AppErrors.GenericError));
         _userCodeServiceMock.Verify(x => x.IsPasswordResetTokenUsedAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         _userServiceMock.Verify(x => x.ConfirmPasswordRecoveryAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         _userCodeServiceMock.Verify(x => x.MarkPasswordResetTokenAsUsedAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -97,7 +97,7 @@ public class ConfirmPasswordRecoveryCommandHandlerTest
 
         // Then: replay is blocked and Cognito is not called
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(UserErrors.PasswordResetTokenAlreadyUsed));
+        Assert.That(result.Error, Is.EqualTo(AppErrors.GenericError));
         _userServiceMock.Verify(x => x.ConfirmPasswordRecoveryAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         _userCodeServiceMock.Verify(x => x.MarkPasswordResetTokenAsUsedAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -121,7 +121,7 @@ public class ConfirmPasswordRecoveryCommandHandlerTest
 
         // Then: the Cognito error is returned and replay marker is not stored
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(UserErrors.InvalidPassword));
+        Assert.That(result.Error, Is.EqualTo(AppErrors.GenericError));
         _userCodeServiceMock.Verify(x => x.MarkPasswordResetTokenAsUsedAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
