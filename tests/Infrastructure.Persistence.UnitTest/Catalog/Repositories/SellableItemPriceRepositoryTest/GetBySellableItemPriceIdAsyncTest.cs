@@ -3,6 +3,7 @@ using CSharpFunctionalExtensions;
 using Infrastructure.Persistence.Catalog.Models;
 using Moq;
 using VibraHeka.Domain.Catalog.Entities;
+using VibraHeka.Domain.Catalog.Errors;
 using VibraHeka.Infrastructure.Exceptions;
 
 namespace VibraHeka.Infrastructure.Persistence.UnitTest.Catalog.Repositories.SellableItemPriceRepositoryTest;
@@ -46,8 +47,8 @@ public sealed class GetBySellableItemPriceIdAsyncTest : GenericSellableItemPrice
     }
 
     [Test]
-    [DisplayName("Should return GPE-000 failure when DynamoDB returns null (price not found by ID)")]
-    public async Task ShouldReturnGPE000FailureWhenDynamoDbReturnsNull()
+    [DisplayName("Should return CAT-002 when DynamoDB returns null (price not found by ID)")]
+    public async Task ShouldReturnSellableItemPriceNotFoundWhenDynamoDbReturnsNull()
     {
         // Given: DynamoDB returns null — no price entity exists for the given ID
         string priceId = "sip-repo-notfound-002";
@@ -62,11 +63,11 @@ public sealed class GetBySellableItemPriceIdAsyncTest : GenericSellableItemPrice
         Result<SellableItemPriceEntity> result =
             await Repository.GetBySellableItemPriceIdAsync(priceId, CancellationToken.None);
 
-        // Then: result should be failure with GPE-000 (no MapError applied — raw persistence error propagates)
+        // Then: result should be failure with CAT-002 (sellable item price not found)
         Assert.That(result.IsFailure, Is.True,
             $"Expected failure but got success with ID: '{(result.IsSuccess ? result.Value.SellableItemPriceID : "N/A")}'");
-        Assert.That(result.Error, Is.EqualTo(GenericPersistenceErrors.NoRecordsFound),
-            $"Expected error '{GenericPersistenceErrors.NoRecordsFound}' (GPE-000) since no MapError is applied, but got '{result.Error}'");
+        Assert.That(result.Error, Is.EqualTo(CatalogErrors.SellableItemPriceNotFound),
+            $"Expected error '{CatalogErrors.SellableItemPriceNotFound}' (CAT-002) for a missing price, but got '{result.Error}'");
 
         ContextMock.Verify(
             x => x.LoadAsync<SellableItemPriceDBModel>(
@@ -79,8 +80,8 @@ public sealed class GetBySellableItemPriceIdAsyncTest : GenericSellableItemPrice
     }
 
     [Test]
-    [DisplayName("Should return GPE-999 failure when DynamoDB throws an unexpected exception")]
-    public async Task ShouldReturnGPE999FailureWhenDynamoDbThrowsException()
+    [DisplayName("Should return CAT-004 when DynamoDB throws an unexpected exception")]
+    public async Task ShouldReturnFailedToQuerySellableItemPriceWhenDynamoDbThrowsException()
     {
         // Given: DynamoDB throws an unexpected exception for the price ID lookup
         string priceId = "sip-repo-exception-003";
@@ -95,13 +96,13 @@ public sealed class GetBySellableItemPriceIdAsyncTest : GenericSellableItemPrice
         Result<SellableItemPriceEntity> result =
             await Repository.GetBySellableItemPriceIdAsync(priceId, CancellationToken.None);
 
-        // Then: result should be failure with GPE-999 (general error, no MapError applied)
+        // Then: result should be failure with CAT-004 (failed to query sellable item price)
         Assert.That(result.IsFailure, Is.True,
             "Expected failure when DynamoDB throws an unexpected exception");
-        Assert.That(result.Error, Is.EqualTo(GenericPersistenceErrors.GeneralError),
-            $"Expected '{GenericPersistenceErrors.GeneralError}' (GPE-999) for unexpected exception, but got '{result.Error}'");
-        Assert.That(result.Error, Is.Not.EqualTo(GenericPersistenceErrors.NoRecordsFound),
-            "Unexpected exceptions must NOT return GPE-000 (not-found)");
+        Assert.That(result.Error, Is.EqualTo(CatalogErrors.FailedToQuerySellableItemPrice),
+            $"Expected '{CatalogErrors.FailedToQuerySellableItemPrice}' (CAT-004) for an unexpected exception, but got '{result.Error}'");
+        Assert.That(result.Error, Is.Not.EqualTo(CatalogErrors.SellableItemPriceNotFound),
+            "Unexpected exceptions must NOT return CAT-002 (not-found)");
 
         ContextMock.Verify(
             x => x.LoadAsync<SellableItemPriceDBModel>(

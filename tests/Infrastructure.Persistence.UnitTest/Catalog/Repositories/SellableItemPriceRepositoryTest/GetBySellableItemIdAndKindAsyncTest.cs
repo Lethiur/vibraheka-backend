@@ -166,8 +166,8 @@ public sealed class GetBySellableItemIdAndKindAsyncTest : GenericSellableItemPri
     }
 
     [Test]
-    [DisplayName("Should return GPE-999 failure when DynamoDB throws an unexpected exception")]
-    public async Task ShouldReturnGPE999FailureWhenDynamoDbThrowsException()
+    [DisplayName("Should return CAT-004 when DynamoDB throws an unexpected exception")]
+    public async Task ShouldReturnFailedToQuerySellableItemPriceWhenDynamoDbThrowsException()
     {
         // Given: DynamoDB raw client throws an unexpected exception during the query
         string sellableItemId = "sellable-item-004";
@@ -184,13 +184,11 @@ public sealed class GetBySellableItemIdAndKindAsyncTest : GenericSellableItemPri
         Result<SellableItemPriceEntity> result =
             await Repository.GetBySellableItemIdAndKindAsync(sellableItemId, PriceKind.OneTime, CancellationToken.None);
 
-        // Then: result should be failure with GPE-999 (GeneralError)
-        //       GetBySellableItemIdAndKindAsync uses QueryIndexAsync which propagates raw persistence
-        //       errors without MapError; domain error mapping is not applied here.
+        // Then: result should be failure with CAT-004 (failed to query sellable item price)
         Assert.That(result.IsFailure, Is.True,
             "Expected failure when DynamoDB throws an unexpected exception");
-        Assert.That(result.Error, Is.EqualTo(GenericPersistenceErrors.GeneralError),
-            $"Expected '{GenericPersistenceErrors.GeneralError}' (GPE-999) since QueryIndexAsync maps generic exceptions to GeneralError and GetBySellableItemIdAndKindAsync does not apply MapError, but got '{result.Error}'");
+        Assert.That(result.Error, Is.EqualTo(CatalogErrors.FailedToQuerySellableItemPrice),
+            $"Expected '{CatalogErrors.FailedToQuerySellableItemPrice}' (CAT-004) for an unexpected exception, but got '{result.Error}'");
         Assert.That(result.Error, Is.Not.EqualTo(CatalogErrors.SellableItemPriceNotFound),
             "General exceptions must NOT be mapped to CAT-002 (not-found)");
 
