@@ -42,8 +42,10 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
     {
         if (exception is UnauthorizedException)
         {
-            context.Response.StatusCode = 403;
-            return context.Response.CompleteAsync();
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return context.Response.WriteAsJsonAsync(
+                new BadRequestResponse { ErrorCode = UserErrors.NotAuthorized },
+                CancellationToken.None);
         }
 
         if (exception is ValidationException validationException)

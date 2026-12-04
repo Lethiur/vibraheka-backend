@@ -3,6 +3,7 @@ using FluentValidation.Results;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using NUnit.Framework;
+using VibraHeka.Application.Common.Exceptions;
 using VibraHeka.Web;
 using VibraHeka.Web.AcceptanceTests.Generic;
 using VibraHeka.Web.Middleware;
@@ -34,6 +35,28 @@ public class ExceptionHandlingMiddlewareTest : GenericAcceptanceTest<VibraHekaPr
             $"Expected generic error response but got '{responseBody}'");
         Assert.That(responseBody, Does.Not.Contain("sensitive exception details"),
             $"Expected exception details to be hidden but got '{responseBody}'");
+    }
+
+    [Test]
+    public async Task ShouldReturnNotAuthorizedCodeWhenUnauthorizedExceptionIsThrown()
+    {
+        // Given
+        DefaultHttpContext context = new();
+        context.Response.Body = new MemoryStream();
+        ExceptionHandlingMiddleware middleware = new(
+            _ => throw new UnauthorizedException(),
+            NullLogger<ExceptionHandlingMiddleware>.Instance);
+
+        // When
+        await middleware.Invoke(context);
+
+        // Then
+        context.Response.Body.Position = 0;
+        string responseBody = await new StreamReader(context.Response.Body).ReadToEndAsync();
+        Assert.That(context.Response.StatusCode, Is.EqualTo(StatusCodes.Status403Forbidden),
+            $"Expected status 403 but got {context.Response.StatusCode}");
+        Assert.That(responseBody, Does.Contain($"\"errorCode\":\"{UserErrors.NotAuthorized}\""),
+            $"Expected unauthorized error code but got '{responseBody}'");
     }
 
     [Test]
