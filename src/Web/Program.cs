@@ -11,6 +11,7 @@ using VibraHeka.Application;
 using VibraHeka.Domain;
 using VibraHeka.Infrastructure;
 using VibraHeka.Infrastructure.Middlewares;
+using VibraHeka.Web.Filters;
 using VibraHeka.Web.Middleware;
 using static System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler;
 
@@ -38,7 +39,7 @@ public class VibraHekaProgram
         builder.AddPersistenceServices();
         builder.AddApplicationServices();
         builder.AddWebServices();
-        builder.Services.AddControllers().AddJsonOptions(options =>
+        builder.Services.AddControllers(options => options.Filters.Add<ControllerLoggingActionFilter>()).AddJsonOptions(options =>
         {
             options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
             options.JsonSerializerOptions.DictionaryKeyPolicy = JsonNamingPolicy.CamelCase;

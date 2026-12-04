@@ -9,22 +9,21 @@ namespace VibraHeka.Infrastructure.IntegrationTests.Persistence.S3.EmailTemplate
 public class SaveTemplateTest : GenericEmailTemplateStorageRepositoryIntegrationTest
 {
     [Test]
-    public async Task ShouldUploadTemplateToS3AndDeleteTempFileWhenSaveTemplateIsCalled()
+    public async Task ShouldUploadTemplateToS3DirectlyWithoutClosingStreamWhenSaveTemplateIsCalled()
     {
-        // Given: a valid template stream to verify upload and cleanup.
+        // Given: a valid template stream to verify direct S3 upload.
         string templateId = Guid.NewGuid().ToString("N");
         string expectedJson = """{"template":"Hello","subject":"World"}""";
         byte[] expectedBytes = Encoding.UTF8.GetBytes(expectedJson);
 
         await using MemoryStream templateStream = new(expectedBytes);
 
-        string expectedTempPath = Path.Combine(Path.GetTempPath(), templateId);
-
         // When: saving the template.
         Result<string> result = await Repository.SaveTemplate(templateId, templateStream, TestCancellationToken);
 
         // Then
         Assert.That(result.IsSuccess, Is.True);
+        Assert.That(templateStream.CanRead, Is.True);
 
         using (GetObjectResponse response =
                await S3.GetObjectAsync(BucketName, $"{templateId}/template.json", TestCancellationToken))
@@ -37,10 +36,8 @@ public class SaveTemplateTest : GenericEmailTemplateStorageRepositoryIntegration
             Assert.That(actualBytes, Is.EqualTo(expectedBytes));
         }
 
-        Assert.That(File.Exists(expectedTempPath), Is.False);
-
         // Remote cleanup.
-        await S3.DeleteObjectAsync(BucketName, templateId, TestCancellationToken);
+        await S3.DeleteObjectAsync(BucketName, $"{templateId}/template.json", TestCancellationToken);
     }
 
     [Test]

@@ -94,7 +94,13 @@ public partial class EmailTemplateController(
     public override async Task<ActionResult<AddAttachmentResponse>> AddAttachmentToEmailTemplate(string? attachmentName,
         Guid? templateID, IFormFile file, CancellationToken cancellationToken = default)
     {
-        AddAttachmentCommand command = new(file.OpenReadStream(), templateID ?? Guid.Empty, attachmentName!);
+        if (file is null)
+        {
+            return new BadRequestObjectResult(new BadRequestResponse { ErrorCode = EmailTemplateErrors.InvalidAttachmentContent });
+        }
+
+        await using Stream fileStream = file.OpenReadStream();
+        AddAttachmentCommand command = new(fileStream, templateID ?? Guid.Empty, attachmentName!);
         Result<string> result = await mediator.Send(command, cancellationToken);
 
         if (result.IsFailure)
@@ -152,7 +158,13 @@ public partial class EmailTemplateController(
     
     public override async Task<IActionResult> UpdateEmailTemplateContent(Guid? templateID, IFormFile templateFile, CancellationToken cancellationToken = default)
     {
-        UpdateTemplateContentCommand command = new(templateID ?? Guid.Empty, templateFile.OpenReadStream());
+        if (templateFile is null)
+        {
+            return new BadRequestObjectResult(new BadRequestResponse { ErrorCode = EmailTemplateErrors.InvalidTemplateContent });
+        }
+
+        await using Stream templateStream = templateFile.OpenReadStream();
+        UpdateTemplateContentCommand command = new(templateID ?? Guid.Empty, templateStream);
         Result<Unit> result = await mediator.Send(command, cancellationToken);
         if (result.IsFailure)
         {

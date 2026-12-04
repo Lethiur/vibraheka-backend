@@ -11,7 +11,11 @@ public class AddAttachmentCommandValidator : AbstractValidator<AddAttachmentComm
         RuleFor(x => x.AttachmentName)
             .NotEmpty()
             .WithMessage(EmailTemplateErrors.InvalidAttachmentName)
+            .Must(name => !string.IsNullOrWhiteSpace(name))
+            .WithMessage(EmailTemplateErrors.InvalidAttachmentName)
             .MinimumLength(3)
+            .WithMessage(EmailTemplateErrors.InvalidAttachmentName)
+            .Must(name => !name.Contains('/') && !name.Contains('\\') && !name.Contains(".."))
             .WithMessage(EmailTemplateErrors.InvalidAttachmentName);
 
         RuleFor(x => x.FileStream)

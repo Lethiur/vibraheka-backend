@@ -47,10 +47,17 @@ public class ChangeTemplateContentsTest : GenericEmailTemplatesTest
         // Then
         await PerformUpdateTemplateContent(templateId.ToString(), form);
 
-        // Happy Path check: Verify the download URL can be retrieved after updating the content.
+        // Happy Path check: Verify the download URL can be retrieved and streams exact content with application/json Content-Type.
         GetEmailTemplateContentResponse contentResponseBody = await PerformGetTemplateContent(templateId.ToString());
         Assert.That(contentResponseBody, Is.Not.Null);
         Assert.That(contentResponseBody.Url, Is.Not.Null);
+
+        using HttpClient downloadClient = new();
+        HttpResponseMessage s3Response = await downloadClient.GetAsync(contentResponseBody.Url);
+        Assert.That(s3Response.IsSuccessStatusCode, Is.True);
+        Assert.That(s3Response.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/json"));
+        string downloadedContent = await s3Response.Content.ReadAsStringAsync();
+        Assert.That(downloadedContent, Is.EqualTo(newContent));
     }
 
     [Test]

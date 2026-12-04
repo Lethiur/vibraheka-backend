@@ -105,14 +105,14 @@ public class AddAttachmentToEmailTemplateTest : GenericEmailTemplatesTest
         // Given: a valid admin user and an image file to verify successful upload.
         await AuthenticateAsNewAdmin();
         CreateEmailTemplateResponse createEmailTemplateResponse = await PerformCreateTemplate(new CreateEmailTemplateRequest { Name = "Acceptance Template" });
-        
 
+        byte[] expectedBytes = BuildPngBytes();
         using MultipartFormDataContent form = BuildAddAttachmentForm(
             templateId: createEmailTemplateResponse.TemplateId.ToString(),
             attachmentName: "test.png",
             fileName: "test.png",
             contentType: "image/png",
-            fileBytes: BuildPngBytes());
+            fileBytes: expectedBytes);
 
         // When: submitting the add-attachment request.
         // Then
@@ -120,6 +120,55 @@ public class AddAttachmentToEmailTemplateTest : GenericEmailTemplatesTest
             await PerformAddAttachment(createEmailTemplateResponse.TemplateId.ToString(), "test.png", form);
         Assert.That(attachmentResponse, Is.Not.Null);
         Assert.That(attachmentResponse.Url, Is.Not.Null);
+
+        using HttpClient downloadClient = new();
+        HttpResponseMessage s3Response = await downloadClient.GetAsync(attachmentResponse.Url);
+        Assert.That(s3Response.IsSuccessStatusCode, Is.True);
+        Assert.That(s3Response.Content.Headers.ContentType?.MediaType, Is.EqualTo("image/png"));
+        byte[] downloadedBytes = await s3Response.Content.ReadAsByteArrayAsync();
+        Assert.That(downloadedBytes, Is.EqualTo(expectedBytes));
+    }
+
+    [Test]
+    public async Task ShouldReturnBadRequestWhenFileIsMissing()
+    {
+        // Given: an authenticated admin user and a multipart form without the file part.
+        await AuthenticateAsNewAdmin();
+        string templateId = Guid.NewGuid().ToString("N");
+        using MultipartFormDataContent form = BuildAddAttachmentForm(
+            templateId: templateId,
+            attachmentName: "test.png",
+            fileName: "test.png",
+            contentType: "image/png",
+            fileBytes: null);
+
+        // When / Then
+        await PerformCallAndExpectStatusCode(
+            () => InvokeAddAttachment(templateId, "test.png", form),
+            HttpStatusCode.BadRequest);
+    }
+
+    [TestCase("../evil.png")]
+    [TestCase("dir/file.png")]
+    [TestCase(@"dir\file.png")]
+    public async Task ShouldReturnBadRequestWhenAttachmentNameIsInvalid(string attachmentName)
+    {
+        // Given: an authenticated admin user, an existing template, and a path-traversal attachment name.
+        string templateId = Guid.NewGuid().ToString("N");
+        await InsertTemplateInDatabase(templateId);
+        await AuthenticateAsNewAdmin();
+
+        using MultipartFormDataContent form = BuildAddAttachmentForm(
+            templateId: templateId,
+            attachmentName: attachmentName,
+            fileName: "test.png",
+            contentType: "image/png",
+            fileBytes: BuildPngBytes());
+
+        // When / Then
+        await PerformCallAndExpectError(
+            () => InvokeAddAttachment(templateId, attachmentName, form),
+            EmailTemplateErrors.InvalidAttachmentName);
     }
 
     [Test]

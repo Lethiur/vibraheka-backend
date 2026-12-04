@@ -70,6 +70,7 @@ public class PaymentsRepository(
                 ExpiresAt = expirationDate,
             };
 
+            logger.LogInformation("Initiating Stripe subscription checkout session for user {UserId}", payer.Id);
             SessionService sessionService = new();
             Session? session = await sessionService.CreateAsync(options, cancellationToken: cancellationToken);
 
@@ -259,6 +260,7 @@ public class PaymentsRepository(
     {
         try
         {
+            logger.LogInformation("Expiring Stripe checkout session {PaymentSessionID}", entity.PaymentSessionID);
             SessionService service = new();
             await service.ExpireAsync(entity.PaymentSessionID, cancellationToken: cancellationToken);
             logger.LogInformation("Subscription payment for session {PaymentSessionID} cancelled successfully", entity.PaymentSessionID);

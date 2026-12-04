@@ -49,6 +49,19 @@
 
   <ItemGroup>
     <Folder Include="Contracts\Modules\Users\" />
+    <Folder Include="Generated\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="Generated\AuthController.cs" />
+    <Compile Remove="Generated\EmailTemplatesController.cs" />
+    <Compile Remove="Generated\EventsController.cs" />
+    <Compile Remove="Generated\OrdersController.cs" />
+    <Compile Remove="Generated\PricingController.cs" />
+    <Compile Remove="Generated\RecordingsController.cs" />
+    <Compile Remove="Generated\SettingsController.cs" />
+    <Compile Remove="Generated\SubscriptionPlanController.cs" />
+    <Compile Remove="Generated\SubscriptionsController.cs" />
   </ItemGroup>
   
 

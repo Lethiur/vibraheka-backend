@@ -9,9 +9,9 @@ namespace VibraHeka.Infrastructure.IntegrationTests.Persistence.S3.EmailTemplate
 public class SaveAttachmentTest : GenericEmailTemplateStorageRepositoryIntegrationTest
 {
     [Test]
-    public async Task ShouldUploadAttachmentToS3AndDeleteTempFileWhenSaveAttachmentIsCalled()
+    public async Task ShouldUploadAttachmentToS3FromStartWhenSaveAttachmentIsCalled()
     {
-        // Given: a valid attachment stream to verify upload and temp cleanup.
+        // Given: a valid attachment stream with non-zero initial position to verify direct upload from position 0.
         string templateId = Guid.NewGuid().ToString("N");
         string attachmentName = $"{Guid.NewGuid():N}.bin";
         byte[] expectedBytes = Encoding.UTF8.GetBytes("attachment-data");
@@ -19,14 +19,12 @@ public class SaveAttachmentTest : GenericEmailTemplateStorageRepositoryIntegrati
         await using MemoryStream attachmentStream = new(expectedBytes);
         attachmentStream.Position = 2;
 
-        string expectedTempPath = Path.Combine(Path.GetTempPath(), attachmentName);
-
         // When: saving the attachment.
         Result<string> result = await Repository.SaveAttachment(templateId, attachmentStream, attachmentName, TestCancellationToken);
 
         // Then
-        Assert.That(result.IsSuccess);
-        Assert.That(File.Exists(expectedTempPath), Is.False);
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(attachmentStream.CanRead, Is.True);
 
         string objectKey = $"{templateId}/attachments/{attachmentName}";
         using (GetObjectResponse response =

@@ -1,4 +1,5 @@
-﻿using Infrastructure.Rest.Client.Stripe.Adapter;
+﻿using Infrastructure.Rest.Client.Common;
+using Infrastructure.Rest.Client.Stripe.Adapter;
 using Infrastructure.Rest.Client.Stripe.Client;
 using Infrastructure.Rest.Client.Stripe.Mappers;
 using Infrastructure.Rest.Client.Zoom;
@@ -52,7 +53,9 @@ public static class DependencyInjection
 
     private static void AttachZoomServices(this IServiceCollection services)
     {
-        services.AddHttpClient<ZoomApiClient>();
+        services.AddTransient<ExternalHttpLoggingHandler>();
+        services.AddHttpClient<ZoomApiClient>()
+            .AddHttpMessageHandler<ExternalHttpLoggingHandler>();
         services.AddSingleton<ZoomAuthService>();
     }
 

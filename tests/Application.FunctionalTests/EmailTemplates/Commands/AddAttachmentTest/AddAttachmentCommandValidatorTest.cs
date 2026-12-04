@@ -125,4 +125,27 @@ public class AddAttachmentCommandValidatorTests
         Assert.That(result.IsValid);
         Assert.That(stream.Position, Is.EqualTo(4));
     }
+
+    [TestCase("   ", TestName = "ShouldFailValidationWhenAttachmentNameIsWhitespace")]
+    [TestCase("../secret.png", TestName = "ShouldFailValidationWhenAttachmentNameContainsParentTraversal")]
+    [TestCase("dir/file.png", TestName = "ShouldFailValidationWhenAttachmentNameContainsForwardSlash")]
+    [TestCase("dir\\file.png", TestName = "ShouldFailValidationWhenAttachmentNameContainsBackslash")]
+    [Description("Given a command with invalid attachment name, when validating, then it should fail with InvalidAttachmentName error")]
+    public async Task ShouldFailValidationWhenAttachmentNameIsInvalid(string invalidAttachmentName)
+    {
+        // Given: a valid stream and template id with an invalid attachment name.
+        using MemoryStream stream = new(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A });
+        AddAttachmentCommand command = new(stream, Guid.NewGuid(), invalidAttachmentName);
+
+        // When: validating the command.
+        ValidationResult result = await Validator.ValidateAsync(command);
+
+        // Then
+        Assert.That(result.IsValid, Is.False);
+        Assert.That(
+            result.Errors,
+            Has.Some.Matches<ValidationFailure>(e =>
+                e.PropertyName == nameof(AddAttachmentCommand.AttachmentName) &&
+                e.ErrorMessage == EmailTemplateErrors.InvalidAttachmentName));
+    }
 }

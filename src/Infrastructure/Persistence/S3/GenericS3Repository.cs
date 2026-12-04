@@ -4,11 +4,13 @@ using Amazon.S3;
 using Amazon.S3.Model;
 using CSharpFunctionalExtensions;
 using MediatR;
+using Microsoft.Extensions.Logging;
+using VibraHeka.Infrastructure.Exceptions;
 
 namespace VibraHeka.Infrastructure.Persistence.S3;
 
 [SuppressMessage("ReSharper", "InconsistentNaming")]
-public abstract class GenericS3Repository(IAmazonS3 client, string bucketName)
+public abstract class GenericS3Repository(IAmazonS3 client, string bucketName, ILogger? logger = null)
 {
     /// <summary>
     /// Client used to communicate with AWS
@@ -21,29 +23,85 @@ public abstract class GenericS3Repository(IAmazonS3 client, string bucketName)
     private readonly string BucketName = bucketName;
 
     /// <summary>
-    /// Sends a file to AWS on async fashion
+    /// Uploads a readable stream directly to AWS S3 asynchronously without creating temporary files on disk.
     /// </summary>
-    /// <param name="file">The file to be sent</param>
-    /// <param name="uploadPath">The path on the S3</param>
-    /// <param name="token">The token used to cancel the task</param>
-    /// <returns>Whether the file was properly uploaded to the bucket</returns>
-    protected async Task<Result<string>> UploadAsync(FileInfo file, string uploadPath, CancellationToken token)
+    /// <param name="stream">The readable stream containing the content to upload.</param>
+    /// <param name="fileName">The target file name inside the upload path.</param>
+    /// <param name="uploadPath">The folder path within the S3 bucket.</param>
+    /// <param name="token">The token used to cancel the task.</param>
+    /// <param name="contentType">Optional MIME content type for the uploaded object.</param>
+    /// <returns>The public S3 URL if uploaded successfully; otherwise a failure result.</returns>
+    protected async Task<Result<string>> UploadAsync(
+        Stream stream,
+        string fileName,
+        string uploadPath,
+        CancellationToken token,
+        string? contentType = null)
     {
-        if (file is not { Exists: true })
+        if (stream is null || !stream.CanRead)
         {
-            return Result.Failure<string>("File does not exist");
+            logger?.LogWarning(
+                "Cannot upload file {FileName} to S3 bucket {BucketName}: invalid or unreadable stream",
+                fileName,
+                BucketName);
+            return Result.Failure<string>("Invalid stream");
         }
 
-        await using Stream strean = file.OpenRead();
-        PutObjectRequest objectRequest = new() { BucketName = BucketName, Key = uploadPath + "/" + file.Name, InputStream = strean };
-        objectRequest.Metadata.Add("Content-Type", "image/png");
+        if (string.IsNullOrWhiteSpace(uploadPath)
+            || uploadPath.Contains('\\')
+            || uploadPath.Contains("..")
+            || string.IsNullOrWhiteSpace(uploadPath.Trim('/')))
+        {
+            logger?.LogWarning(
+                "Cannot upload file {FileName} to S3 bucket {BucketName}: invalid upload path {UploadPath}",
+                fileName,
+                BucketName,
+                uploadPath);
+            return Result.Failure<string>(InfrastructureFileManagementErrors.InvalidKey);
+        }
+
+        if (string.IsNullOrWhiteSpace(fileName)
+            || fileName.Contains('/')
+            || fileName.Contains('\\')
+            || fileName.Contains(".."))
+        {
+            logger?.LogWarning(
+                "Cannot upload to S3 bucket {BucketName}: invalid file name {FileName}",
+                BucketName,
+                fileName);
+            return Result.Failure<string>(InfrastructureFileManagementErrors.InvalidKey);
+        }
+
+        string normalizedUploadPath = uploadPath.Trim('/');
+        string objectKey = $"{normalizedUploadPath}/{fileName.Trim()}";
+
+        if (stream.CanSeek)
+        {
+            stream.Position = 0;
+        }
+
+        PutObjectRequest objectRequest = new()
+        {
+            BucketName = BucketName,
+            Key = objectKey,
+            InputStream = stream,
+            AutoCloseStream = false,
+            ContentType = string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType
+        };
 
         PutObjectResponse objectAsync = await Client.PutObjectAsync(objectRequest, token);
 
-        return objectAsync.HttpStatusCode == HttpStatusCode.OK
-            ? Result.Success(
-                $"https://{BucketName}.s3.{Client.Config.RegionEndpoint.SystemName}.amazonaws.com/{uploadPath}/{file.Name}")
-            : Result.Failure<string>("Failed to upload file");
+        if (objectAsync.HttpStatusCode == HttpStatusCode.OK)
+        {
+            return Result.Success($"https://{BucketName}.s3.{Client.Config.RegionEndpoint.SystemName}.amazonaws.com/{objectKey}");
+        }
+
+        logger?.LogError(
+            "Failed to upload object {ObjectKey} to S3 bucket {BucketName}. StatusCode: {StatusCode}",
+            objectKey,
+            BucketName,
+            objectAsync.HttpStatusCode);
+        return Result.Failure<string>("Failed to upload file");
     }
 
 
@@ -89,33 +147,6 @@ public abstract class GenericS3Repository(IAmazonS3 client, string bucketName)
         return Result.Success(content);
     }
 
-
-    /// <summary>
-    /// Writes the contents of a stream to a file at the specified file path.
-    /// </summary>
-    /// <param name="stream">The input stream containing data to be written to the file.</param>
-    /// <param name="filePath">The path where the file will be created or overwritten.</param>
-    /// <param name="cancellationToken">Token used to listen for task cancellation.</param>
-    /// <returns>The created FileInfo object representing the newly created file.</returns>
-    protected async Task<FileInfo> StreamToFile(Stream stream, string filePath, CancellationToken cancellationToken)
-    {
-        if (stream.CanSeek)
-        {
-            stream.Position = 0;
-        }
-
-        await using (FileStream file = new(
-                         filePath,
-                         FileMode.Create,
-                         FileAccess.Write,
-                         FileShare.None))
-        {
-            await stream.CopyToAsync(file, cancellationToken);
-            await file.FlushAsync(cancellationToken);
-        }
-
-        return new FileInfo(filePath);
-    }
 
     /// <summary>
     /// Generates a pre-signed URL for downloading a file from an S3 bucket.
@@ -167,6 +198,12 @@ public abstract class GenericS3Repository(IAmazonS3 client, string bucketName)
         }
         catch (AmazonS3Exception ex)
         {
+            logger?.LogError(
+                ex,
+                "Failed to delete object {Key} from S3 bucket {BucketName}. ErrorCode: {ErrorCode}",
+                key,
+                BucketName,
+                ex.ErrorCode);
             return Result.Failure<Unit>(ex.ErrorCode ?? ex.Message);
         }
     }

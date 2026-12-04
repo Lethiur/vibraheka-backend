@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 using Infrastructure.Rest.Client;
+using Infrastructure.Rest.Client.Common;
 using Infrastructure.Rest.Client.Zoom;
 using Infrastructure.Rest.Client.Zoom.Mappers;
 using Infrastructure.Rest.Client.Zoom.Services;
@@ -91,6 +92,28 @@ public sealed class AddRestClientServicesTest : GenericDependencyInjectionTest
             $"Expected ClientSecret 'TestClientSecret' but got '{options.Value.ClientSecret}'");
         Assert.That(options.Value.HostEmail, Is.EqualTo("host@example.com"),
             $"Expected HostEmail 'host@example.com' but got '{options.Value.HostEmail}'");
+        BuilderMock.VerifyGet(b => b.Services, Moq.Times.AtLeastOnce(),
+            "Expected builder.Services to be accessed during registration");
+        BuilderMock.VerifyNoOtherCalls();
+    }
+
+    [Test]
+    [DisplayName("Should register ExternalHttpLoggingHandler as transient")]
+    public void ShouldRegisterExternalHttpLoggingHandler()
+    {
+        // Given: a valid configuration and a host application builder mock
+        IConfiguration config = BuildValidZoomConfiguration();
+
+        // When: AddRestClientServices is called
+        DependencyInjection.AddRestClientServices(BuilderMock.Object, config);
+
+        // Then: ExternalHttpLoggingHandler is registered as transient
+        bool isRegistered = IsRegistered(typeof(ExternalHttpLoggingHandler));
+        bool isTransient = IsRegisteredWithLifetime(typeof(ExternalHttpLoggingHandler), ServiceLifetime.Transient);
+        Assert.That(isRegistered, Is.True,
+            "Expected ExternalHttpLoggingHandler to be registered in the service collection");
+        Assert.That(isTransient, Is.True,
+            "Expected ExternalHttpLoggingHandler to be registered as Transient in the service collection");
         BuilderMock.VerifyGet(b => b.Services, Moq.Times.AtLeastOnce(),
             "Expected builder.Services to be accessed during registration");
         BuilderMock.VerifyNoOtherCalls();

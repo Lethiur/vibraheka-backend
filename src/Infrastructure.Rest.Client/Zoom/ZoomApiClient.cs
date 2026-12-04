@@ -31,24 +31,25 @@ public class ZoomApiClient(ILogger<ZoomApiClient> Logger, HttpClient Client)
     public async Task<Result<ZoomAuthTokenResponse>> GetAuthToken(string clientID, string clientSecret,
         string accountID, CancellationToken cancellationToken)
     {
-        string basicAuth = GenerateAuthHeaderValue(clientID, clientSecret);
-        string url = string.Format(ZoomAuthUrl, accountID);
-        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", basicAuth);
-        HttpResponseMessage response = await Client.PostAsync(url, null, cancellationToken);
-        if (!response.IsSuccessStatusCode)
-        {
-            Logger.LogError("Failed to retrieve Zoom auth token: {StatusCode}", response.StatusCode);
-            return Result.Failure<ZoomAuthTokenResponse>(ZoomErrors.FailedToRetrieveToken);
-        }
-
-        string responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
-
         try
         {
+            Logger.LogInformation("Requesting Zoom auth token");
+            string basicAuth = GenerateAuthHeaderValue(clientID, clientSecret);
+            string url = string.Format(ZoomAuthUrl, accountID);
+            Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", basicAuth);
+            HttpResponseMessage response = await Client.PostAsync(url, null, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                Logger.LogError("Failed to retrieve Zoom auth token: {StatusCode}", response.StatusCode);
+                return Result.Failure<ZoomAuthTokenResponse>(ZoomErrors.FailedToRetrieveToken);
+            }
+
+            string responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
             ZoomAuthTokenResponse? tokenResponse = JsonSerializer.Deserialize<ZoomAuthTokenResponse>(responseBody);
             if (tokenResponse == null)
             {
-                Logger.LogError("Failed to deserialize Zoom auth token response: {Response}", responseBody);
+                Logger.LogError("Failed to deserialize Zoom auth token response (null result, body length: {Length})",
+                    responseBody.Length);
                 return Result.Failure<ZoomAuthTokenResponse>(ZoomErrors.FailedToRetrieveToken);
             }
 
@@ -56,10 +57,9 @@ public class ZoomApiClient(ILogger<ZoomApiClient> Logger, HttpClient Client)
         }
         catch (Exception e)
         {
-            Logger.LogError(e, "Failed to deserialize Zoom auth token response: {Response}", responseBody);
+            Logger.LogError(e, "Failed to retrieve or deserialize Zoom auth token");
             return Result.Failure<ZoomAuthTokenResponse>(ZoomErrors.FailedToRetrieveToken);
         }
-
     }
 
     /// <summary>
@@ -74,26 +74,35 @@ public class ZoomApiClient(ILogger<ZoomApiClient> Logger, HttpClient Client)
         string hostEmail,
         ZoomCreateMeetingRequest request, CancellationToken cancellationToken)
     {
-        string endpoint = string.Format(ZoomCreateMeetingUrl, Uri.EscapeDataString(hostEmail));
-        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authToken);
-        HttpResponseMessage response = await Client.PostAsJsonAsync(endpoint, request, cancellationToken);
-        if (response.StatusCode != HttpStatusCode.Created && response.StatusCode != HttpStatusCode.OK)
+        try
         {
-            string errorContent = await response.Content.ReadAsStringAsync(cancellationToken);
-            Logger.LogError("Failed to create Zoom meeting: {StatusCode}, error: {Error}", response.StatusCode, errorContent);
+            Logger.LogInformation("Creating Zoom meeting for host {HostEmail}", hostEmail);
+            string endpoint = string.Format(ZoomCreateMeetingUrl, Uri.EscapeDataString(hostEmail));
+            Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authToken);
+            HttpResponseMessage response = await Client.PostAsJsonAsync(endpoint, request, cancellationToken);
+            if (response.StatusCode != HttpStatusCode.Created && response.StatusCode != HttpStatusCode.OK)
+            {
+                string errorContent = await response.Content.ReadAsStringAsync(cancellationToken);
+                Logger.LogError("Failed to create Zoom meeting: {StatusCode}, error: {Error}", response.StatusCode, errorContent);
+                return Result.Failure<ZoomCreateMeetingResponse>(ZoomErrors.FailedToCreateMeeting);
+            }
+
+            string responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
+            ZoomCreateMeetingResponse? createMeetingResponse =
+                JsonSerializer.Deserialize<ZoomCreateMeetingResponse>(responseBody);
+            if (createMeetingResponse == null)
+            {
+                Logger.LogError("Failed to deserialize Zoom meeting creation response: {Response}", responseBody);
+                return Result.Failure<ZoomCreateMeetingResponse>(ZoomErrors.FailedToCreateMeeting);
+            }
+
+            return createMeetingResponse;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Unexpected error while creating Zoom meeting for host {HostEmail}", hostEmail);
             return Result.Failure<ZoomCreateMeetingResponse>(ZoomErrors.FailedToCreateMeeting);
         }
-
-        string responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
-        ZoomCreateMeetingResponse? createMeetingResponse =
-            JsonSerializer.Deserialize<ZoomCreateMeetingResponse>(responseBody);
-        if (createMeetingResponse == null)
-        {
-            Logger.LogError("Failed to deserialize Zoom meeting creation response: {Response}", responseBody);
-            return Result.Failure<ZoomCreateMeetingResponse>(ZoomErrors.FailedToCreateMeeting);
-        }
-
-        return createMeetingResponse;
     }
 
     /// <summary>
@@ -109,6 +118,7 @@ public class ZoomApiClient(ILogger<ZoomApiClient> Logger, HttpClient Client)
     {
         try
         {
+            Logger.LogInformation("Updating Zoom meeting {MeetingId}", meetingId);
             string url = string.Format(ZoomMeetingUrl, meetingId);
             using HttpRequestMessage requestMessage = new(HttpMethod.Patch, url);
             requestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", authToken);
@@ -141,16 +151,25 @@ public class ZoomApiClient(ILogger<ZoomApiClient> Logger, HttpClient Client)
     public async Task<Result<Unit>> DeleteMeetingAsync(string authToken, long meetingId,
         CancellationToken cancellationToken)
     {
-        string url = String.Format(ZoomMeetingUrl, meetingId);
-        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authToken);
-        HttpResponseMessage response = await Client.DeleteAsync(url, cancellationToken);
-        if (response.StatusCode != HttpStatusCode.NoContent)
+        try
         {
-            Logger.LogError("Failed to delete Zoom meeting: {StatusCode}", response.StatusCode);
+            Logger.LogInformation("Deleting Zoom meeting {MeetingId}", meetingId);
+            string url = String.Format(ZoomMeetingUrl, meetingId);
+            Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authToken);
+            HttpResponseMessage response = await Client.DeleteAsync(url, cancellationToken);
+            if (response.StatusCode != HttpStatusCode.NoContent)
+            {
+                Logger.LogError("Failed to delete Zoom meeting: {StatusCode}", response.StatusCode);
+                return Result.Failure<Unit>(ZoomErrors.FailedToDeleteMeeting);
+            }
+
+            return Result.Success(Unit.Value);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Unexpected error while deleting Zoom meeting {MeetingId}", meetingId);
             return Result.Failure<Unit>(ZoomErrors.FailedToDeleteMeeting);
         }
-
-        return Result.Success(Unit.Value);
     }
 
     /// <summary>
@@ -163,25 +182,34 @@ public class ZoomApiClient(ILogger<ZoomApiClient> Logger, HttpClient Client)
     public async Task<Result<ZoomCreateRegistrantResposne>> RegisterParticipantAsync(string authToken,
         ZoomRegisterRegistrantRequest request, CancellationToken cancellationToken)
     {
-        string url = string.Format(ZoomRegistrantUrl, request.MeetingID);
-        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authToken);
-        HttpResponseMessage response = await Client.PostAsJsonAsync(url, request, cancellationToken);
-        if (response.StatusCode != HttpStatusCode.Created)
+        try
         {
-            Logger.LogError("Failed to register Zoom participant: {StatusCode}", response.StatusCode);
+            Logger.LogInformation("Registering participant for Zoom meeting {MeetingId}", request.MeetingID);
+            string url = string.Format(ZoomRegistrantUrl, request.MeetingID);
+            Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authToken);
+            HttpResponseMessage response = await Client.PostAsJsonAsync(url, request, cancellationToken);
+            if (response.StatusCode != HttpStatusCode.Created)
+            {
+                Logger.LogError("Failed to register Zoom participant: {StatusCode}", response.StatusCode);
+                return Result.Failure<ZoomCreateRegistrantResposne>(ZoomErrors.FailedToRegisterParticipant);
+            }
+
+            ZoomCreateRegistrantResposne? registrant =
+                await response.Content.ReadFromJsonAsync<ZoomCreateRegistrantResposne>(
+                    cancellationToken: cancellationToken);
+            if (registrant == null)
+            {
+                Logger.LogError("Failed to deserialize Zoom registrant response: {Response}", await response.Content.ReadAsStringAsync(cancellationToken));
+                return Result.Failure<ZoomCreateRegistrantResposne>(ZoomErrors.FailedToRegisterParticipant);
+            }
+
+            return registrant;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Unexpected error while registering participant for Zoom meeting {MeetingId}", request.MeetingID);
             return Result.Failure<ZoomCreateRegistrantResposne>(ZoomErrors.FailedToRegisterParticipant);
         }
-
-        ZoomCreateRegistrantResposne? registrant =
-            await response.Content.ReadFromJsonAsync<ZoomCreateRegistrantResposne>(
-                cancellationToken: cancellationToken);
-        if (registrant == null)
-        {
-            Logger.LogError("Failed to deserialize Zoom registrant response: {Response}", await response.Content.ReadAsStringAsync(cancellationToken));
-            return Result.Failure<ZoomCreateRegistrantResposne>(ZoomErrors.FailedToRegisterParticipant);
-        }
-
-        return registrant;
     }
 
     /// <summary>
@@ -195,16 +223,28 @@ public class ZoomApiClient(ILogger<ZoomApiClient> Logger, HttpClient Client)
         ZoomUnRegisterRegistrantRequest request,
         CancellationToken cancellationToken)
     {
-        string url = string.Format(ZoomRegistrantManagementUrl, request.MeetingID, request.RegistrantID);
-        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authToken);
-        HttpResponseMessage response = await Client.DeleteAsync(url, cancellationToken);
-        if (response.StatusCode != HttpStatusCode.NoContent)
+        try
         {
-            Logger.LogError("Failed to unregister Zoom participant: {StatusCode}", response.StatusCode);
+            Logger.LogInformation("Unregistering participant {RegistrantID} from Zoom meeting {MeetingId}",
+                request.RegistrantID, request.MeetingID);
+            string url = string.Format(ZoomRegistrantManagementUrl, request.MeetingID, request.RegistrantID);
+            Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authToken);
+            HttpResponseMessage response = await Client.DeleteAsync(url, cancellationToken);
+            if (response.StatusCode != HttpStatusCode.NoContent)
+            {
+                Logger.LogError("Failed to unregister Zoom participant: {StatusCode}", response.StatusCode);
+                return Result.Failure<Unit>(ZoomErrors.FailedToUnregisterParticipant);
+            }
+
+            return Result.Success(Unit.Value);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex,
+                "Unexpected error while unregistering participant {RegistrantID} from Zoom meeting {MeetingId}",
+                request.RegistrantID, request.MeetingID);
             return Result.Failure<Unit>(ZoomErrors.FailedToUnregisterParticipant);
         }
-
-        return Result.Success(Unit.Value);
     }
 
 

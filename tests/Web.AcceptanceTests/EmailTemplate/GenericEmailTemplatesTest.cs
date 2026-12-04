@@ -66,7 +66,7 @@ public class GenericEmailTemplatesTest : GenericAcceptanceTest<VibraHekaProgram>
         PerformCallAndExpectStatusCode(() => InvokeUpdateTemplateContent(templateId, form), NoContent);
     
     protected static MultipartFormDataContent BuildAddAttachmentForm(string templateId, string attachmentName,
-        string fileName, string contentType, byte[] fileBytes)
+        string fileName, string contentType, byte[]? fileBytes = null)
     {
         MultipartFormDataContent form = new();
         StringContent templateIdContent = new(templateId, Encoding.UTF8);
@@ -74,9 +74,12 @@ public class GenericEmailTemplatesTest : GenericAcceptanceTest<VibraHekaProgram>
         form.Add(templateIdContent, "templateID");
         form.Add(attachmentNameContent, "attachmentName");
 
-        StreamContent filePart = new(new MemoryStream(fileBytes));
-        filePart.Headers.ContentType = new MediaTypeHeaderValue(contentType);
-        form.Add(filePart, "file", fileName);
+        if (fileBytes != null)
+        {
+            StreamContent filePart = new(new MemoryStream(fileBytes));
+            filePart.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+            form.Add(filePart, "file", fileName);
+        }
 
         return form;
     }
