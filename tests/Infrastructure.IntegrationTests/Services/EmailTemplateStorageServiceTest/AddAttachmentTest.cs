@@ -18,18 +18,17 @@ public class AddAttachmentTest : GenericEmailTemplateStorageServiceIntegrationTe
         await using MemoryStream attachmentStream = new(expectedBytes);
 
         string objectKey = $"{templateId}/attachments/{attachmentName}";
-        string expectedTempPath = Path.Combine(Path.GetTempPath(), attachmentName);
 
         // When: adding the attachment via the service.
         Result<string> result =
             await Service.AddAttachment(templateId, attachmentStream, attachmentName, TestCancellationToken);
 
         // Then
-        Assert.That(result.IsSuccess);
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(attachmentStream.CanRead, Is.True);
         Assert.That(
             result.Value,
             Is.EqualTo($"https://{BucketName}.s3.{_configuration.Location}.amazonaws.com/{objectKey}"));
-        Assert.That(File.Exists(expectedTempPath), Is.False);
 
         using (GetObjectResponse response = await S3.GetObjectAsync(BucketName, objectKey, TestCancellationToken))
         await using (Stream responseStream = response.ResponseStream)

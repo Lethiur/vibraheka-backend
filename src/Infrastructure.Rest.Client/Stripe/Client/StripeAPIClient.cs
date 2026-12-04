@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CSharpFunctionalExtensions;
 using Infrastructure.Rest.Client.Stripe.Enums;
 using Infrastructure.Rest.Client.Stripe.Errors;
@@ -19,6 +20,7 @@ public class StripeAPIClient(ILogger<StripeAPIClient> logger)
     /// <returns>A result object containing the Stripe customer ID if the registration is successful; otherwise, an error message.</returns>
     public async Task<Result<string>> RegisterCustomerAsync(RegisterCustomerRequest request, CancellationToken token)
     {
+        Stopwatch stopwatch = Stopwatch.StartNew();
         try
         {
             logger.LogInformation("Registering new customer with email {Email} and userID {UserID}", request.Email,
@@ -33,16 +35,16 @@ public class StripeAPIClient(ILogger<StripeAPIClient> logger)
                     Metadata = new Dictionary<string, string> { { "UserID", request.UserID } }
                 }, cancellationToken: token);
 
+            stopwatch.Stop();
+            logger.LogInformation("Registered Stripe customer {CustomerId} for userID {UserID} in {ElapsedMs}ms",
+                customer.Id, request.UserID, stopwatch.ElapsedMilliseconds);
             return customer.Id;
-        }
-        catch (StripeException stripeEx)
-        {
-            logger.LogError(stripeEx, "Stripe error while creating the customer");
-            return Result.Failure<string>(StripeErrors.FailedToCreateCustomer);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Unexpected error while creating the customer");
+            stopwatch.Stop();
+            logger.LogError(ex, "Unexpected error while creating the customer after {ElapsedMs}ms",
+                stopwatch.ElapsedMilliseconds);
             return Result.Failure<string>(StripeErrors.FailedToCreateCustomer);
         }
     }
@@ -57,8 +59,11 @@ public class StripeAPIClient(ILogger<StripeAPIClient> logger)
         CreateProductAndPriceRequest request,
         CancellationToken token)
     {
+        Stopwatch stopwatch = Stopwatch.StartNew();
         try
         {
+            logger.LogInformation("Creating Stripe product {ProductName} with price {PriceInCents} {Currency}",
+                request.Name, request.PriceInCents, request.Currency);
             ProductService productService = new();
             ProductCreateOptions productCreateOptions = new()
             {
@@ -74,19 +79,33 @@ public class StripeAPIClient(ILogger<StripeAPIClient> logger)
                 ProductID = product.Id,
                 PaymentRecurringOptions = request.PaymentRecurringOptions
             };
-            
-            return await AddPriceToProduct(priceCreateOptions, token)
-                .Map(priceID => new CreateProductAndPriceResponse() { ProductID = product.Id, PriceID = priceID });
-            
+
+            Result<string> priceResult = await AddPriceToProduct(priceCreateOptions, token);
+            stopwatch.Stop();
+            if (priceResult.IsSuccess)
+            {
+                logger.LogInformation("Created Stripe product {ProductId} and price {PriceId} in {ElapsedMs}ms",
+                    product.Id, priceResult.Value, stopwatch.ElapsedMilliseconds);
+            }
+
+            return priceResult.Map(priceID => new CreateProductAndPriceResponse()
+            {
+                ProductID = product.Id,
+                PriceID = priceID
+            });
         }
         catch (StripeException stripeEx)
         {
-            logger.LogError(stripeEx, "Stripe error while creating product and price");
+            stopwatch.Stop();
+            logger.LogError(stripeEx, "Stripe error while creating product and price after {ElapsedMs}ms",
+                stopwatch.ElapsedMilliseconds);
             return Result.Failure<CreateProductAndPriceResponse>(StripeErrors.FailedToCreateProductAndPrice);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Unexpected error while creating product and price");
+            stopwatch.Stop();
+            logger.LogError(ex, "Unexpected error while creating product and price after {ElapsedMs}ms",
+                stopwatch.ElapsedMilliseconds);
             return Result.Failure<CreateProductAndPriceResponse>(StripeErrors.FailedToCreateProductAndPrice);
         }
     }
@@ -101,8 +120,10 @@ public class StripeAPIClient(ILogger<StripeAPIClient> logger)
         UpdateProductRequest request,
         CancellationToken cancellationToken)
     {
+        Stopwatch stopwatch = Stopwatch.StartNew();
         try
         {
+            logger.LogInformation("Updating Stripe product {ProductId}", request.ExternalProductId);
             ProductService productService = new();
             ProductUpdateOptions options = new()
             {
@@ -111,16 +132,23 @@ public class StripeAPIClient(ILogger<StripeAPIClient> logger)
             };
 
             await productService.UpdateAsync(request.ExternalProductId, options, cancellationToken: cancellationToken);
+            stopwatch.Stop();
+            logger.LogInformation("Updated Stripe product {ProductId} in {ElapsedMs}ms",
+                request.ExternalProductId, stopwatch.ElapsedMilliseconds);
             return Result.Success(Unit.Value);
         }
         catch (StripeException stripeEx)
         {
-            logger.LogError(stripeEx, "Stripe error while updating product {ProductId}", request.ExternalProductId);
+            stopwatch.Stop();
+            logger.LogError(stripeEx, "Stripe error while updating product {ProductId} after {ElapsedMs}ms",
+                request.ExternalProductId, stopwatch.ElapsedMilliseconds);
             return Result.Failure<Unit>(StripeErrors.FailedToUpdateProduct);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Unexpected error while updating product {ProductId}", request.ExternalProductId);
+            stopwatch.Stop();
+            logger.LogError(ex, "Unexpected error while updating product {ProductId} after {ElapsedMs}ms",
+                request.ExternalProductId, stopwatch.ElapsedMilliseconds);
             return Result.Failure<Unit>(StripeErrors.FailedToUpdateProduct);
         }
     }
@@ -134,31 +162,59 @@ public class StripeAPIClient(ILogger<StripeAPIClient> logger)
     /// <exception cref="ArgumentOutOfRangeException">Thrown when an unsupported recurring payment option is provided in the request.</exception>
     public async Task<Result<string>> AddPriceToProduct(CreatePriceRequest request, CancellationToken token)
     {
-        PriceService priceService = new();
-
-        PriceCreateOptions priceCreateOptions = new()
+        Stopwatch stopwatch = Stopwatch.StartNew();
+        try
         {
-            Currency = request.Currency,
-            Metadata = request.Metadata,
-            Active = true,
-            UnitAmount = request.PriceInCents,
-            Product = request.ProductID
-        };
+            logger.LogInformation("Adding Stripe price {PriceInCents} {Currency} to product {ProductId}",
+                request.PriceInCents, request.Currency, request.ProductID);
+            PriceService priceService = new();
 
-        if (request.PaymentRecurringOptions != null)
-        {
-            priceCreateOptions.Recurring = new PriceRecurringOptions()
+            PriceCreateOptions priceCreateOptions = new()
             {
-                Interval = request.PaymentRecurringOptions switch
-                {
-                    PaymentRecurringOptions.Monthly => "month",
-                    PaymentRecurringOptions.Yearly => "year",
-                    _ => throw new ArgumentOutOfRangeException()
-                }
+                Currency = request.Currency,
+                Metadata = request.Metadata,
+                Active = true,
+                UnitAmount = request.PriceInCents,
+                Product = request.ProductID
             };
+
+            if (request.PaymentRecurringOptions != null)
+            {
+                priceCreateOptions.Recurring = new PriceRecurringOptions()
+                {
+                    Interval = request.PaymentRecurringOptions switch
+                    {
+                        PaymentRecurringOptions.Monthly => "month",
+                        PaymentRecurringOptions.Yearly => "year",
+                        _ => throw new ArgumentOutOfRangeException()
+                    }
+                };
+            }
+
+            Price price = await priceService.CreateAsync(priceCreateOptions, cancellationToken: token);
+            stopwatch.Stop();
+            logger.LogInformation("Added Stripe price {PriceId} to product {ProductId} in {ElapsedMs}ms",
+                price.Id, request.ProductID, stopwatch.ElapsedMilliseconds);
+            return price.Id;
         }
-        Price price = await priceService.CreateAsync(priceCreateOptions, cancellationToken: token);
-        return price.Id;
+        catch (ArgumentOutOfRangeException)
+        {
+            throw;
+        }
+        catch (StripeException stripeEx)
+        {
+            stopwatch.Stop();
+            logger.LogError(stripeEx, "Stripe error while adding price to product {ProductId} after {ElapsedMs}ms",
+                request.ProductID, stopwatch.ElapsedMilliseconds);
+            return Result.Failure<string>(StripeErrors.FailedToCreateProductAndPrice);
+        }
+        catch (Exception ex)
+        {
+            stopwatch.Stop();
+            logger.LogError(ex, "Unexpected error while adding price to product {ProductId} after {ElapsedMs}ms",
+                request.ProductID, stopwatch.ElapsedMilliseconds);
+            return Result.Failure<string>(StripeErrors.FailedToCreateProductAndPrice);
+        }
     }
 
     /// <summary>
@@ -195,13 +251,21 @@ public class StripeAPIClient(ILogger<StripeAPIClient> logger)
     private async Task<Result<CheckoutResult>> PerformCheckoutAsync(SessionCreateOptions options,
         CancellationToken token)
     {
+        Stopwatch stopwatch = Stopwatch.StartNew();
         try
         {
+            logger.LogInformation(
+                "Creating Stripe checkout session in mode {Mode} for order {OrderID} and customer {CustomerID}",
+                options.Mode, options.ClientReferenceId, options.Customer);
             SessionService sessionService = new();
             Session? session = await sessionService.CreateAsync(options, cancellationToken: token);
+            stopwatch.Stop();
 
             if (session != null)
             {
+                logger.LogInformation(
+                    "Created Stripe checkout session {SessionId} for order {OrderID} in {ElapsedMs}ms",
+                    session.Id, options.ClientReferenceId, stopwatch.ElapsedMilliseconds);
                 return new CheckoutResult
                 {
                     ExpiresAt = DateTime.UtcNow.AddHours(23),
@@ -211,20 +275,24 @@ public class StripeAPIClient(ILogger<StripeAPIClient> logger)
                 };
             }
 
-            logger.LogError("Failed to create checkout session for order {OrderID} and customer {CustomerID}",
-                options.ClientReferenceId, options.Customer);
+            logger.LogError(
+                "Failed to create checkout session for order {OrderID} and customer {CustomerID} after {ElapsedMs}ms",
+                options.ClientReferenceId, options.Customer, stopwatch.ElapsedMilliseconds);
             return Result.Failure<CheckoutResult>(StripeErrors.FailedToCreateCheckoutSession);
         }
         catch (StripeException stripeEx)
         {
-            logger.LogError(stripeEx, "Stripe error while creating checkout session");
+            stopwatch.Stop();
+            logger.LogError(stripeEx, "Stripe error while creating checkout session after {ElapsedMs}ms",
+                stopwatch.ElapsedMilliseconds);
             return Result.Failure<CheckoutResult>(StripeErrors.FailedToCreateCheckoutSession);
         }
         catch (Exception ex)
         {
+            stopwatch.Stop();
             logger.LogError(ex,
-                "Unexpected error while creating checkout session for order {OrderID} and customer {CustomerID}",
-                options.ClientReferenceId, options.Customer);
+                "Unexpected error while creating checkout session for order {OrderID} and customer {CustomerID} after {ElapsedMs}ms",
+                options.ClientReferenceId, options.Customer, stopwatch.ElapsedMilliseconds);
             return Result.Failure<CheckoutResult>(StripeErrors.FailedToCreateCheckoutSession);
         }
     }

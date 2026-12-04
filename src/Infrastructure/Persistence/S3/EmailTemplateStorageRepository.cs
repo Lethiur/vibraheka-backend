@@ -1,6 +1,7 @@
 ﻿using Amazon.S3;
 using CSharpFunctionalExtensions;
 using MediatR;
+using Microsoft.Extensions.Logging;
 using VibraHeka.Domain.Common.Interfaces.EmailTemplates;
 using VibraHeka.Infrastructure.Entities;
 
@@ -15,8 +16,11 @@ namespace VibraHeka.Infrastructure.Persistence.S3;
 /// for email template operations and implements the <c>IEmailTemplateStorageRepository</c>
 /// interface.
 /// </remarks>
-public class EmailTemplateStorageRepository(IAmazonS3 client, AWSConfig options)
-    : GenericS3Repository(client, options.EmailTemplatesBucketName), IEmailTemplateStorageRepository
+public class EmailTemplateStorageRepository(
+    IAmazonS3 client,
+    AWSConfig options,
+    ILogger<EmailTemplateStorageRepository>? logger = null)
+    : GenericS3Repository(client, options.EmailTemplatesBucketName, logger), IEmailTemplateStorageRepository
 {
 
 
@@ -38,15 +42,10 @@ public class EmailTemplateStorageRepository(IAmazonS3 client, AWSConfig options)
     /// <param name="templateStream">The stream containing the content of the email template to be saved.</param>
     /// <param name="cancellationToken">A cancellation token that can be used to cancel the save operation.</param>
     /// <returns>A result indicating success or failure of the save operation.</returns>
-    /// <exception cref="NotImplementedException">Thrown when this method is not implemented.</exception>
-    public async Task<Result<string>> SaveTemplate(string templateID, Stream templateStream,
+    public Task<Result<string>> SaveTemplate(string templateID, Stream templateStream,
         CancellationToken cancellationToken)
     {
-        string tempPath = Path.Combine(Path.GetTempPath(), "template.json");
-        FileInfo streamToFile = await StreamToFile(templateStream, tempPath, cancellationToken);
-        Result<string> uploadAsync = await UploadAsync(streamToFile, templateID, cancellationToken);
-        File.Delete(tempPath);
-        return uploadAsync;
+        return UploadAsync(templateStream, "template.json", templateID, cancellationToken, "application/json");
     }
 
     /// <summary>
@@ -69,27 +68,33 @@ public class EmailTemplateStorageRepository(IAmazonS3 client, AWSConfig options)
     /// <param name="attachmentName">The name of the attachment to be saved.</param>
     /// <param name="cancellationToken">A cancellation token that can be used to cancel the operation.</param>
     /// <returns>A result containing the path of the saved attachment if successful; otherwise, an error result.</returns>
-    /// <exception cref="IOException">Thrown if an I/O error occurs during file operations.</exception>
-    /// <exception cref="UnauthorizedAccessException">Thrown if permission to access the filesystem or cloud storage is denied.</exception>
-    public async Task<Result<string>> SaveAttachment(string templateID, Stream attachmentStream, string attachmentName,
+    public Task<Result<string>> SaveAttachment(string templateID, Stream attachmentStream, string attachmentName,
         CancellationToken cancellationToken)
     {
-        string tempPath = Path.Combine(Path.GetTempPath(), attachmentName);
-        FileInfo info = await StreamToFile(attachmentStream, attachmentName, cancellationToken);
-        try
-        {
-            Result<string> uploadAsync =
-                await UploadAsync(info, $"{templateID}/attachments", cancellationToken);
-            return uploadAsync;
-        }
-        finally
-        {
-            if (File.Exists(tempPath))
-            {
-                File.Delete(tempPath);
-            }
-        }
+        string contentType = ResolveAttachmentContentType(attachmentName);
+        return UploadAsync(attachmentStream, attachmentName, $"{templateID}/attachments", cancellationToken, contentType);
+    }
 
+    private static string ResolveAttachmentContentType(string attachmentName)
+    {
+        string extension = string.IsNullOrWhiteSpace(attachmentName)
+            ? string.Empty
+            : Path.GetExtension(attachmentName).Trim().ToLowerInvariant();
+
+        return extension switch
+        {
+            ".png" => "image/png",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".gif" => "image/gif",
+            ".webp" => "image/webp",
+            ".bmp" => "image/bmp",
+            ".mp4" => "video/mp4",
+            ".mov" => "video/quicktime",
+            ".avi" => "video/x-msvideo",
+            ".mkv" => "video/x-matroska",
+            ".ogg" => "video/ogg",
+            _ => "application/octet-stream"
+        };
     }
 
     /// <summary>

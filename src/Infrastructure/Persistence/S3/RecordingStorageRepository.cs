@@ -1,14 +1,18 @@
 using Amazon.S3;
 using CSharpFunctionalExtensions;
 using MediatR;
+using Microsoft.Extensions.Logging;
 using VibraHeka.Domain.Catalog.Errors;
 using VibraHeka.Domain.Catalog.Ports.Out;
 using VibraHeka.Infrastructure.Entities;
 
 namespace VibraHeka.Infrastructure.Persistence.S3;
 
-public class RecordingStorageRepository(IAmazonS3 client, AWSConfig options)
-    : GenericS3Repository(client, options.RecordingsBucketName), IRecordingStoragePort
+public class RecordingStorageRepository(
+    IAmazonS3 client,
+    AWSConfig options,
+    ILogger<RecordingStorageRepository>? logger = null)
+    : GenericS3Repository(client, options.RecordingsBucketName, logger), IRecordingStoragePort
 {
     private const int DownloadUrlExpirySeconds = 3600;
     private const int UploadUrlExpirySeconds = 900;
