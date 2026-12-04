@@ -2,6 +2,7 @@
 using CSharpFunctionalExtensions;
 using Moq;
 using VibraHeka.Domain.Entities;
+using VibraHeka.Domain.Exceptions;
 using VibraHeka.Infrastructure.Persistence.DynamoDB.Models;
 
 namespace VibraHeka.Infrastructure.UnitTests.Persistence.Repository.VerificationCodesRepositoryTest;
@@ -44,6 +45,6 @@ public class GetCodeForTest : GenericVerificationCodesRepositoryTest
 
         // Then
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo("No codes found for user with Email: mail@test.com"));
+        Assert.That(result.Error, Is.EqualTo(UserCodeErrors.NoRecordFound));
     }
 }
