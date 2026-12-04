@@ -18,5 +18,6 @@ public static class CatalogErrors
     public const string FailedToQuerySubscriptionPlans = "CAT-014";
     public const string FailedToUpdateProductVisibility = "CAT-015";
     public const string FailedToUpdateProduct = "CAT-016";
+    public const string FailedToSaveSubscriptionPlan = "CAT-017";
 }
 

@@ -1,7 +1,6 @@
 ﻿using Amazon.DynamoDBv2.DataModel;
 using CSharpFunctionalExtensions;
 using Moq;
-using VibraHeka.Application.Common.Exceptions;
 using VibraHeka.Domain.Commerce.Enums;
 using VibraHeka.Domain.Common.Enums;
 using VibraHeka.Domain.Entities;
@@ -78,7 +77,7 @@ public class GetSubscriptionDetailsForUserTest : GenericSubscriptionRepositoryTe
 
         // Then
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(AppErrors.UnknownError));
+        Assert.That(result.Error, Is.EqualTo(SubscriptionErrors.ErrorWhileSubscribing));
         ContextMock.Verify(x => x.QueryAsync<SubscriptionDBModel>("user-1", It.IsAny<QueryConfig>()), Times.Once);
     }
 }

@@ -76,9 +76,9 @@ public class UserErrors
     /// <summary>
     /// Represents the error code indicating that the user has exceeded the allowed number of attempts for a specific operation or action.
     /// </summary>
-    public const string TooManyAttempts = "US-012";
+    public const string TooManyAttempts = "US-017";
 
-    public const string EmailTooLong = "US-013";
+    public const string EmailTooLong = "US-018";
 
     public const string InvalidPasswordResetToken = "US-014";
 

@@ -94,8 +94,8 @@ public sealed class GetByIdAsyncTest : GenericRecordingRepositoryTest
     }
 
     [Test]
-    [DisplayName("Should return GPE-999 failure (not REC-001) when DynamoDB throws an unexpected exception")]
-    public async Task ShouldReturnGPE999FailureAndNotMapToREC001WhenDynamoDbThrows()
+    [DisplayName("Should map DynamoDB GPE-999 failure to REC-005")]
+    public async Task ShouldMapDynamoDbGeneralFailureToRecordingPersistenceFailure()
     {
         // Given: DynamoDB throws an unexpected exception (not a NotFound scenario)
         string recordingId = Guid.NewGuid().ToString();
@@ -109,13 +109,13 @@ public sealed class GetByIdAsyncTest : GenericRecordingRepositoryTest
         // When: GetByIdAsync is called
         Result<RecordingEntity> result = await Repository.GetByIdAsync(recordingId, CancellationToken.None);
 
-        // Then: result should be failure with GPE-999 (not mapped to REC-001)
+        // Then: the child repository translates the infrastructure error to REC-005
         Assert.That(result.IsFailure, Is.True,
             "Expected failure when DynamoDB throws an unexpected exception");
-        Assert.That(result.Error, Is.EqualTo(GenericPersistenceErrors.GeneralError),
-            $"Expected GPE-999 for unexpected exception, but got '{result.Error}'");
-        Assert.That(result.Error, Is.Not.EqualTo(RecordingErrors.NotFound),
-            $"Generic exceptions must NOT be mapped to REC-001; they should remain as GPE-999");
+        Assert.That(result.Error, Is.EqualTo(RecordingErrors.PersistenceFailed),
+            $"Expected '{RecordingErrors.PersistenceFailed}' after mapping GPE-999, but got '{result.Error}'");
+        Assert.That(result.Error, Is.Not.EqualTo(GenericPersistenceErrors.GeneralError),
+            $"Child repository must not expose '{GenericPersistenceErrors.GeneralError}'");
 
         ContextMock.Verify(
             c => c.LoadAsync<RecordingDBModel>(

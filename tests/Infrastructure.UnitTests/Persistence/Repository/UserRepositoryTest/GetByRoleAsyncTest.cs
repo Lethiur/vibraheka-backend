@@ -55,7 +55,7 @@ public class GetByRoleAsyncTest : GenericUserRepositoryTest
         Result<List<UserEntity>> result = await Repository.GetByRoleAsync(UserRole.Admin);
 
         // Then: Should return success with empty collection
-        Assert.That(result.IsSuccess, Is.False);
+        Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(UserErrors.UserNotFound));
         ContextMock.Verify(x => x.QueryAsync<UserDBModel>("Admin", It.IsAny<QueryConfig>()), Times.Once);
         searchMock.Verify(s => s.GetRemainingAsync(CancellationToken.None), Times.Once);
@@ -74,7 +74,7 @@ public class GetByRoleAsyncTest : GenericUserRepositoryTest
 
         // Then: Should fail and contain the message
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(UserErrors.UserNotFound));
+        Assert.That(result.Error, Is.EqualTo(UserErrors.UnexpectedError));
         ContextMock.Verify(x => x.QueryAsync<UserDBModel>(nameof(UserRole.Therapist), It.IsAny<QueryConfig>()), Times.Once);
     }
 

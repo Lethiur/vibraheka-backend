@@ -4,7 +4,7 @@ using CSharpFunctionalExtensions;
 using MediatR;
 using Moq;
 using VibraHeka.Domain.Entities;
-using VibraHeka.Infrastructure.Exceptions;
+using VibraHeka.Domain.Exceptions;
 using VibraHeka.Infrastructure.Persistence.DynamoDB.Models;
 
 namespace VibraHeka.Infrastructure.UnitTests.Persistence.Repository.EmailTemplateRepositoryTest;
@@ -65,7 +65,7 @@ public class SaveTemplateTest : GenericEmailTemplateRepositoryTest
 
         // Then
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(GenericPersistenceErrors.GeneralError));
+        Assert.That(result.Error, Is.EqualTo(EmailTemplateErrors.StorageOperationFailed));
 
     }
 }

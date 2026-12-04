@@ -36,12 +36,16 @@ public class SubscriptionPlanRepository(
 
     public Task<Result<IEnumerable<SubscriptionPlanEntity>>> GetAllAsync(CancellationToken cancellationToken)
     {
-        return GetAll(cancellationToken).Map(models => models.Select(mapper.ToDomain));
+        return GetAll(cancellationToken)
+            .Map(models => models.Select(mapper.ToDomain))
+            .MapError(_ => CatalogErrors.FailedToQuerySubscriptionPlans);
     }
 
     public Task<Result<SubscriptionPlanEntity>> SaveSubscriptionPlanAsync(SubscriptionPlanEntity entity, CancellationToken cancellationToken)
     {
-        return Save(mapper.FromDomain(entity), cancellationToken).Map(_ => entity);
+        return Save(mapper.FromDomain(entity), cancellationToken)
+            .Map(_ => entity)
+            .MapError(_ => CatalogErrors.FailedToSaveSubscriptionPlan);
     }
 
     public Task<Result<SubscriptionPlanEntity>> GetByIdAsync(string subscriptionPlanId, CancellationToken cancellationToken)
@@ -49,7 +53,7 @@ public class SubscriptionPlanRepository(
         return FindByID(subscriptionPlanId, cancellationToken)
             .MapError(error => error == GenericPersistenceErrors.NoRecordsFound
                 ? CatalogErrors.SubscriptionPlanNotFound
-                : error)
+                : CatalogErrors.FailedToQuerySubscriptionPlans)
             .Map(mapper.ToDomain);
     }
 
@@ -92,7 +96,7 @@ public class SubscriptionPlanRepository(
             .MapError(error => error is GenericPersistenceErrors.ConditionalCheckFailed
                 or GenericPersistenceErrors.NoRecordsFound
                 ? CatalogErrors.SubscriptionPlanNotFound
-                : error);
+                : CatalogErrors.FailedToUpdateProduct);
     }
 
     private Task<Result<Unit>> UpdateVisibilityAsync(string subscriptionPlanId, bool isActive,
@@ -120,6 +124,6 @@ public class SubscriptionPlanRepository(
             .MapError(error => error is GenericPersistenceErrors.ConditionalCheckFailed
                 or GenericPersistenceErrors.NoRecordsFound
                 ? CatalogErrors.SubscriptionPlanNotFound
-                : error);
+                : CatalogErrors.FailedToUpdateProductVisibility);
     }
 }

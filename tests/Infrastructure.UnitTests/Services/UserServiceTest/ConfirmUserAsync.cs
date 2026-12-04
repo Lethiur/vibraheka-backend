@@ -74,7 +74,7 @@ public class ConfirmUserAsync : GenericUserServiceTest
 
         // Then: Should return TooManyAttempts domain error
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(UserErrors.TooManyAttempts));
+        Assert.That(result.Error, Is.EqualTo("US-017"));
     }
 
     [Test]

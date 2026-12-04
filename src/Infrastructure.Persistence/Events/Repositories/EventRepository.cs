@@ -24,7 +24,9 @@ public class EventRepository(
 {
     public Task<Result<EventEntity>> SaveEventAsync(EventEntity entity, CancellationToken cancellationToken)
     {
-        return Save(mapper.FromDomain(entity), cancellationToken).Map(_ => entity);
+        return Save(mapper.FromDomain(entity), cancellationToken)
+            .Map(_ => entity)
+            .MapError(_ => EventErrors.FailedToSaveEvent);
     }
 
     public Task<Result<Unit>> DeactivateEventAsync(string eventId, CancellationToken cancellationToken)
@@ -41,7 +43,8 @@ public class EventRepository(
             AttributeValues = { { ":status", new AttributeValue { N = "0" } } }
         };
 
-        return UpdateAsync(key, update, null, cancellationToken);
+        return UpdateAsync(key, update, null, cancellationToken)
+            .MapError(_ => EventErrors.FailedToUpdateEvent);
     }
 
     public Task<Result<Unit>> ActivateEventAsync(string eventId, CancellationToken cancellationToken)
@@ -58,7 +61,8 @@ public class EventRepository(
             AttributeValues = { { ":status", new AttributeValue { N = "1" } } }
         };
 
-        return UpdateAsync(key, update, null, cancellationToken);
+        return UpdateAsync(key, update, null, cancellationToken)
+            .MapError(_ => EventErrors.FailedToUpdateEvent);
     }
 
     public Task<Result<List<EventEntity>>> GetEventsFromDateAsync(DateTimeOffset startDate, DateTimeOffset endDate,
@@ -79,21 +83,26 @@ public class EventRepository(
             },
         };
 
-        return ScanWithFilterAsync(filter, cancellationToken).Map(list => list.Select(mapper.ToDomain).ToList());
+        return ScanWithFilterAsync(filter, cancellationToken)
+            .Map(list => list.Select(mapper.ToDomain).ToList())
+            .MapError(_ => EventErrors.FailedToQueryEvents);
     }
 
     public Task<Result<EventEntity>> GetEventByIdAsync(string eventId, CancellationToken cancellationToken)
     {
         return FindByID(eventId, cancellationToken)
             .Map(mapper.ToDomain)
-            .MapError(error => error == GenericPersistenceErrors.NoRecordsFound ? EventErrors.EventNotFound : error);
+            .MapError(error => error == GenericPersistenceErrors.NoRecordsFound
+                ? EventErrors.EventNotFound
+                : EventErrors.FailedToQueryEvents);
     }
 
     public Task<Result<Unit>> DeleteEventAsync(string eventId, CancellationToken cancellationToken)
     {
         return FindByID(eventId, cancellationToken)
             .MapError(error => error == GenericPersistenceErrors.NoRecordsFound ? EventErrors.EventNotFound : error)
-            .Bind(model => Delete(model, cancellationToken));
+            .Bind(model => Delete(model, cancellationToken))
+            .MapError(error => error == EventErrors.EventNotFound ? error : EventErrors.FailedToDeleteEvent);
     }
 
     public Task<Result<Unit>> UpdateEventAsync(EventEntity eventEntity, CancellationToken cancellationToken)
@@ -139,6 +148,6 @@ public class EventRepository(
             .MapError(error => error is GenericPersistenceErrors.ConditionalCheckFailed
                 or GenericPersistenceErrors.NoRecordsFound
                 ? EventErrors.EventNotFound
-                : error);
+                : EventErrors.FailedToUpdateEvent);
     }
 }

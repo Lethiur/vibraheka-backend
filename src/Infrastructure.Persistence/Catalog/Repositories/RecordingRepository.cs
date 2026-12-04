@@ -24,12 +24,16 @@ public class RecordingRepository(
 {
     public Task<Result<string>> SaveRecording(RecordingEntity recording, CancellationToken cancellationToken)
     {
-        return Save(mapper.FromDomain(recording), cancellationToken).Map(_ => recording.RecordingID);
+        return Save(mapper.FromDomain(recording), cancellationToken)
+            .Map(_ => recording.RecordingID)
+            .MapError(_ => RecordingErrors.PersistenceFailed);
     }
 
     public async Task<Result<IEnumerable<RecordingEntity>>> GetAllAsync(CancellationToken cancellationToken)
     {
-        return await GetAll(cancellationToken).Map(models => models.Select(mapper.FromDbModel));
+        return await GetAll(cancellationToken)
+            .Map(models => models.Select(mapper.FromDbModel))
+            .MapError(_ => RecordingErrors.PersistenceFailed);
     }
 
     public async Task<Result<RecordingEntity>> GetByIdAsync(string recordingId, CancellationToken cancellationToken)
@@ -37,7 +41,7 @@ public class RecordingRepository(
         return await FindByID(recordingId, cancellationToken)
             .MapError(error => error == GenericPersistenceErrors.NoRecordsFound
                 ? RecordingErrors.NotFound
-                : error)
+                : RecordingErrors.PersistenceFailed)
             .Map(mapper.FromDbModel);
     }
 
@@ -45,7 +49,7 @@ public class RecordingRepository(
     {
         RecordingDBModel model = mapper.FromDomain(recording);
         Result<Unit> result = await Delete(model, cancellationToken);
-        return result.IsSuccess ? Result.Success() : Result.Failure(result.Error);
+        return result.IsSuccess ? Result.Success() : Result.Failure(RecordingErrors.DeleteFailed);
     }
 
     public Task<Result<Unit>> DeactivateRecording(string recordingId, CancellationToken cancellationToken)
@@ -62,7 +66,8 @@ public class RecordingRepository(
             AttributeValues = { { ":status", new AttributeValue { N = "0" } } }
         };
 
-        return UpdateAsync(key, update, null, cancellationToken);
+        return UpdateAsync(key, update, null, cancellationToken)
+            .MapError(_ => RecordingErrors.PersistenceFailed);
     }
 
     public Task<Result<Unit>> ActivateRecording(string recordingId, CancellationToken cancellationToken)
@@ -79,7 +84,8 @@ public class RecordingRepository(
             AttributeValues = { { ":status", new AttributeValue { N = "1" } } }
         };
 
-        return UpdateAsync(key, update, null, cancellationToken);
+        return UpdateAsync(key, update, null, cancellationToken)
+            .MapError(_ => RecordingErrors.PersistenceFailed);
     }
 
     public Task<Result<Unit>> UpdateRecordingAsync(RecordingEntity recording, CancellationToken cancellationToken)
@@ -123,6 +129,6 @@ public class RecordingRepository(
             .MapError(error => error is GenericPersistenceErrors.ConditionalCheckFailed
                 or GenericPersistenceErrors.NoRecordsFound
                 ? RecordingErrors.NotFound
-                : error);
+                : RecordingErrors.PersistenceFailed);
     }
 }

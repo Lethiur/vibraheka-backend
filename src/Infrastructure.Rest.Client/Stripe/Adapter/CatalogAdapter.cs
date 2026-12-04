@@ -8,6 +8,7 @@ using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Application.Catalog.Ports.Out;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
+using VibraHeka.Domain.Catalog.Errors;
 
 namespace Infrastructure.Rest.Client.Stripe.Adapter;
 
@@ -66,8 +67,9 @@ public class CatalogAdapter(StripeAPIClient Client, ILogger<CatalogAdapter> Logg
         return Client.CreateProductAndPriceAsync(request, cancellationToken).Map(response =>
             new ProductGatewayCreatedResponseModel()
             {
-                ProductGatewayID = response.ProductID, ProductGatewayPriceID = response.PriceID
-            });
+                ProductGatewayID = response.ProductID,
+                ProductGatewayPriceID = response.PriceID
+            }).MapError(_ => CatalogErrors.FailedToCreateProduct);
     }
 
     /// <summary>
@@ -113,8 +115,9 @@ public class CatalogAdapter(StripeAPIClient Client, ILogger<CatalogAdapter> Logg
         return Client.AddPriceToProduct(request, cancellationToken).Map(response =>
             new ProductGatewayCreatedResponseModel()
             {
-                ProductGatewayID = price.ExternalProductID, ProductGatewayPriceID = response
-            });
+                ProductGatewayID = price.ExternalProductID,
+                ProductGatewayPriceID = response
+            }).MapError(_ => CatalogErrors.FailedToCreateProduct);
     }
 
     /// <summary>
@@ -135,6 +138,7 @@ public class CatalogAdapter(StripeAPIClient Client, ILogger<CatalogAdapter> Logg
             Description = description
         };
 
-        return Client.UpdateProductAsync(request, cancellationToken);
+        return Client.UpdateProductAsync(request, cancellationToken)
+            .MapError(_ => CatalogErrors.FailedToUpdateProduct);
     }
 }

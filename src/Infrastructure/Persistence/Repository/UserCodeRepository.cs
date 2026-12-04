@@ -3,7 +3,6 @@ using Amazon.DynamoDBv2.DataModel;
 using CSharpFunctionalExtensions;
 using MediatR;
 using Microsoft.Extensions.Logging;
-using VibraHeka.Application.Common.Exceptions;
 using VibraHeka.Domain.Common.Interfaces.User;
 using VibraHeka.Domain.Entities;
 using VibraHeka.Domain.Exceptions;
@@ -31,7 +30,8 @@ public class UserCodeRepository(
     /// <returns>Persistence result.</returns>
     public Task<Result<Unit>> SaveCode(UserCodeEntity userCode, CancellationToken cancellationToken)
     {
-        return Save(mapper.FromDomain(userCode), cancellationToken);
+        return Save(mapper.FromDomain(userCode), cancellationToken)
+            .MapError(_ => UserCodeErrors.PersistenceFailed);
     }
 
     /// <summary>
@@ -47,7 +47,7 @@ public class UserCodeRepository(
             return error switch
             {
                 GenericPersistenceErrors.NoRecordsFound => UserCodeErrors.NoRecordFound,
-                _ => AppErrors.GenericError
+                _ => UserCodeErrors.PersistenceFailed
             };
         }).Map(mapper.ToDomain);
     }

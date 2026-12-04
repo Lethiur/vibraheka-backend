@@ -40,7 +40,10 @@ public class SellableItemPriceRepository(
         return await QueryIndexAsync(expression, ct)
             .Bind(items => items.Count > 0
                 ? Result.Success(mapper.ToDomain(items[0]))
-                : Result.Failure<SellableItemPriceEntity>(CatalogErrors.SellableItemPriceNotFound));
+                : Result.Failure<SellableItemPriceEntity>(CatalogErrors.SellableItemPriceNotFound))
+            .MapError(error => error == CatalogErrors.SellableItemPriceNotFound
+                ? error
+                : CatalogErrors.FailedToQuerySellableItemPrice);
     }
 
     public async Task<Result<List<SellableItemPriceEntity>>> GetBySellableItemIdAsync(string sellableItemId,
@@ -57,7 +60,11 @@ public class SellableItemPriceRepository(
     public Task<Result<SellableItemPriceEntity>> GetBySellableItemPriceIdAsync(string sellableItemPriceId,
         CancellationToken cancellationToken)
     {
-        return FindByID(sellableItemPriceId, cancellationToken).Map(mapper.ToDomain);
+        return FindByID(sellableItemPriceId, cancellationToken)
+            .Map(mapper.ToDomain)
+            .MapError(error => error == GenericPersistenceErrors.NoRecordsFound
+                ? CatalogErrors.SellableItemPriceNotFound
+                : CatalogErrors.FailedToQuerySellableItemPrice);
     }
 
     public Task<Result<IEnumerable<SellableItemPriceEntity>>> GetAllActivePricesBySellableItemId(string sellableItemId,

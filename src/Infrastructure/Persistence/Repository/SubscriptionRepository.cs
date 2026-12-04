@@ -3,7 +3,6 @@ using Amazon.DynamoDBv2.DataModel;
 using CSharpFunctionalExtensions;
 using MediatR;
 using Microsoft.Extensions.Logging;
-using VibraHeka.Application.Common.Exceptions;
 using VibraHeka.Domain.Common.Enums;
 using VibraHeka.Domain.Common.Interfaces.Subscription;
 using VibraHeka.Domain.Entities;
@@ -44,7 +43,7 @@ public class SubscriptionRepository(
                 return error switch
                 {
                     GenericPersistenceErrors.NoRecordsFound => SubscriptionErrors.NoSubscriptionFound,
-                    _ => AppErrors.UnknownError
+                    _ => SubscriptionErrors.ErrorWhileSubscribing
                 };
             })
             .MapTry(mapper.ToDomain);
@@ -62,13 +61,15 @@ public class SubscriptionRepository(
     {
         logger.LogInformation("Saving subscription details for user {UserID}", subscriptionEntity.UserID);
         return Save(mapper.ToInternal(subscriptionEntity), cancellationToken)
-            .Map(_ => subscriptionEntity);
+            .Map(_ => subscriptionEntity)
+            .MapError(_ => SubscriptionErrors.ErrorWhileSubscribing);
     }
 
     public Task<Result<Unit>> DeleteSubscriptionForUser(SubscriptionEntity subscriptionEntity,
         CancellationToken cancellationToken)
     {
         logger.LogInformation("Deleting subscription details for user {}", subscriptionEntity.UserID);
-        return Delete(mapper.ToInternal(subscriptionEntity), cancellationToken);
+        return Delete(mapper.ToInternal(subscriptionEntity), cancellationToken)
+            .MapError(_ => SubscriptionErrors.ErrorWhileSubscribing);
     }
 }

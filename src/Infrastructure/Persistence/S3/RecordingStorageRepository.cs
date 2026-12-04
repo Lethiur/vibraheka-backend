@@ -25,14 +25,15 @@ public class RecordingStorageRepository(
     public Task<Result<string>> GetDownloadUrlAsync(string storageKey, CancellationToken cancellationToken)
     {
         string s3ObjectKey = ExtractS3Key(storageKey);
-        return GetDownloadPreSignedUrl(s3ObjectKey, DownloadUrlExpirySeconds);
+        return GetDownloadPreSignedUrl(s3ObjectKey, DownloadUrlExpirySeconds)
+            .MapError(_ => RecordingErrors.UrlGenerationFailed);
     }
 
     public async Task<Result> DeleteFileAsync(string storageKey, CancellationToken cancellationToken)
     {
         string s3Key = ExtractS3Key(storageKey);
         Result<Unit> result = await DeleteObjectAsync(s3Key, cancellationToken);
-        return result.IsSuccess ? Result.Success() : Result.Failure(result.Error);
+        return result.IsSuccess ? Result.Success() : Result.Failure(RecordingErrors.DeleteFailed);
     }
 
     private static string ExtractS3Key(string storageKey)

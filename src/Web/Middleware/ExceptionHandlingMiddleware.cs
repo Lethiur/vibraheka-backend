@@ -1,4 +1,5 @@
-﻿using VibraHeka.Application.Common.Exceptions;
+﻿using FluentValidation;
+using VibraHeka.Application.Common.Exceptions;
 using VibraHeka.Web.Catalog.Recordings.Controllers;
 
 namespace VibraHeka.Web.Middleware;
@@ -31,13 +32,12 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
     }
 
     /// <summary>
-    /// Handles an exception by constructing an appropriate JSON response and writing it
-    /// to the HTTP response stream. Ensures the response includes an error message and a
-    /// status code of 400.
+    /// Writes a status-specific error response, keeping validation failures as bad requests
+    /// and hiding details from unexpected server exceptions.
     /// </summary>
     /// <param name="context">The context of the current HTTP request.</param>
     /// <param name="exception">The exception that was thrown during request processing.</param>
-    /// <returns>A task that represents the asynchronous operation of writing the response.</returns>
+    /// <returns>A task that represents writing the appropriate HTTP error response.</returns>
     private static Task HandleExceptionAsync(HttpContext context, Exception exception)
     {
         if (exception is UnauthorizedException)
@@ -46,7 +46,20 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
             return context.Response.CompleteAsync();
         }
 
-        context.Response.StatusCode = 400;
-        return context.Response.WriteAsJsonAsync(new BadRequestResponse() { ErrorCode = exception.Message }, CancellationToken.None);
+        if (exception is ValidationException validationException)
+        {
+            context.Response.StatusCode = 400;
+            return context.Response.WriteAsJsonAsync(
+                new BadRequestResponse
+                {
+                    ErrorCode = validationException.Errors.FirstOrDefault()?.ErrorMessage ?? AppErrors.GenericError
+                },
+                CancellationToken.None);
+        }
+
+        context.Response.StatusCode = 500;
+        return context.Response.WriteAsJsonAsync(
+            new BadRequestResponse { ErrorCode = AppErrors.GenericError },
+            CancellationToken.None);
     }
 }

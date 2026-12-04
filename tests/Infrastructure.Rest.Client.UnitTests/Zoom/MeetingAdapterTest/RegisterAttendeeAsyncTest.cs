@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel;
 using CSharpFunctionalExtensions;
-using Infrastructure.Rest.Client.Zoom.Errors;
+using VibraHeka.Domain.Events.Errors;
 using VibraHeka.Domain.Events.Models;
 
 namespace VibraHeka.Infrastructure.Rest.Client.UnitTests.Zoom.MeetingAdapterTest;
@@ -50,15 +50,15 @@ public sealed class RegisterAttendeeAsyncTest : GenericMeetingAdapterTest
         // Then: result is failure with auth error and NO register was attempted
         Assert.That(result.IsFailure, Is.True,
             $"Expected failure when auth fails but got success");
-        Assert.That(result.Error, Is.EqualTo(ZoomErrors.FailedToRetrieveToken),
-            $"Expected auth error '{ZoomErrors.FailedToRetrieveToken}' but got '{result.Error}'");
+        Assert.That(result.Error, Is.EqualTo(EventErrors.FailedToRegisterEventAttendee),
+            $"Expected '{EventErrors.FailedToRegisterEventAttendee}' after mapping Zoom auth failure, but got '{result.Error}'");
         Assert.That(FakeHandler.RequestCount, Is.EqualTo(1),
             $"Expected exactly 1 HTTP request (auth only — no register attempted) but found {FakeHandler.RequestCount}");
     }
 
     [Test]
-    [DisplayName("Should return Z-004 failure when register participant returns error status")]
-    public async Task ShouldReturnFailureWhenRegisterParticipantFails()
+    [DisplayName("Should map Zoom Z-004 failure to EV-012")]
+    public async Task ShouldMapRegisterParticipantFailureToEventError()
     {
         // Given: auth succeeds but register participant returns 400
         EnqueueAuthSuccess();
@@ -68,11 +68,11 @@ public sealed class RegisterAttendeeAsyncTest : GenericMeetingAdapterTest
         // When: RegisterAttendeeAsync is called
         Result<RegisterAttendeeResult> result = await Adapter.RegisterAttendeeAsync(model, CancellationToken.None);
 
-        // Then: result is failure with Z-004 error code
+        // Then: the adapter translates the connector error to the event error
         Assert.That(result.IsFailure, Is.True,
             $"Expected failure when register participant fails but got success");
-        Assert.That(result.Error, Is.EqualTo(ZoomErrors.FailedToRegisterParticipant),
-            $"Expected error '{ZoomErrors.FailedToRegisterParticipant}' but got '{result.Error}'");
+        Assert.That(result.Error, Is.EqualTo(EventErrors.FailedToRegisterEventAttendee),
+            $"Expected '{EventErrors.FailedToRegisterEventAttendee}' after mapping Zoom Z-004, but got '{result.Error}'");
         Assert.That(FakeHandler.RequestCount, Is.EqualTo(2),
             $"Expected 2 HTTP requests (auth + register) but found {FakeHandler.RequestCount}");
     }

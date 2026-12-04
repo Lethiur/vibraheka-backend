@@ -3,7 +3,9 @@ using CSharpFunctionalExtensions;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using VibraHeka.Domain.Common.Interfaces.EmailTemplates;
+using VibraHeka.Domain.Exceptions;
 using VibraHeka.Infrastructure.Entities;
+using VibraHeka.Infrastructure.Exceptions;
 
 namespace VibraHeka.Infrastructure.Persistence.S3;
 
@@ -32,7 +34,13 @@ public class EmailTemplateStorageRepository(
     /// <exception cref="NotImplementedException">Thrown when this method is not implemented.</exception>
     public Task<Result<string>> GetTemplateUrlAsync(string templateID)
     {
-        return GetDownloadPreSignedUrl($"{templateID}/template.json", 60);
+        return GetDownloadPreSignedUrl($"{templateID}/template.json", 60)
+            .MapError(error => error switch
+            {
+                InfrastructureFileManagementErrors.FileNotFound => EmailTemplateErrors.TemplateNotFound,
+                InfrastructureFileManagementErrors.InvalidKey => EmailTemplateErrors.InvalidTemplateId,
+                _ => EmailTemplateErrors.StorageOperationFailed
+            });
     }
 
     /// <summary>
@@ -45,7 +53,13 @@ public class EmailTemplateStorageRepository(
     public Task<Result<string>> SaveTemplate(string templateID, Stream templateStream,
         CancellationToken cancellationToken)
     {
-        return UploadAsync(templateStream, "template.json", templateID, cancellationToken, "application/json");
+        return UploadAsync(templateStream, "template.json", templateID, cancellationToken, "application/json")
+            .MapError(error => error switch
+            {
+                InfrastructureFileManagementErrors.InvalidKey => EmailTemplateErrors.InvalidTemplateId,
+                InfrastructureFileManagementErrors.InvalidStream => EmailTemplateErrors.InvalidTemplateContent,
+                _ => EmailTemplateErrors.StorageOperationFailed
+            });
     }
 
     /// <summary>
@@ -57,7 +71,10 @@ public class EmailTemplateStorageRepository(
     /// <exception cref="NotImplementedException">Thrown when this method is not implemented.</exception>
     public Task<Result<bool>> TemplateExistsAsync(string templateID, CancellationToken cancellationToken)
     {
-        return FileExistsAsync($"{templateID}/template.json", cancellationToken);
+        return FileExistsAsync($"{templateID}/template.json", cancellationToken)
+            .MapError(error => error == InfrastructureFileManagementErrors.InvalidKey
+                ? EmailTemplateErrors.InvalidTemplateId
+                : EmailTemplateErrors.StorageOperationFailed);
     }
 
     /// <summary>
@@ -72,7 +89,13 @@ public class EmailTemplateStorageRepository(
         CancellationToken cancellationToken)
     {
         string contentType = ResolveAttachmentContentType(attachmentName);
-        return UploadAsync(attachmentStream, attachmentName, $"{templateID}/attachments", cancellationToken, contentType);
+        return UploadAsync(attachmentStream, attachmentName, $"{templateID}/attachments", cancellationToken, contentType)
+            .MapError(error => error switch
+            {
+                InfrastructureFileManagementErrors.InvalidKey => EmailTemplateErrors.InvalidAttachmentName,
+                InfrastructureFileManagementErrors.InvalidStream => EmailTemplateErrors.InvalidAttachmentContent,
+                _ => EmailTemplateErrors.StorageOperationFailed
+            });
     }
 
     private static string ResolveAttachmentContentType(string attachmentName)

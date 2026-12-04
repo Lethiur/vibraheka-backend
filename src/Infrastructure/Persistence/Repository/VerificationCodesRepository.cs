@@ -3,6 +3,7 @@ using Amazon.DynamoDBv2.DataModel;
 using CSharpFunctionalExtensions;
 using VibraHeka.Domain.Common.Interfaces.Codes;
 using VibraHeka.Domain.Entities;
+using VibraHeka.Domain.Exceptions;
 using VibraHeka.Infrastructure.Mappers;
 using VibraHeka.Infrastructure.Persistence.DynamoDB.Models;
 
@@ -20,7 +21,7 @@ public class VerificationCodesRepository(IDynamoDBContext context, VerificationC
 
         if (results == null)
         {
-            return Result.Failure<VerificationCodeEntity>("No codes found for user with Email: " + email);
+            return Result.Failure<VerificationCodeEntity>(UserCodeErrors.NoRecordFound);
         }
 
         return mapper.ToDomain(results);

@@ -6,7 +6,7 @@ using MediatR;
 using Moq;
 using VibraHeka.Domain.Common.Enums;
 using VibraHeka.Domain.Entities;
-using VibraHeka.Infrastructure.Exceptions;
+using VibraHeka.Domain.Exceptions;
 using VibraHeka.Infrastructure.Persistence.DynamoDB.Models;
 
 namespace VibraHeka.Infrastructure.UnitTests.Persistence.Repository.UserCodeRepositoryTest;
@@ -69,6 +69,6 @@ public class SaveCodeTest : GenericUserCodeRepositoryTest
 
         // Then: repository returns mapped generic persistence failure
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(GenericPersistenceErrors.GeneralError));
+        Assert.That(result.Error, Is.EqualTo(UserCodeErrors.PersistenceFailed));
     }
 }

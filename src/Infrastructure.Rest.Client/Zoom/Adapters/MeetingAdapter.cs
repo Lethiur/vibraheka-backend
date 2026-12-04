@@ -6,6 +6,7 @@ using Infrastructure.Rest.Client.Zoom.Services;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using VibraHeka.Domain.Events.Errors;
 using VibraHeka.Domain.Events.Models;
 using VibraHeka.Domain.Events.Ports.Out;
 
@@ -31,7 +32,7 @@ public class MeetingAdapter(
         if (token.IsFailure)
         {
             Logger.LogError("Failed to get Zoom auth token: {Error}", token.Error);
-            return Result.Failure<CreateEventResult>(token.Error);
+            return Result.Failure<CreateEventResult>(EventErrors.FailedToCreateEventMeeting);
         }
         string authToken = token.Value;
         ZoomCreateMeetingRequest request = Mapper.ToZoomRequest(model);
@@ -40,7 +41,7 @@ public class MeetingAdapter(
         if (meetingAsync.IsFailure)
         {
             Logger.LogError("Failed to create Zoom meeting: {Error}", meetingAsync.Error);
-            return Result.Failure<CreateEventResult>(meetingAsync.Error);
+            return Result.Failure<CreateEventResult>(EventErrors.FailedToCreateEventMeeting);
         }
         return Mapper.CreateMeetingResponseToDomain(meetingAsync.Value);
     }
@@ -58,11 +59,12 @@ public class MeetingAdapter(
         if (isFailure)
         {
             Logger.LogError("Failed to get Zoom auth token: {Error}", error);
-            return Result.Failure<Unit>(error);
+            return Result.Failure<Unit>(EventErrors.FailedToUpdateEventMeeting);
         }
 
         ZoomUpdateMeetingRequest request = Mapper.ToZoomUpdateRequest(model);
-        return await Client.UpdateMeetingAsync(authToken, model.MeetingId, request, cancellationToken);
+        Result<Unit> updateResult = await Client.UpdateMeetingAsync(authToken, model.MeetingId, request, cancellationToken);
+        return updateResult.MapError(_ => EventErrors.FailedToUpdateEventMeeting);
     }
 
     /// <summary>
@@ -77,10 +79,11 @@ public class MeetingAdapter(
         if (isFailure)
         {
             Logger.LogError("Failed to get Zoom auth token: {Error}", error);
-            return Result.Failure<Unit>(error);
+            return Result.Failure<Unit>(EventErrors.FailedToDeleteEventMeeting);
         }
 
-        return await Client.DeleteMeetingAsync(authToken, meetingId, cancellationToken);
+        Result<Unit> deleteResult = await Client.DeleteMeetingAsync(authToken, meetingId, cancellationToken);
+        return deleteResult.MapError(_ => EventErrors.FailedToDeleteEventMeeting);
     }
 
     /// <summary>
@@ -96,12 +99,14 @@ public class MeetingAdapter(
         if (isFailure)
         {
             Logger.LogError("Failed to get Zoom auth token: {Error}", error);
-            return Result.Failure<RegisterAttendeeResult>(error);
+            return Result.Failure<RegisterAttendeeResult>(EventErrors.FailedToRegisterEventAttendee);
         }
 
         ZoomRegisterRegistrantRequest zoomRequest = Mapper.ToZoomRequest(model);
         Result<ZoomCreateRegistrantResposne> registerParticipantAsync = await Client.RegisterParticipantAsync(authToken, zoomRequest, cancellationToken);
-        return registerParticipantAsync.Map(Mapper.ZoomRegisterRegistrantResponseToDomain);
+        return registerParticipantAsync
+            .Map(Mapper.ZoomRegisterRegistrantResponseToDomain)
+            .MapError(_ => EventErrors.FailedToRegisterEventAttendee);
     }
 
     /// <summary>
@@ -117,9 +122,11 @@ public class MeetingAdapter(
         if (isFailure)
         {
             Logger.LogError("Failed to get Zoom auth token: {Error}", error);
-            return Result.Failure<Unit>(error);
+            return Result.Failure<Unit>(EventErrors.FailedToUnregisterEventAttendee);
         }
 
-        return await Client.UnRegisterParticipantAsync(authToken, Mapper.ToZoomUnRegisterRegistrantRequest(model), cancellationToken);
+        Result<Unit> result = await Client.UnRegisterParticipantAsync(
+            authToken, Mapper.ToZoomUnRegisterRegistrantRequest(model), cancellationToken);
+        return result.MapError(_ => EventErrors.FailedToUnregisterEventAttendee);
     }
 }

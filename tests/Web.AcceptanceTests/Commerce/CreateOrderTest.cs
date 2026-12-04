@@ -1,5 +1,6 @@
 using System.Net;
 using NUnit.Framework;
+using VibraHeka.Domain.Commerce.Errors;
 using VibraHeka.Web.Catalog.Orders.Controllers;
 
 namespace VibraHeka.Web.AcceptanceTests.Commerce;
@@ -28,9 +29,9 @@ public class CreateOrderTest : GenericOrdersTest
 
         // When: calling the orders endpoint with empty order lines
         // Then: the response should be 400 Bad Request
-        await PerformCallAndExpectStatusCode(
+        await PerformCallAndExpectError(
             () => InvokeCreateOrderEndpoint(BuildRequestWithNoLines(Guid.NewGuid())),
-            HttpStatusCode.BadRequest);
+            CommerceErrors.InvalidOrderLines);
     }
 
     [Test]
@@ -41,9 +42,9 @@ public class CreateOrderTest : GenericOrdersTest
 
         // When: calling the orders endpoint with an empty IdempotencyKey
         // Then: the response should be 400 Bad Request (validator rejects)
-        await PerformCallAndExpectStatusCode(
+        await PerformCallAndExpectError(
             () => InvokeCreateOrderEndpoint(BuildRequestWithEmptyIdempotencyKey()),
-            HttpStatusCode.BadRequest);
+            CommerceErrors.InvalidOrder);
     }
 
     [Test]
@@ -54,9 +55,9 @@ public class CreateOrderTest : GenericOrdersTest
 
         // When: calling the orders endpoint with an empty SellableItemID in a line
         // Then: the response should be 400 Bad Request (validator rejects)
-        await PerformCallAndExpectStatusCode(
+        await PerformCallAndExpectError(
             () => InvokeCreateOrderEndpoint(BuildRequestWithEmptySellableItemId()),
-            HttpStatusCode.BadRequest);
+            CommerceErrors.InvalidOrderLines);
     }
 
     [Test]
@@ -67,9 +68,9 @@ public class CreateOrderTest : GenericOrdersTest
 
         // When: calling the orders endpoint with an empty SellableItemPriceID in a line
         // Then: the response should be 400 Bad Request (validator rejects)
-        await PerformCallAndExpectStatusCode(
+        await PerformCallAndExpectError(
             () => InvokeCreateOrderEndpoint(BuildRequestWithEmptySellableItemPriceId()),
-            HttpStatusCode.BadRequest);
+            CommerceErrors.InvalidOrderLines);
     }
 
     [Test]
@@ -80,9 +81,9 @@ public class CreateOrderTest : GenericOrdersTest
 
         // When: calling the orders endpoint with Quantity=0 in a line
         // Then: the response should be 400 Bad Request (validator rejects)
-        await PerformCallAndExpectStatusCode(
+        await PerformCallAndExpectError(
             () => InvokeCreateOrderEndpoint(BuildRequestWithZeroQuantity()),
-            HttpStatusCode.BadRequest);
+            CommerceErrors.InvalidOrderLines);
     }
 
     [Test]
