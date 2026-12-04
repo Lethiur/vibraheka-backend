@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using FluentValidation;
 using Microsoft.Extensions.Logging;
 using VibraHeka.Application.Common.Exceptions;
 
@@ -53,12 +54,23 @@ public class RequestLoggingBehaviour<TRequest, TResponse>(
 
             return response;
         }
+        catch (Exception ex) when (ex is ValidationException or UnauthorizedException)
+        {
+            stopwatch.Stop();
+            logger.LogWarning(
+                ex,
+                "MediatR request {RequestName} rejected after {ElapsedMs}ms: {Message}",
+                requestName,
+                stopwatch.ElapsedMilliseconds,
+                ex.Message);
+            throw;
+        }
         catch (Exception ex)
         {
             stopwatch.Stop();
             logger.LogError(
                 ex,
-                "MediatR request {RequestName} rejected after {ElapsedMs}ms: {Message}",
+                "Unhandled exception in MediatR request {RequestName} after {ElapsedMs}ms: {Message}",
                 requestName,
                 stopwatch.ElapsedMilliseconds,
                 ex.Message);
