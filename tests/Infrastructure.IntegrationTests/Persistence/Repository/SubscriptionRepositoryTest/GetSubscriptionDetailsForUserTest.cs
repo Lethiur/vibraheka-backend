@@ -1,5 +1,4 @@
 using CSharpFunctionalExtensions;
-using VibraHeka.Application.Common.Exceptions;
 using VibraHeka.Domain.Commerce.Enums;
 using VibraHeka.Domain.Common.Enums;
 using VibraHeka.Domain.Entities;
@@ -57,7 +56,7 @@ public class GetSubscriptionDetailsForUserTest : GenericSubscriptionRepositoryIn
     }
 
     [Test]
-    public async Task ShouldMapFindOneByIndexCatchErrorToUnknownErrorWhenIndexIsInvalid()
+    public async Task ShouldMapFindOneByIndexCatchErrorToSubscriptionErrorWhenIndexIsInvalid()
     {
         // Given: un repositorio con indice invalido para forzar excepcion en Query/GetRemaining de FindOneByIndex.
         AWSConfig invalidConfig = new()
@@ -84,9 +83,9 @@ public class GetSubscriptionDetailsForUserTest : GenericSubscriptionRepositoryIn
         Result<SubscriptionEntity> result =
             await invalidRepository.GetSubscriptionDetailsForUser(Guid.NewGuid().ToString(), CancellationToken.None);
 
-        // Then: el catch de FindOneByIndex debe terminar mapeado como UnknownError.
+        // Then: el catch de FindOneByIndex debe terminar mapeado al error de suscripción.
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(AppErrors.UnknownError));
+        Assert.That(result.Error, Is.EqualTo(SubscriptionErrors.ErrorWhileSubscribing));
         Assert.That(result.Error, Is.Not.EqualTo(SubscriptionErrors.NoSubscriptionFound));
     }
 }

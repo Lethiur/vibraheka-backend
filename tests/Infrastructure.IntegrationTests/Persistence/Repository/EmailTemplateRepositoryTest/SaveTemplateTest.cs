@@ -2,7 +2,7 @@ using System.ComponentModel;
 using CSharpFunctionalExtensions;
 using MediatR;
 using VibraHeka.Domain.Entities;
-using VibraHeka.Infrastructure.Exceptions;
+using VibraHeka.Domain.Exceptions;
 using VibraHeka.Infrastructure.Persistence.DynamoDB.Models;
 
 namespace VibraHeka.Infrastructure.IntegrationTests.Persistence.Repository.EmailTemplateRepositoryTest;
@@ -98,8 +98,8 @@ public class SaveTemplateTest : GenericEmailTemplateRepositoryIntegrationTest
     }
 
     [Test]
-    [DisplayName("Should return generic persistence error when save is cancelled")]
-    public async Task ShouldReturnGenericPersistenceErrorWhenSaveIsCancelled()
+    [DisplayName("Should return storage operation failure when save is cancelled")]
+    public async Task ShouldReturnStorageOperationFailedWhenSaveIsCancelled()
     {
         // Given: una plantilla valida y un token de cancelacion cancelado.
         EmailEntity template = CreateValidTemplate();
@@ -109,9 +109,9 @@ public class SaveTemplateTest : GenericEmailTemplateRepositoryIntegrationTest
         // When: se intenta guardar con la operacion cancelada.
         Result<Unit> result = await Repository.SaveTemplate(template, cts.Token);
 
-        // Then: debe devolverse error general de persistencia.
+        // Then: debe devolverse el error de almacenamiento del dominio.
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(GenericPersistenceErrors.GeneralError));
+        Assert.That(result.Error, Is.EqualTo(EmailTemplateErrors.StorageOperationFailed));
     }
 
     #endregion

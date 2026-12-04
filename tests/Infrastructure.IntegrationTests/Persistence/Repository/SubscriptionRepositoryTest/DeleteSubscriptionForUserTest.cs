@@ -3,7 +3,7 @@ using MediatR;
 using VibraHeka.Domain.Commerce.Enums;
 using VibraHeka.Domain.Common.Enums;
 using VibraHeka.Domain.Entities;
-using VibraHeka.Infrastructure.Exceptions;
+using VibraHeka.Domain.Exceptions;
 
 namespace VibraHeka.Infrastructure.IntegrationTests.Persistence.Repository.SubscriptionRepositoryTest;
 
@@ -39,7 +39,7 @@ public class DeleteSubscriptionForUserTest : GenericSubscriptionRepositoryIntegr
     }
 
     [Test]
-    public async Task ShouldReturnGeneralErrorWhenDeleteOperationIsCancelled()
+    public async Task ShouldReturnErrorWhileSubscribingWhenDeleteOperationIsCancelled()
     {
         // Given: una suscripcion valida y un token cancelado.
         SubscriptionEntity entity = new()
@@ -59,8 +59,8 @@ public class DeleteSubscriptionForUserTest : GenericSubscriptionRepositoryIntegr
         // When: se intenta eliminar con operacion cancelada.
         Result<Unit> deleteResult = await _repository.DeleteSubscriptionForUser(entity, cts.Token);
 
-        // Then: debe devolverse error general de persistencia (catch de Delete).
+        // Then: debe devolverse el error de suscripción del dominio (catch de Delete).
         Assert.That(deleteResult.IsFailure, Is.True);
-        Assert.That(deleteResult.Error, Is.EqualTo(GenericPersistenceErrors.GeneralError));
+        Assert.That(deleteResult.Error, Is.EqualTo(SubscriptionErrors.ErrorWhileSubscribing));
     }
 }

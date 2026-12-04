@@ -1,7 +1,7 @@
 using CSharpFunctionalExtensions;
 using VibraHeka.Domain.Common.Enums;
 using VibraHeka.Domain.Entities;
-using VibraHeka.Infrastructure.Exceptions;
+using VibraHeka.Domain.Exceptions;
 
 namespace VibraHeka.Infrastructure.IntegrationTests.Persistence.Repository.ActionLogRepositoryTest;
 
@@ -28,7 +28,7 @@ public class SaveActionLogTest : GenericActionLogRepositoryIntegrationTest
     }
 
     [Test]
-    public async Task ShouldReturnGeneralErrorWhenSaveOperationIsCancelled()
+    public async Task ShouldReturnPersistenceFailedWhenSaveOperationIsCancelled()
     {
         // Given: un action log valido y token de cancelacion cancelado.
         ActionLogEntity actionLog = new()
@@ -43,8 +43,8 @@ public class SaveActionLogTest : GenericActionLogRepositoryIntegrationTest
         // When: se intenta guardar con operacion cancelada.
         Result<ActionLogEntity> result = await _repository.SaveActionLog(actionLog, cts.Token);
 
-        // Then: debe retornar error general de persistencia.
+        // Then: debe retornar el error de persistencia del dominio.
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(GenericPersistenceErrors.GeneralError));
+        Assert.That(result.Error, Is.EqualTo(ActionLogErrors.PersistenceFailed));
     }
 }

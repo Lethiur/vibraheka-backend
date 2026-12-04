@@ -1,5 +1,4 @@
 using CSharpFunctionalExtensions;
-using VibraHeka.Application.Common.Exceptions;
 using VibraHeka.Domain.Common.Enums;
 using VibraHeka.Domain.Entities;
 using VibraHeka.Domain.Exceptions;
@@ -63,8 +62,8 @@ public class GetCodeEntityByTokenIdTest : GenericUserCodeRepositoryIntegrationTe
         // When: se busca el token con la operacion cancelada.
         Result<UserCodeEntity> result = await _repository.GetCodeEntityByTokenId(Guid.NewGuid().ToString("N"), cts.Token);
 
-        // Then: debe mapearse al error generico de aplicacion.
+        // Then: debe mapearse al error de persistencia del código de usuario.
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(AppErrors.GenericError));
+        Assert.That(result.Error, Is.EqualTo(UserCodeErrors.PersistenceFailed));
     }
 }
