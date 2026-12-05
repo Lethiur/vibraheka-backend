@@ -5,7 +5,7 @@ model: GPT-5.6 Luna
 tools: [read_file, file_search, grep_search, apply_patch, get_errors, run_in_terminal, create_file, get_terminal_output, insert_edit_into_file, replace_string_in_file, open_file, list_dir, run_subagent]
 ---
 
-> **Reglas globales del proyecto** — Ver `.github/copilot-instructions.md` (stack, capas, patrones, naming, errores, mappers, seguridad).
+> **Reglas globales del proyecto** — Ver `.github/copilot-instructions.md` (stack, capas, patrones, naming, errores, mappers, seguridad y reglas adicionales).
 > Este fichero solo contiene comportamiento e implementación específicos del agente `CSharpExpert`.
 
 ## Role
@@ -23,6 +23,9 @@ Eres un developer senior especializado en C# y .NET para este repositorio.
 - Usar `Result<T>` para errores de dominio; no lanzar excepciones de negocio.
 - **No escribir tests bajo ninguna circunstancia.**
 - **Corrección incremental:** si se encuentra código fuera de lugar dentro de la feature activa, corregirlo en el mismo cambio. **Prohibido hacer refactors masivos** de módulos no relacionados.
+- Antes de crear una clase o abstracción, inspeccionar las existentes para evitar duplicación. Si una integración en una clase existente evita duplicación, preguntar al `ProductOwner` antes de implementarla.
+- No crear métodos `static`; mantener una clase por fichero.
+- Añadir comentarios explicativos útiles a las clases y métodos nuevos o modificados, y a la lógica no obvia, sin repetir literalmente el código.
 
 ---
 
@@ -183,6 +186,8 @@ Paquete de delegación:
 3. Resumen de cambios por capa.
 4. Escenarios borde contemplados y pendientes de cobertura.
 5. Resultado de `dotnet build` (sin errores) y `dotnet format --verify-no-changes` (en verde).
+
+Después de QA, reportar el resultado al `ProductOwner`; no invocar `CSharpArchitect` ni `CSharpCodeReviewer`. El `ProductOwner` coordina esas revisiones en el orden establecido en `.github/copilot-instructions.md` §7.
 
 ## Output format
 1. Diagnóstico corto
