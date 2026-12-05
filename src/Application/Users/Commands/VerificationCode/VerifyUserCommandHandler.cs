@@ -25,7 +25,7 @@ public class VerifyUserCommandHandler(
 
         if (tokenValidationResult.IsFailure)
         {
-            return Result.Failure<Unit>(tokenValidationResult.Error);
+            return Result.Failure<Unit>(AppErrors.GenericError);
         }
 
         Result<Unit> confirmationResult = await tokenValidationResult.BindTry(token => userService.ConfirmUserAsync(token.Email, token.CognitoCode));
@@ -34,7 +34,7 @@ public class VerifyUserCommandHandler(
         {
             tokenValidationResult.Tap(token => logger.LogInformation("Cognito password recovery confirmed for email {Email}", token.Email))
                 .TapError(error => logger.LogWarning("Cognito password recovery failed with error {Error}", error));
-            return confirmationResult;
+            return Result.Failure<Unit>(AppErrors.GenericError);
         }
 
         Result<Unit> replayMarkerResult = await userCodeService.MarkPasswordResetTokenAsUsedAsync(

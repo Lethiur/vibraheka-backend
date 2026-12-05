@@ -3,6 +3,7 @@ using FluentValidation.TestHelper;
 using NUnit.Framework;
 using VibraHeka.Application.Commerce.Commands.CreateOrder;
 using VibraHeka.Application.Commerce.Models;
+using VibraHeka.Domain.Commerce.Errors;
 
 namespace VibraHeka.Application.UnitTests.Commerce.Commands.CreateOrder;
 
@@ -28,7 +29,7 @@ public sealed class CreateOrderCommandValidatorTest : GenericCreateOrderTest
         // Given: a command with an empty IdempotencyKey
         CreateOrderCommand command = new(new CreateOrderDTO
         {
-            IdempotencyKey = string.Empty,
+            IdempotencyKey = Guid.Empty.ToString(),
             OrderLines =
             [
                 new CreateOrderLineDTO { SellableItemID = "item-1", SellableItemPriceID = "price-1", Quantity = 1 }
@@ -39,10 +40,28 @@ public sealed class CreateOrderCommandValidatorTest : GenericCreateOrderTest
         TestValidationResult<CreateOrderCommand> result = Validator.TestValidate(command);
 
         // Then: should have a validation error for IdempotencyKey
-        result.ShouldHaveValidationErrorFor(x => x.dto.IdempotencyKey);
+        result.ShouldHaveValidationErrorFor(x => x.dto.IdempotencyKey)
+            .WithErrorCode(CommerceErrors.InvalidOrder)
+            .WithErrorMessage(CommerceErrors.InvalidOrder);
     }
 
     #endregion
+
+    [Test]
+    [DisplayName("Should fail validation with an error code when DTO is null")]
+    public void ShouldFailValidationWhenDtoIsNull()
+    {
+        // Given
+        CreateOrderCommand command = new(null!);
+
+        // When
+        TestValidationResult<CreateOrderCommand> result = Validator.TestValidate(command);
+
+        // Then
+        result.ShouldHaveValidationErrorFor(x => x.dto)
+            .WithErrorCode(CommerceErrors.InvalidOrder)
+            .WithErrorMessage(CommerceErrors.InvalidOrder);
+    }
 
     #region OrderLines Validation
 
@@ -61,7 +80,9 @@ public sealed class CreateOrderCommandValidatorTest : GenericCreateOrderTest
         TestValidationResult<CreateOrderCommand> result = Validator.TestValidate(command);
 
         // Then: should have a validation error for OrderLines
-        result.ShouldHaveValidationErrorFor(x => x.dto.OrderLines);
+        result.ShouldHaveValidationErrorFor(x => x.dto.OrderLines)
+            .WithErrorCode(CommerceErrors.InvalidOrderLines)
+            .WithErrorMessage(CommerceErrors.InvalidOrderLines);
     }
 
     [Test]
@@ -74,7 +95,7 @@ public sealed class CreateOrderCommandValidatorTest : GenericCreateOrderTest
             IdempotencyKey = FakeIdempotencyKey,
             OrderLines =
             [
-                new CreateOrderLineDTO { SellableItemID = string.Empty, SellableItemPriceID = "price-1", Quantity = 1 }
+                new CreateOrderLineDTO { SellableItemID = Guid.Empty.ToString(), SellableItemPriceID = "price-1", Quantity = 1 }
             ]
         });
 
@@ -82,7 +103,9 @@ public sealed class CreateOrderCommandValidatorTest : GenericCreateOrderTest
         TestValidationResult<CreateOrderCommand> result = Validator.TestValidate(command);
 
         // Then: should have a validation error for SellableItemID in the line
-        result.ShouldHaveValidationErrorFor("dto.OrderLines[0].SellableItemID");
+        result.ShouldHaveValidationErrorFor("dto.OrderLines[0].SellableItemID")
+            .WithErrorCode(CommerceErrors.InvalidOrderLines)
+            .WithErrorMessage(CommerceErrors.InvalidOrderLines);
     }
 
     [Test]
@@ -95,7 +118,7 @@ public sealed class CreateOrderCommandValidatorTest : GenericCreateOrderTest
             IdempotencyKey = FakeIdempotencyKey,
             OrderLines =
             [
-                new CreateOrderLineDTO { SellableItemID = "item-1", SellableItemPriceID = string.Empty, Quantity = 1 }
+                new CreateOrderLineDTO { SellableItemID = "item-1", SellableItemPriceID = Guid.Empty.ToString(), Quantity = 1 }
             ]
         });
 
@@ -103,7 +126,9 @@ public sealed class CreateOrderCommandValidatorTest : GenericCreateOrderTest
         TestValidationResult<CreateOrderCommand> result = Validator.TestValidate(command);
 
         // Then: should have a validation error for SellableItemPriceID in the line
-        result.ShouldHaveValidationErrorFor("dto.OrderLines[0].SellableItemPriceID");
+        result.ShouldHaveValidationErrorFor("dto.OrderLines[0].SellableItemPriceID")
+            .WithErrorCode(CommerceErrors.InvalidOrderLines)
+            .WithErrorMessage(CommerceErrors.InvalidOrderLines);
     }
 
     [Test]
@@ -124,7 +149,9 @@ public sealed class CreateOrderCommandValidatorTest : GenericCreateOrderTest
         TestValidationResult<CreateOrderCommand> result = Validator.TestValidate(command);
 
         // Then: should have a validation error for Quantity in the line
-        result.ShouldHaveValidationErrorFor("dto.OrderLines[0].Quantity");
+        result.ShouldHaveValidationErrorFor("dto.OrderLines[0].Quantity")
+            .WithErrorCode(CommerceErrors.InvalidOrderLines)
+            .WithErrorMessage(CommerceErrors.InvalidOrderLines);
     }
 
     [Test]
@@ -145,7 +172,9 @@ public sealed class CreateOrderCommandValidatorTest : GenericCreateOrderTest
         TestValidationResult<CreateOrderCommand> result = Validator.TestValidate(command);
 
         // Then: should have a validation error for Quantity in the line
-        result.ShouldHaveValidationErrorFor("dto.OrderLines[0].Quantity");
+        result.ShouldHaveValidationErrorFor("dto.OrderLines[0].Quantity")
+            .WithErrorCode(CommerceErrors.InvalidOrderLines)
+            .WithErrorMessage(CommerceErrors.InvalidOrderLines);
     }
 
     #endregion

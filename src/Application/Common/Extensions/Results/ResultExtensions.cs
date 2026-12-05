@@ -1,4 +1,5 @@
 ﻿using CSharpFunctionalExtensions;
+using VibraHeka.Application.Common.Exceptions;
 
 namespace VibraHeka.Application.Common.Extensions.Results;
 
@@ -70,9 +71,9 @@ public static class ResultExtensions
         {
             return compensateFunc(taskResult.Error);
         }
-        catch (Exception e)
+        catch (Exception)
         {
-            return Result.Failure<T>(e.Message);
+            return Result.Failure<T>(AppErrors.GenericError);
         }
     }
 }

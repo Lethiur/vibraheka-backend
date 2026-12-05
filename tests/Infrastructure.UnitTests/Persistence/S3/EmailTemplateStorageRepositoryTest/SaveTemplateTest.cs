@@ -1,9 +1,10 @@
 ﻿using System.Net;
 using System.Text;
+using Amazon.S3;
 using Amazon.S3.Model;
 using CSharpFunctionalExtensions;
 using Moq;
-using VibraHeka.Infrastructure.Exceptions;
+using VibraHeka.Domain.Exceptions;
 
 namespace VibraHeka.Infrastructure.UnitTests.Persistence.S3.EmailTemplateStorageRepositoryTest;
 
@@ -105,8 +106,8 @@ public class SaveTemplateTest : GenericEmailTemplateStorageRepositoryTest
     [TestCase("")]
     [TestCase("   ")]
     [TestCase("/")]
-    [Description("Given an invalid template ID, when saving the template, then it should fail with InvalidKey and never call PutObjectAsync")]
-    public async Task ShouldReturnInvalidKeyFailureWhenTemplateIdIsInvalid(string invalidTemplateId)
+    [Description("Given an invalid template ID, when saving the template, then it should fail with InvalidTemplateId and never call PutObjectAsync")]
+    public async Task ShouldReturnInvalidTemplateIdFailureWhenTemplateIdIsInvalid(string invalidTemplateId)
     {
         // Given
         using MemoryStream templateStream = new(Encoding.UTF8.GetBytes("{}"));
@@ -116,7 +117,8 @@ public class SaveTemplateTest : GenericEmailTemplateStorageRepositoryTest
 
         // Then
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(InfrastructureFileManagementErrors.InvalidKey));
+        Assert.That(result.Error, Is.EqualTo(EmailTemplateErrors.InvalidTemplateId),
+            $"Expected '{EmailTemplateErrors.InvalidTemplateId}' but got '{result.Error}'");
         ClientMock.Verify(
             c => c.PutObjectAsync(It.IsAny<PutObjectRequest>(), It.IsAny<CancellationToken>()),
             Times.Never);
@@ -134,7 +136,8 @@ public class SaveTemplateTest : GenericEmailTemplateStorageRepositoryTest
 
         // Then
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo("Invalid stream"));
+        Assert.That(result.Error, Is.EqualTo(EmailTemplateErrors.InvalidTemplateContent),
+            $"Expected '{EmailTemplateErrors.InvalidTemplateContent}' after mapping IFM-003, but got '{result.Error}'");
         ClientMock.Verify(
             c => c.PutObjectAsync(It.IsAny<PutObjectRequest>(), It.IsAny<CancellationToken>()),
             Times.Never);
@@ -156,7 +159,39 @@ public class SaveTemplateTest : GenericEmailTemplateStorageRepositoryTest
         Result<string> result = await Repository.SaveTemplate(templateId, templateStream, TestCancellationToken);
 
         // Then
-        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.IsFailure, Is.True, $"Expected failure but got success: '{result.IsSuccess}'");
+        Assert.That(result.Error, Is.EqualTo(EmailTemplateErrors.StorageOperationFailed),
+            $"Expected '{EmailTemplateErrors.StorageOperationFailed}' but got '{result.Error}'");
+    }
+
+    [Test]
+    [Description("Given PutObjectAsync throws an S3 exception, when saving the template, then it should map IFM-006 to ET-011")]
+    public async Task ShouldMapS3OperationFailureToEmailTemplateStorageError()
+    {
+        // Given
+        string templateId = Guid.NewGuid().ToString("N");
+        using MemoryStream templateStream = new(Encoding.UTF8.GetBytes("{}"));
+
+        ClientMock
+            .Setup(c => c.PutObjectAsync(It.IsAny<PutObjectRequest>(), TestCancellationToken))
+            .ThrowsAsync(new AmazonS3Exception("sensitive AWS details")
+            {
+                StatusCode = HttpStatusCode.InternalServerError
+            });
+
+        // When
+        Result<string> result = await Repository.SaveTemplate(templateId, templateStream, TestCancellationToken);
+
+        // Then
+        Assert.That(result.IsFailure, Is.True, $"Expected failure but got success: '{result.IsSuccess}'");
+        Assert.That(result.Error, Is.EqualTo(EmailTemplateErrors.StorageOperationFailed),
+            $"Expected '{EmailTemplateErrors.StorageOperationFailed}' after mapping IFM-006, but got '{result.Error}'");
+        ClientMock.Verify(
+            c => c.PutObjectAsync(
+                It.Is<PutObjectRequest>(request => request.BucketName == Options.EmailTemplatesBucketName),
+                TestCancellationToken),
+            Times.Once);
+        ClientMock.VerifyNoOtherCalls();
     }
 
     [Test]

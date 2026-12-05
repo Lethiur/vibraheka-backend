@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel;
 using CSharpFunctionalExtensions;
-using Infrastructure.Rest.Client.Zoom.Errors;
+using VibraHeka.Domain.Events.Errors;
 using VibraHeka.Domain.Events.Models;
 
 namespace VibraHeka.Infrastructure.Rest.Client.UnitTests.Zoom.MeetingAdapterTest;
@@ -50,15 +50,15 @@ public sealed class ScheduleMeetingAsyncTest : GenericMeetingAdapterTest
         // Then: result is failure with auth error and NO meeting creation was attempted
         Assert.That(result.IsFailure, Is.True,
             $"Expected failure when auth fails but got success");
-        Assert.That(result.Error, Is.EqualTo(ZoomErrors.FailedToRetrieveToken),
-            $"Expected auth error '{ZoomErrors.FailedToRetrieveToken}' but got '{result.Error}'");
+        Assert.That(result.Error, Is.EqualTo(EventErrors.FailedToCreateEventMeeting),
+            $"Expected '{EventErrors.FailedToCreateEventMeeting}' after mapping Zoom auth failure, but got '{result.Error}'");
         Assert.That(FakeHandler.RequestCount, Is.EqualTo(1),
             $"Expected exactly 1 HTTP request (auth only — no meeting creation) but found {FakeHandler.RequestCount}");
     }
 
     [Test]
-    [DisplayName("Should return Z-002 failure when create meeting returns error status")]
-    public async Task ShouldReturnFailureWhenCreateMeetingFails()
+    [DisplayName("Should map Zoom Z-002 failure to EV-002")]
+    public async Task ShouldMapCreateMeetingFailureToEventError()
     {
         // Given: auth succeeds but create meeting returns 400
         EnqueueAuthSuccess();
@@ -68,11 +68,11 @@ public sealed class ScheduleMeetingAsyncTest : GenericMeetingAdapterTest
         // When: ScheduleMeetingAsync is called
         Result<CreateEventResult> result = await Adapter.ScheduleMeetingAsync(model, CancellationToken.None);
 
-        // Then: result is failure with Z-002 error code
+        // Then: the adapter translates the connector error to the event error
         Assert.That(result.IsFailure, Is.True,
             $"Expected failure when create meeting fails but got success");
-        Assert.That(result.Error, Is.EqualTo(ZoomErrors.FailedToCreateMeeting),
-            $"Expected error '{ZoomErrors.FailedToCreateMeeting}' but got '{result.Error}'");
+        Assert.That(result.Error, Is.EqualTo(EventErrors.FailedToCreateEventMeeting),
+            $"Expected '{EventErrors.FailedToCreateEventMeeting}' after mapping Zoom Z-002, but got '{result.Error}'");
         Assert.That(FakeHandler.RequestCount, Is.EqualTo(2),
             $"Expected 2 HTTP requests (auth + create) but found {FakeHandler.RequestCount}");
     }

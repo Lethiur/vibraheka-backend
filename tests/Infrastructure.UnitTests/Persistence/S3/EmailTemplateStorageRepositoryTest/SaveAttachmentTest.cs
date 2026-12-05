@@ -3,7 +3,7 @@ using System.Text;
 using Amazon.S3.Model;
 using CSharpFunctionalExtensions;
 using Moq;
-using VibraHeka.Infrastructure.Exceptions;
+using VibraHeka.Domain.Exceptions;
 
 namespace VibraHeka.Infrastructure.UnitTests.Persistence.S3.EmailTemplateStorageRepositoryTest;
 
@@ -113,8 +113,8 @@ public class SaveAttachmentTest : GenericEmailTemplateStorageRepositoryTest
     [TestCase("a/b.png")]
     [TestCase("a\\b.png")]
     [TestCase("")]
-    [Description("Given an invalid attachment name, when saving the attachment, then it should fail with InvalidKey and never call PutObjectAsync")]
-    public async Task ShouldReturnInvalidKeyFailureWhenAttachmentNameIsInvalid(string invalidAttachmentName)
+    [Description("Given an invalid attachment name, when saving the attachment, then it should fail with InvalidAttachmentName and never call PutObjectAsync")]
+    public async Task ShouldReturnInvalidAttachmentNameFailureWhenAttachmentNameIsInvalid(string invalidAttachmentName)
     {
         // Given
         string templateId = Guid.NewGuid().ToString("N");
@@ -125,7 +125,8 @@ public class SaveAttachmentTest : GenericEmailTemplateStorageRepositoryTest
 
         // Then
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(InfrastructureFileManagementErrors.InvalidKey));
+        Assert.That(result.Error, Is.EqualTo(EmailTemplateErrors.InvalidAttachmentName),
+            $"Expected '{EmailTemplateErrors.InvalidAttachmentName}' but got '{result.Error}'");
         ClientMock.Verify(
             c => c.PutObjectAsync(It.IsAny<PutObjectRequest>(), It.IsAny<CancellationToken>()),
             Times.Never);
@@ -143,7 +144,8 @@ public class SaveAttachmentTest : GenericEmailTemplateStorageRepositoryTest
 
         // Then
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo("Invalid stream"));
+        Assert.That(result.Error, Is.EqualTo(EmailTemplateErrors.InvalidAttachmentContent),
+            $"Expected '{EmailTemplateErrors.InvalidAttachmentContent}' after mapping IFM-003, but got '{result.Error}'");
         ClientMock.Verify(
             c => c.PutObjectAsync(It.IsAny<PutObjectRequest>(), It.IsAny<CancellationToken>()),
             Times.Never);
@@ -165,7 +167,10 @@ public class SaveAttachmentTest : GenericEmailTemplateStorageRepositoryTest
         Result<string> result = await Repository.SaveAttachment(templateId, attachmentStream, "valid.png", TestCancellationToken);
 
         // Then
-        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.IsFailure, Is.True,
+            $"Expected failure but got success: '{result.IsSuccess}'");
+        Assert.That(result.Error, Is.EqualTo(EmailTemplateErrors.StorageOperationFailed),
+            $"Expected '{EmailTemplateErrors.StorageOperationFailed}' but got '{result.Error}'");
     }
 
     [Test]

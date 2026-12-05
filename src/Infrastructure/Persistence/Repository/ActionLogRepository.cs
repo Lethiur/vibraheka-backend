@@ -45,7 +45,7 @@ public class ActionLogRepository(IDynamoDBContext context, IAmazonDynamoDB clien
                 return e switch
                 {
                     GenericPersistenceErrors.NoRecordsFound => ActionLogErrors.ActionLogNotFound,
-                    _ => e
+                    _ => ActionLogErrors.PersistenceFailed
                 };
             });
     }
@@ -62,6 +62,8 @@ public class ActionLogRepository(IDynamoDBContext context, IAmazonDynamoDB clien
     /// </returns>
     public Task<Result<ActionLogEntity>> SaveActionLog(ActionLogEntity actionLog, CancellationToken cancellationToken)
     {
-        return Save(ActionLogDBModel.FromDomain(actionLog), cancellationToken).Map(a => actionLog);
+        return Save(ActionLogDBModel.FromDomain(actionLog), cancellationToken)
+            .Map(_ => actionLog)
+            .MapError(_ => ActionLogErrors.PersistenceFailed);
     }
 }

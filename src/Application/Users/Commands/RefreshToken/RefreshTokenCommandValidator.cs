@@ -7,17 +7,19 @@ public class RefreshTokenCommandValidator : AbstractValidator<RefreshTokenComman
 {
     public RefreshTokenCommandValidator()
     {
-        RuleFor(x => x.Email).ValidEmail();
+        RuleFor(x => x.Email)
+            .ValidEmail()
+            .WithMessage(AppErrors.GenericError);
         RuleFor(x => x.RefreshToken).Cascade(CascadeMode.Stop)
             .NotEmpty()
-            .WithMessage(UserErrors.InvalidForm)
+            .WithMessage(AppErrors.GenericError)
             .MinimumLength(20)
-            .WithMessage(UserErrors.InvalidForm)
+            .WithMessage(AppErrors.GenericError)
             .MaximumLength(4096)
-            .WithMessage(UserErrors.InvalidForm)
-            .Must(t => !t.Any(char.IsWhiteSpace)).WithMessage(UserErrors.InvalidForm)
+            .WithMessage(AppErrors.GenericError)
+            .Must(t => !t.Any(char.IsWhiteSpace)).WithMessage(AppErrors.GenericError)
             // Cognito refresh_token no es JWT; esto valida "forma", no "validez" real.
-            .Matches(@"^[A-Za-z0-9+/_=.\-]+$").WithMessage(UserErrors.InvalidForm);
+            .Matches(@"^[A-Za-z0-9+/_=.\-]+$").WithMessage(AppErrors.GenericError);
         ;
     }
 }

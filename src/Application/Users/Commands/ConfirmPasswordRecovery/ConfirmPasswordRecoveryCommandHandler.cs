@@ -50,7 +50,8 @@ public class ConfirmPasswordRecoveryCommandHandler(
 
                 // Password is already changed in Cognito; replay marker persistence is best-effort.
                 return replayMarkerResult.OnFailureCompensate(_ => Result.Success(Unit.Value));
-            });
+            })
+            .MapError(_ => AppErrors.GenericError);
     }
 
     private async Task<Result<PasswordResetTokenData>> EnsureTokenNotUsedAsync(

@@ -58,6 +58,7 @@ public class UpdateUserProfileCommandValidatorTest
 
         // Then
         result.ShouldHaveValidationErrorFor(x => x.Email)
-            .WithErrorCode(UserErrors.InvalidEmail);
+            .WithErrorCode(UserErrors.InvalidEmail)
+            .WithErrorMessage(UserErrors.InvalidEmail);
     }
 }

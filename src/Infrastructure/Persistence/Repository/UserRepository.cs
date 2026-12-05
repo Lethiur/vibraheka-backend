@@ -26,7 +26,7 @@ public class UserRepository(IDynamoDBContext context, IAmazonDynamoDB client, IL
     public async Task<Result<string>> AddAsync(UserEntity userEntity)
     {
         Result<Unit> result = await Save(UserDBModel.FromDomain(userEntity), CancellationToken.None);
-        return result.Map(_ => userEntity.Id);
+        return result.Map(_ => userEntity.Id).MapError(_ => UserErrors.UnexpectedError);
     }
 
     /// <summary>
@@ -41,7 +41,7 @@ public class UserRepository(IDynamoDBContext context, IAmazonDynamoDB client, IL
         {
             return false;
         }
-        return findOneByIndex.Map(_ => true);
+        return findOneByIndex.Map(_ => true).MapError(_ => UserErrors.UnexpectedError);
     }
 
     /// <summary>
@@ -56,10 +56,9 @@ public class UserRepository(IDynamoDBContext context, IAmazonDynamoDB client, IL
         return FindByID(id, cancellationToken).Map(m => m.ToDomain())
             .MapError(e =>
             {
-                return e switch
-                {
-                    _ => UserErrors.UserNotFound
-                };
+                return e == GenericPersistenceErrors.NoRecordsFound
+                    ? UserErrors.UserNotFound
+                    : UserErrors.UnexpectedError;
             });
     }
 
@@ -71,7 +70,9 @@ public class UserRepository(IDynamoDBContext context, IAmazonDynamoDB client, IL
     /// <exception cref="NotImplementedException">Thrown when the method is not implemented.</exception>
     public Task<Result<IEnumerable<UserEntity>>> GetAllAsync(CancellationToken cancellationToken)
     {
-        return GetAll(cancellationToken).Map(models => models.Select(m => m.ToDomain()));
+        return GetAll(cancellationToken)
+            .Map(models => models.Select(m => m.ToDomain()))
+            .MapError(_ => UserErrors.UnexpectedError);
     }
 
     /// <summary>
@@ -87,7 +88,9 @@ public class UserRepository(IDynamoDBContext context, IAmazonDynamoDB client, IL
     {
         return FindAllByIndexAsync("Role-Index", role.ToString(), CancellationToken.None)
             .Map(models => models.Select(m => m.ToDomain()).ToList())
-            .MapError(e => UserErrors.UserNotFound);
+            .MapError(e => e == GenericPersistenceErrors.NoRecordsFound
+                ? UserErrors.UserNotFound
+                : UserErrors.UnexpectedError);
     }
 
     /// <summary>
@@ -112,6 +115,7 @@ public class UserRepository(IDynamoDBContext context, IAmazonDynamoDB client, IL
             AttributeValues = { { ":status", new AttributeValue { S = customerId } } }
         };
 
-        return UpdateAsync(key, update, null, cancellationToken);
+        return UpdateAsync(key, update, null, cancellationToken)
+            .MapError(_ => UserErrors.UnexpectedError);
     }
 }

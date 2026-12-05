@@ -4,7 +4,7 @@ using Infrastructure.Persistence.Catalog.Models;
 using Moq;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
-using VibraHeka.Infrastructure.Exceptions;
+using VibraHeka.Domain.Catalog.Errors;
 
 namespace VibraHeka.Infrastructure.Persistence.UnitTest.Catalog.Repositories.RecordingRepositoryTest;
 
@@ -92,8 +92,8 @@ public class SaveAsyncTest : GenericRecordingRepositoryTest
     }
 
     [Test]
-    [Description("Should propagate exception when context.SaveAsync throws")]
-    public async Task ShouldPropagateExceptionWhenDynamoDbSaveAsyncThrows()
+    [Description("Should return PersistenceFailed when context.SaveAsync throws")]
+    public async Task ShouldReturnPersistenceFailedWhenDynamoDbSaveAsyncThrows()
     {
         // Given: a valid RecordingEntity and a DynamoDB context that throws
         RecordingEntity entity = new()
@@ -114,12 +114,14 @@ public class SaveAsyncTest : GenericRecordingRepositoryTest
             .Setup(c => c.SaveAsync(It.IsAny<RecordingDBModel>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(expectedException);
 
-        // When / Then: invoking SaveAsync should propagate the exception
+        // When: SaveRecording is called
         Result<string> saveRecording = await Repository.SaveRecording(entity, CancellationToken.None);
 
+        // Then: result should be failure with the recording persistence error code
         Assert.That(saveRecording.IsFailure, Is.True, "Expected Result.Failure when SaveAsync throws an exception");
 
-        Assert.That(saveRecording.Error, Is.EqualTo(GenericPersistenceErrors.GeneralError), "Expected specific error message from SaveAsync exception");
+        Assert.That(saveRecording.Error, Is.EqualTo(RecordingErrors.PersistenceFailed),
+            $"Expected error '{RecordingErrors.PersistenceFailed}' but got '{saveRecording.Error}'");
 
         ContextMock.Verify(
             c => c.SaveAsync(

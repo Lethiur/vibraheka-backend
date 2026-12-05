@@ -27,7 +27,25 @@ public class ChangeAuthenticatedPasswordCommandValidatorTest
 
         // Then: current password should be invalid.
         result.ShouldHaveValidationErrorFor(x => x.CurrentPassword)
-            .WithErrorMessage(UserErrors.InvalidPassword);
+            .WithErrorMessage(AppErrors.GenericError);
+    }
+
+    [TestCase("")]
+    [TestCase("short")]
+    public void ShouldFailWithGenericErrorWhenNewPasswordIsEmptyOrTooShort(string newPassword)
+    {
+        // Given: a command with an empty or too-short new password.
+        ChangeAuthenticatedPasswordCommand command = new(
+            "Current123!",
+            newPassword,
+            newPassword);
+
+        // When: validating the command.
+        TestValidationResult<ChangeAuthenticatedPasswordCommand> result = _validator.TestValidate(command);
+
+        // Then: password validation must expose only the generic error.
+        result.ShouldHaveValidationErrorFor(x => x.NewPassword)
+            .WithErrorMessage(AppErrors.GenericError);
     }
 
     [Test]
@@ -41,7 +59,7 @@ public class ChangeAuthenticatedPasswordCommandValidatorTest
 
         // Then: confirmation should be invalid.
         result.ShouldHaveValidationErrorFor(x => x.NewPasswordConfirmation)
-            .WithErrorMessage(UserErrors.InvalidPassword);
+            .WithErrorMessage(AppErrors.GenericError);
     }
 
     [Test]

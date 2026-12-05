@@ -191,8 +191,8 @@ public sealed class SubscriptionPlanRepositoryTest : GenericSubscriptionPlanRepo
     }
 
     [Test]
-    [DisplayName("Should propagate GeneralError when unexpected exception occurs during DeActivateSubscriptionPlanAsync")]
-    public async Task ShouldPropagateGeneralErrorWhenUnexpectedExceptionOccurs()
+    [DisplayName("Should return CAT-015 when unexpected exception occurs during DeActivateSubscriptionPlanAsync")]
+    public async Task ShouldReturnFailedToUpdateProductVisibilityWhenUnexpectedExceptionOccurs()
     {
         string planId = Guid.NewGuid().ToString();
 
@@ -203,6 +203,9 @@ public sealed class SubscriptionPlanRepositoryTest : GenericSubscriptionPlanRepo
         Result<Unit> result = await Repository.DeActivateSubscriptionPlanAsync(planId, CancellationToken.None);
 
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(GenericPersistenceErrors.GeneralError));
+        Assert.That(
+            result.Error,
+            Is.EqualTo(CatalogErrors.FailedToUpdateProductVisibility),
+            $"Expected '{CatalogErrors.FailedToUpdateProductVisibility}' (CAT-015) but got '{result.Error}'");
     }
 }

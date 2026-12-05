@@ -124,7 +124,7 @@ public class RequestLoggingBehaviourTest
         Mock<ILogger<RequestLoggingBehaviour<TestLoggingTypedRequest, Result<string>>>> loggerMock =
             CreateLoggerMock<TestLoggingTypedRequest, Result<string>>();
         RequestLoggingBehaviour<TestLoggingTypedRequest, Result<string>> behaviour = new(loggerMock.Object);
-        ValidationException expectedException = new("NAME_REQUIRED");
+        ValidationException expectedException = new("US-006");
 
         // When
         ValidationException? thrown = Assert.ThrowsAsync<ValidationException>(async () =>
@@ -137,7 +137,7 @@ public class RequestLoggingBehaviourTest
         Assert.That(thrown, Is.SameAs(expectedException));
 
         VerifyLog(loggerMock, LogLevel.Warning, Times.Once(),
-            message => message.Contains(nameof(TestLoggingTypedRequest)) && message.Contains("NAME_REQUIRED"),
+            message => message.Contains(nameof(TestLoggingTypedRequest)) && message.Contains("US-006"),
             expectedException);
         VerifyLog(loggerMock, LogLevel.Information, Times.Never());
         VerifyLog(loggerMock, LogLevel.Error, Times.Never());

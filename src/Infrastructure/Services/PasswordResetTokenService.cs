@@ -29,21 +29,21 @@ public class PasswordResetTokenService(AWSConfig config, ILogger<PasswordResetTo
         if (string.IsNullOrWhiteSpace(token))
         {
             logger.LogWarning("Password reset token validation failed: token is empty");
-            return Result.Failure<PasswordResetTokenData>(UserErrors.InvalidPasswordResetToken);
+            return Result.Failure<PasswordResetTokenData>(AppErrors.GenericError);
         }
 
         Result<byte[]> keyResult = GetKey();
         if (keyResult.IsFailure)
         {
             logger.LogWarning("Password reset token validation failed: secret is invalid");
-            return Result.Failure<PasswordResetTokenData>(keyResult.Error);
+            return Result.Failure<PasswordResetTokenData>(AppErrors.GenericError);
         }
 
         string[] parts = token.Split('.', 2);
         if (parts.Length != 2 || !string.Equals(parts[0], TokenPrefix, StringComparison.Ordinal))
         {
             logger.LogWarning("Password reset token validation failed: invalid format");
-            return Result.Failure<PasswordResetTokenData>(UserErrors.InvalidPasswordResetToken);
+            return Result.Failure<PasswordResetTokenData>(AppErrors.GenericError);
         }
 
         byte[] bytes;
@@ -54,13 +54,13 @@ public class PasswordResetTokenService(AWSConfig config, ILogger<PasswordResetTo
         catch (FormatException)
         {
             logger.LogWarning("Password reset token validation failed: invalid base64url payload");
-            return Result.Failure<PasswordResetTokenData>(UserErrors.InvalidPasswordResetToken);
+            return Result.Failure<PasswordResetTokenData>(AppErrors.GenericError);
         }
 
         if (bytes.Length <= NonceSize + TagSize)
         {
             logger.LogWarning("Password reset token validation failed: payload too short");
-            return Result.Failure<PasswordResetTokenData>(UserErrors.InvalidPasswordResetToken);
+            return Result.Failure<PasswordResetTokenData>(AppErrors.GenericError);
         }
 
         byte[] nonce = bytes[..NonceSize];
@@ -76,7 +76,7 @@ public class PasswordResetTokenService(AWSConfig config, ILogger<PasswordResetTo
         catch (CryptographicException)
         {
             logger.LogWarning("Password reset token validation failed: decryption error");
-            return Result.Failure<PasswordResetTokenData>(UserErrors.InvalidPasswordResetToken);
+            return Result.Failure<PasswordResetTokenData>(AppErrors.GenericError);
         }
 
         PasswordResetTokenPayload? payload = JsonSerializer.Deserialize<PasswordResetTokenPayload>(plainText);
@@ -86,14 +86,14 @@ public class PasswordResetTokenService(AWSConfig config, ILogger<PasswordResetTo
             string.IsNullOrWhiteSpace(payload.TokenId))
         {
             logger.LogWarning("Password reset token validation failed: invalid payload");
-            return Result.Failure<PasswordResetTokenData>(UserErrors.InvalidPasswordResetToken);
+            return Result.Failure<PasswordResetTokenData>(AppErrors.GenericError);
         }
 
         DateTimeOffset expiresAt = DateTimeOffset.FromUnixTimeSeconds(payload.ExpiresAtUnix);
         if (expiresAt <= DateTimeOffset.UtcNow)
         {
             logger.LogWarning("Password reset token validation failed: token expired for email {Email}", payload.Email);
-            return Result.Failure<PasswordResetTokenData>(UserErrors.PasswordResetTokenExpired);
+            return Result.Failure<PasswordResetTokenData>(AppErrors.GenericError);
         }
 
         PasswordResetTokenData tokenData = new(
@@ -114,7 +114,7 @@ public class PasswordResetTokenService(AWSConfig config, ILogger<PasswordResetTo
     {
         if (string.IsNullOrWhiteSpace(config.PasswordResetTokenSecret))
         {
-            return Result.Failure<byte[]>(UserErrors.UnexpectedError);
+            return Result.Failure<byte[]>(AppErrors.GenericError);
         }
 
         string normalizedSecret = config.PasswordResetTokenSecret.Trim();

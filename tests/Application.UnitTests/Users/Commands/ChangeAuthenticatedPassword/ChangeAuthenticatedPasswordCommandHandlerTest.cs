@@ -62,7 +62,7 @@ public class ChangeAuthenticatedPasswordCommandHandlerTest
 
         // Then: the operation should fail as not authorized and avoid service calls.
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(UserErrors.NotAuthorized));
+        Assert.That(result.Error, Is.EqualTo(AppErrors.GenericError));
         _userServiceMock.Verify(x => x.ChangePasswordAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -81,7 +81,7 @@ public class ChangeAuthenticatedPasswordCommandHandlerTest
 
         // Then: the command should fail and propagate domain error.
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(UserErrors.InvalidPassword));
+        Assert.That(result.Error, Is.EqualTo(AppErrors.GenericError));
         _userServiceMock.Verify(x => x.ChangePasswordAsync("access-token", command.CurrentPassword, command.NewPassword, It.IsAny<CancellationToken>()), Times.Once);
     }
 }

@@ -41,7 +41,7 @@ public class EmailTemplateRepository(IDynamoDBContext context, IAmazonDynamoDB c
                 return error switch
                 {
                     GenericPersistenceErrors.NoRecordsFound => EmailTemplateErrors.TemplateNotFound,
-                    _ => error
+                    _ => EmailTemplateErrors.StorageOperationFailed
                 };
             });
     }
@@ -55,7 +55,8 @@ public class EmailTemplateRepository(IDynamoDBContext context, IAmazonDynamoDB c
     /// <exception cref="NotImplementedException">Thrown if the method is not yet implemented.</exception>
     public async Task<Result<Unit>> SaveTemplate(EmailEntity template, CancellationToken cancellationToken)
     {
-        return await Save(EmailTemplateDBModel.FromDomain(template), cancellationToken);
+        return await Save(EmailTemplateDBModel.FromDomain(template), cancellationToken)
+            .MapError(_ => EmailTemplateErrors.StorageOperationFailed);
     }
 
     /// <summary>
@@ -69,6 +70,6 @@ public class EmailTemplateRepository(IDynamoDBContext context, IAmazonDynamoDB c
         return GetAll(cancellationToken).Map(list =>
         {
             return list.Select(model => model.ToDomain());
-        });
+        }).MapError(_ => EmailTemplateErrors.StorageOperationFailed);
     }
 }

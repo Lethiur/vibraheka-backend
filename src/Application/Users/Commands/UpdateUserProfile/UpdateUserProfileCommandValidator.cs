@@ -11,62 +11,62 @@ public sealed class UpdateUserProfileCommandValidator : AbstractValidator<Update
         RuleFor(x => x.Email)
             .NotEmpty()
             .WithErrorCode(UserErrors.InvalidEmail)
-            .WithMessage("Email is required.")
+            .WithMessage(UserErrors.InvalidEmail)
             .EmailAddress()
             .WithErrorCode(UserErrors.InvalidEmail)
-            .WithMessage("Email format is invalid.")
+            .WithMessage(UserErrors.InvalidEmail)
             .MaximumLength(320)
             .WithErrorCode(UserErrors.InvalidForm)
-            .WithMessage("Email is too long.");
+            .WithMessage(UserErrors.InvalidForm);
 
         // Names (optional but validated if present)
         RuleFor(x => x.FirstName)
             .Must(BeEmptyOrNonWhitespace)
             .WithErrorCode(UserErrors.InvalidFullName)
-            .WithMessage("FirstName cannot be whitespace.")
+            .WithMessage(UserErrors.InvalidFullName)
             .MaximumLength(100)
             .WithErrorCode(UserErrors.InvalidFullName)
-            .WithMessage("FirstName is too long.");
+            .WithMessage(UserErrors.InvalidFullName);
 
         RuleFor(x => x.MiddleName)
             .Must(BeEmptyOrNonWhitespace)
             .WithErrorCode(UserErrors.InvalidFullName)
-            .WithMessage("MiddleName cannot be whitespace.")
+            .WithMessage(UserErrors.InvalidFullName)
             .MaximumLength(100)
             .WithErrorCode(UserErrors.InvalidFullName)
-            .WithMessage("MiddleName is too long.");
+            .WithMessage(UserErrors.InvalidFullName);
 
         RuleFor(x => x.LastName)
             .Must(BeEmptyOrNonWhitespace)
             .WithErrorCode(UserErrors.InvalidFullName)
-            .WithMessage("LastName cannot be whitespace.")
+            .WithMessage(UserErrors.InvalidFullName)
             .MaximumLength(100)
             .WithErrorCode(UserErrors.InvalidFullName)
-            .WithMessage("LastName is too long.");
+            .WithMessage(UserErrors.InvalidFullName);
 
         // Bio
         RuleFor(x => x.Bio)
             .MaximumLength(1000)
             .WithErrorCode(UserErrors.InvalidForm)
-            .WithMessage("Bio is too long.");
+            .WithMessage(UserErrors.InvalidForm);
 
         // Profile picture URL (optional)
         RuleFor(x => x.ProfilePictureUrl)
             .MaximumLength(2048)
             .WithErrorCode(UserErrors.InvalidForm)
-            .WithMessage("ProfilePictureUrl is too long.")
+            .WithMessage(UserErrors.InvalidForm)
             .Must(BeEmptyOrAbsoluteHttpUrl)
             .WithErrorCode(UserErrors.InvalidForm)
-            .WithMessage("ProfilePictureUrl must be empty or a valid absolute http/https URL.");
+            .WithMessage(UserErrors.InvalidForm);
 
         // Phone number (optional)
         RuleFor(x => x.PhoneNumber)
             .MaximumLength(30)
             .WithErrorCode(UserErrors.InvalidForm)
-            .WithMessage("PhoneNumber is too long.")
+            .WithMessage(UserErrors.InvalidForm)
             .Matches(@"^\+?[0-9\s\-\(\)]*$")
             .WithErrorCode(UserErrors.InvalidForm)
-            .WithMessage("PhoneNumber contains invalid characters.");
+            .WithMessage(UserErrors.InvalidForm);
     }
 
 

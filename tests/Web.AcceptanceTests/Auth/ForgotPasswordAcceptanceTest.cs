@@ -26,7 +26,7 @@ public class ForgotPasswordAcceptanceTest : GenericAuthAcceptanceTest
     {
         // Given: a valid email that does not exist in Cognito
         ResetPasswordRequest request = new ResetPasswordRequest() { Email = email! };
-        
+
         // When: the forgot-password endpoint is called
         await PerformCallAndExpectError(() => InvokeResetPasswordEndpoint(request), UserErrors.InvalidEmail);
     }
@@ -39,7 +39,7 @@ public class ForgotPasswordAcceptanceTest : GenericAuthAcceptanceTest
 
         // When: the forgot-password confirmation endpoint is called
         // Then: token validation fails with InvalidPasswordResetToken
-        await PerformCallAndExpectError(() => InvokeConfirmResetPasswordEndpoint(command), UserErrors.InvalidPasswordResetToken);
+        await PerformCallAndExpectError(() => InvokeConfirmResetPasswordEndpoint(command), AppErrors.GenericError);
 
     }
 
@@ -51,7 +51,7 @@ public class ForgotPasswordAcceptanceTest : GenericAuthAcceptanceTest
 
         // When: the forgot-password confirmation endpoint is called
         // Then: token validation fails with InvalidPasswordResetToken
-        await PerformCallAndExpectError(() => InvokeConfirmResetPasswordEndpoint(command), UserErrors.InvalidPasswordResetToken);
+        await PerformCallAndExpectError(() => InvokeConfirmResetPasswordEndpoint(command), AppErrors.GenericError);
 
     }
 
@@ -63,7 +63,7 @@ public class ForgotPasswordAcceptanceTest : GenericAuthAcceptanceTest
 
         // When: the forgot-password confirmation endpoint is called
         // Then: validator returns invalid password error
-        await PerformCallAndExpectError(() => InvokeConfirmResetPasswordEndpoint(command), UserErrors.InvalidPassword);
-        
+        await PerformCallAndExpectError(() => InvokeConfirmResetPasswordEndpoint(command), AppErrors.GenericError);
+
     }
 }

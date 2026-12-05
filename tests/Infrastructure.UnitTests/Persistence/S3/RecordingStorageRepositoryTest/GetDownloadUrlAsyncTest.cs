@@ -1,7 +1,10 @@
 ﻿using System.ComponentModel;
+using System.Net;
+using Amazon.S3;
 using Amazon.S3.Model;
 using CSharpFunctionalExtensions;
 using Moq;
+using VibraHeka.Domain.Catalog.Errors;
 
 namespace VibraHeka.Infrastructure.UnitTests.Persistence.S3.RecordingStorageRepositoryTest;
 
@@ -110,6 +113,34 @@ public sealed class GetDownloadUrlAsyncTest : GenericRecordingStorageRepositoryT
             Times.Once,
             $"Expected GetPreSignedURLAsync called with Expires in range [{expectedMinExpiry:O}, {expectedMaxExpiry:O}] (3600 seconds from call time)");
 
+        ClientMock.VerifyNoOtherCalls();
+    }
+
+    [Test]
+    [DisplayName("Should map S3 failures to the recording URL generation error")]
+    public async Task ShouldMapS3FailureToRecordingUrlGenerationError()
+    {
+        // Given
+        string storageKey = $"recordings/{Guid.NewGuid()}/audio.mp3";
+        ClientMock
+            .Setup(c => c.GetPreSignedURLAsync(It.IsAny<GetPreSignedUrlRequest>()))
+            .ThrowsAsync(new AmazonS3Exception("sensitive S3 details")
+            {
+                StatusCode = HttpStatusCode.InternalServerError
+            });
+
+        // When
+        Result<string> result = await Repository.GetDownloadUrlAsync(storageKey, CancellationToken.None);
+
+        // Then
+        Assert.That(result.IsFailure, Is.True,
+            $"Expected failure but got success: '{result.IsSuccess}'");
+        Assert.That(result.Error, Is.EqualTo(RecordingErrors.UrlGenerationFailed),
+            $"Expected '{RecordingErrors.UrlGenerationFailed}' but got '{result.Error}'");
+        ClientMock.Verify(
+            c => c.GetPreSignedURLAsync(
+                It.Is<GetPreSignedUrlRequest>(request => request.Key == storageKey)),
+            Times.Once);
         ClientMock.VerifyNoOtherCalls();
     }
 }

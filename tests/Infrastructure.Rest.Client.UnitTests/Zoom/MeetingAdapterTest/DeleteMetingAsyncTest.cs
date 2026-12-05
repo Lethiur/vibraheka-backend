@@ -1,7 +1,7 @@
 ﻿using System.ComponentModel;
 using CSharpFunctionalExtensions;
-using Infrastructure.Rest.Client.Zoom.Errors;
 using MediatR;
+using VibraHeka.Domain.Events.Errors;
 
 namespace VibraHeka.Infrastructure.Rest.Client.UnitTests.Zoom.MeetingAdapterTest;
 
@@ -39,15 +39,15 @@ public sealed class DeleteMetingAsyncTest : GenericMeetingAdapterTest
         // Then: result is failure with auth error and NO delete was attempted
         Assert.That(result.IsFailure, Is.True,
             $"Expected failure when auth fails but got success");
-        Assert.That(result.Error, Is.EqualTo(ZoomErrors.FailedToRetrieveToken),
-            $"Expected auth error '{ZoomErrors.FailedToRetrieveToken}' but got '{result.Error}'");
+        Assert.That(result.Error, Is.EqualTo(EventErrors.FailedToDeleteEventMeeting),
+            $"Expected '{EventErrors.FailedToDeleteEventMeeting}' after mapping Zoom auth failure, but got '{result.Error}'");
         Assert.That(FakeHandler.RequestCount, Is.EqualTo(1),
             $"Expected exactly 1 HTTP request (auth only — no delete attempted) but found {FakeHandler.RequestCount}");
     }
 
     [Test]
-    [DisplayName("Should return Z-003 failure when delete meeting returns error status")]
-    public async Task ShouldReturnFailureWhenDeleteMeetingFails()
+    [DisplayName("Should map Zoom Z-003 failure to EV-011")]
+    public async Task ShouldMapDeleteMeetingFailureToEventError()
     {
         // Given: auth succeeds but delete meeting returns 404
         EnqueueAuthSuccess();
@@ -56,11 +56,11 @@ public sealed class DeleteMetingAsyncTest : GenericMeetingAdapterTest
         // When: DeleteMetingAsync is called
         Result<Unit> result = await Adapter.DeleteMetingAsync(123456789L, CancellationToken.None);
 
-        // Then: result is failure with Z-003 error code
+        // Then: the adapter translates the connector error to the event error
         Assert.That(result.IsFailure, Is.True,
             $"Expected failure when delete meeting returns error but got success");
-        Assert.That(result.Error, Is.EqualTo(ZoomErrors.FailedToDeleteMeeting),
-            $"Expected error '{ZoomErrors.FailedToDeleteMeeting}' but got '{result.Error}'");
+        Assert.That(result.Error, Is.EqualTo(EventErrors.FailedToDeleteEventMeeting),
+            $"Expected '{EventErrors.FailedToDeleteEventMeeting}' after mapping Zoom Z-003, but got '{result.Error}'");
         Assert.That(FakeHandler.RequestCount, Is.EqualTo(2),
             $"Expected 2 HTTP requests (auth + delete) but found {FakeHandler.RequestCount}");
     }

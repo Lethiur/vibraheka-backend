@@ -2,6 +2,7 @@ using CSharpFunctionalExtensions;
 using VibraHeka.Application.Common.Exceptions;
 using VibraHeka.Domain.Common.Enums;
 using VibraHeka.Domain.Entities;
+using VibraHeka.Domain.Exceptions;
 
 namespace VibraHeka.Infrastructure.IntegrationTests.Services.UserCodeServiceTest;
 
@@ -69,6 +70,6 @@ public class IsPasswordResetTokenUsedAsyncTest : GenericUserCodeServiceIntegrati
 
         // Then: debe propagarse el error no compensado.
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(AppErrors.GenericError));
+        Assert.That(result.Error, Is.EqualTo(UserCodeErrors.PersistenceFailed));
     }
 }

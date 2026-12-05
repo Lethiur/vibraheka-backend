@@ -38,6 +38,7 @@ public class ChangeAuthenticatedPasswordCommandHandler(
             .TapError(error => logger.LogWarning(
                 "Authenticated password change failed for user {UserId} with error {Error}",
                 currentUserService.UserId,
-                error));
+                error))
+            .MapError(_ => AppErrors.GenericError);
     }
 }

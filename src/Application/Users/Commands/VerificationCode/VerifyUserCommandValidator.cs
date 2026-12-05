@@ -10,9 +10,9 @@ public partial class VerifyUserCommandValidator : AbstractValidator<VerifyUserCo
 
         RuleFor(x => x.EncryptedCode)
             .NotEmpty()
-            .WithMessage(UserErrors.InvalidPasswordResetToken)
+            .WithMessage(AppErrors.GenericError)
             .NotNull()
-            .WithMessage(UserErrors.InvalidPasswordResetToken);
+            .WithMessage(AppErrors.GenericError);
     }
 
 }

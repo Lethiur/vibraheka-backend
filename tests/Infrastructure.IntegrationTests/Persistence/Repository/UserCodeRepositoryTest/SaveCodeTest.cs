@@ -2,7 +2,7 @@ using CSharpFunctionalExtensions;
 using MediatR;
 using VibraHeka.Domain.Common.Enums;
 using VibraHeka.Domain.Entities;
-using VibraHeka.Infrastructure.Exceptions;
+using VibraHeka.Domain.Exceptions;
 using VibraHeka.Infrastructure.Persistence.DynamoDB.Models;
 
 namespace VibraHeka.Infrastructure.IntegrationTests.Persistence.Repository.UserCodeRepositoryTest;
@@ -62,8 +62,8 @@ public class SaveCodeTest : GenericUserCodeRepositoryIntegrationTest
         // When: se intenta persistir con la operacion cancelada.
         Result<Unit> result = await _repository.SaveCode(entity, cts.Token);
 
-        // Then: debe retornar error general de persistencia.
+        // Then: debe retornar el error de persistencia del código de usuario.
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(GenericPersistenceErrors.GeneralError));
+        Assert.That(result.Error, Is.EqualTo(UserCodeErrors.PersistenceFailed));
     }
 }

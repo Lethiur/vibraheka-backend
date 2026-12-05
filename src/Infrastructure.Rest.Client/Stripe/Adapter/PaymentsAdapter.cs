@@ -5,6 +5,7 @@ using Infrastructure.Rest.Client.Stripe.Models;
 using VibraHeka.Domain.Entities;
 using VibraHeka.Domain.Payments.Entities;
 using VibraHeka.Domain.Payments.Enums;
+using VibraHeka.Domain.Payments.Errors;
 using VibraHeka.Domain.Payments.Models;
 using VibraHeka.Domain.Payments.Ports.Out;
 
@@ -15,7 +16,8 @@ public class PaymentsAdapter(StripeAPIClient StripeApiClient, StripeMapper strip
     public Task<Result<string>> RegisterCustomerAsync(ref readonly UserEntity user, CancellationToken token)
     {
         RegisterCustomerRequest request = stripeMapper.FromUserEntityToRegisterCustomerRequest(user);
-        return StripeApiClient.RegisterCustomerAsync(request, token);
+        return StripeApiClient.RegisterCustomerAsync(request, token)
+            .MapError(_ => PaymentErrors.GatewayOperationFailed);
     }
 
     public async Task<Result<PaymentAttemptEntity>> StartPaymentProcessAsync(CheckoutOrderModel checkoutModel,
@@ -48,13 +50,13 @@ public class PaymentsAdapter(StripeAPIClient StripeApiClient, StripeMapper strip
             }
         };
 
-        (bool _, bool isFailure, CheckoutResult value, string error) = await StripeApiClient.CheckoutProductAsync(request, token);
-
-        if (isFailure)
+        Result<CheckoutResult> checkoutResult = await StripeApiClient.CheckoutProductAsync(request, token);
+        if (checkoutResult.IsFailure)
         {
-            return Result.Failure<PaymentAttemptEntity>(error);
+            return Result.Failure<PaymentAttemptEntity>(PaymentErrors.GatewayOperationFailed);
         }
 
+        CheckoutResult value = checkoutResult.Value;
         PaymentAttemptEntity attempt = new PaymentAttemptEntity
         {
             PaymentGatewayCheckoutURL = value.Url,

@@ -44,7 +44,7 @@ public abstract class GenericS3Repository(IAmazonS3 client, string bucketName, I
                 "Cannot upload file {FileName} to S3 bucket {BucketName}: invalid or unreadable stream",
                 fileName,
                 BucketName);
-            return Result.Failure<string>("Invalid stream");
+            return Result.Failure<string>(InfrastructureFileManagementErrors.InvalidStream);
         }
 
         if (string.IsNullOrWhiteSpace(uploadPath)
@@ -89,7 +89,15 @@ public abstract class GenericS3Repository(IAmazonS3 client, string bucketName, I
             ContentType = string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType
         };
 
-        PutObjectResponse objectAsync = await Client.PutObjectAsync(objectRequest, token);
+        PutObjectResponse objectAsync;
+        try
+        {
+            objectAsync = await Client.PutObjectAsync(objectRequest, token);
+        }
+        catch (AmazonS3Exception ex)
+        {
+            return Result.Failure<string>(HandleError(ex));
+        }
 
         if (objectAsync.HttpStatusCode == HttpStatusCode.OK)
         {
@@ -101,7 +109,7 @@ public abstract class GenericS3Repository(IAmazonS3 client, string bucketName, I
             objectKey,
             BucketName,
             objectAsync.HttpStatusCode);
-        return Result.Failure<string>("Failed to upload file");
+        return Result.Failure<string>(InfrastructureFileManagementErrors.UploadFailed);
     }
 
 
@@ -127,6 +135,10 @@ public abstract class GenericS3Repository(IAmazonS3 client, string bucketName, I
         {
             return false;
         }
+        catch (AmazonS3Exception ex)
+        {
+            return Result.Failure<bool>(HandleError(ex));
+        }
     }
 
     /// <summary>
@@ -137,14 +149,21 @@ public abstract class GenericS3Repository(IAmazonS3 client, string bucketName, I
     /// <returns>contents of the file on string form</returns>
     protected async Task<Result<string>> GetFileContents(string fileKey, CancellationToken token)
     {
-        GetObjectResponse getObjectResponse =
-            await Client.GetObjectAsync(BucketName, fileKey, token);
+        try
+        {
+            GetObjectResponse getObjectResponse =
+                await Client.GetObjectAsync(BucketName, fileKey, token);
 
-        await using Stream responseStream = getObjectResponse.ResponseStream;
-        using StreamReader reader = new(responseStream);
+            await using Stream responseStream = getObjectResponse.ResponseStream;
+            using StreamReader reader = new(responseStream);
 
-        string content = await reader.ReadToEndAsync(token); // Reads the content as a string
-        return Result.Success(content);
+            string content = await reader.ReadToEndAsync(token);
+            return Result.Success(content);
+        }
+        catch (AmazonS3Exception ex)
+        {
+            return Result.Failure<string>(HandleError(ex));
+        }
     }
 
 
@@ -165,7 +184,14 @@ public abstract class GenericS3Repository(IAmazonS3 client, string bucketName, I
 
         };
 
-        return await Client.GetPreSignedURLAsync(request);
+        try
+        {
+            return await Client.GetPreSignedURLAsync(request);
+        }
+        catch (AmazonS3Exception ex)
+        {
+            return Result.Failure<string>(HandleError(ex));
+        }
     }
 
     protected async Task<Result<string>> GetUploadPreSignedUrl(string key, int expiresInSeconds)
@@ -179,7 +205,14 @@ public abstract class GenericS3Repository(IAmazonS3 client, string bucketName, I
 
         };
 
-        return await Client.GetPreSignedURLAsync(request);
+        try
+        {
+            return await Client.GetPreSignedURLAsync(request);
+        }
+        catch (AmazonS3Exception ex)
+        {
+            return Result.Failure<string>(HandleError(ex));
+        }
     }
 
     /// <summary>
@@ -204,7 +237,14 @@ public abstract class GenericS3Repository(IAmazonS3 client, string bucketName, I
                 key,
                 BucketName,
                 ex.ErrorCode);
-            return Result.Failure<Unit>(ex.ErrorCode ?? ex.Message);
+            return Result.Failure<Unit>(HandleError(ex));
         }
+    }
+
+    private static string HandleError(AmazonS3Exception exception)
+    {
+        return exception.StatusCode == HttpStatusCode.NotFound
+            ? InfrastructureFileManagementErrors.FileNotFound
+            : InfrastructureFileManagementErrors.OperationFailed;
     }
 }

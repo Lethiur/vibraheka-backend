@@ -3,8 +3,10 @@ using System.Net;
 using System.Text;
 using CSharpFunctionalExtensions;
 using Infrastructure.Rest.Client.Stripe.Errors;
+using Infrastructure.Rest.Client.Stripe.Models;
 using MediatR;
 using NUnit.Framework;
+using VibraHeka.Domain.Catalog.Errors;
 
 namespace VibraHeka.Infrastructure.Rest.Client.UnitTests.Stripe.CatalogAdapterTest;
 
@@ -33,8 +35,8 @@ public sealed class UpdateProductInGatewayAsyncTest : GenericCatalogAdapterTest
     }
 
     [Test]
-    [DisplayName("Should return S-004 when Stripe product update fails")]
-    public async Task ShouldReturnS004WhenStripeProductUpdateFails()
+    [DisplayName("Should map Stripe S-004 failure to CAT-016")]
+    public async Task ShouldMapStripeUpdateFailureToCatalogError()
     {
         FakeHandler.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.InternalServerError)
         {
@@ -48,6 +50,30 @@ public sealed class UpdateProductInGatewayAsyncTest : GenericCatalogAdapterTest
             CancellationToken.None);
 
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(StripeErrors.FailedToUpdateProduct));
+        Assert.That(result.Error, Is.EqualTo(CatalogErrors.FailedToUpdateProduct),
+            $"Expected '{CatalogErrors.FailedToUpdateProduct}' after mapping Stripe S-004, but got '{result.Error}'");
+    }
+
+    [Test]
+    [DisplayName("Should return Stripe S-004 when direct product update fails")]
+    public async Task ShouldReturnStripeUpdateFailureFromDirectClient()
+    {
+        FakeHandler.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.InternalServerError)
+        {
+            Content = new StringContent(BuildStripeErrorJson(), Encoding.UTF8, "application/json")
+        });
+
+        Result<Unit> result = await StripeClient.UpdateProductAsync(
+            new UpdateProductRequest
+            {
+                ExternalProductId = "prod_update_1",
+                Name = "Updated Name",
+                Description = "Updated Description"
+            },
+            CancellationToken.None);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(StripeErrors.FailedToUpdateProduct),
+            $"Expected '{StripeErrors.FailedToUpdateProduct}' from StripeAPIClient, but got '{result.Error}'");
     }
 }

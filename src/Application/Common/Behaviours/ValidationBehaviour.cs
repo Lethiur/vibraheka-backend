@@ -46,10 +46,7 @@ public class ValidationBehaviour<TRequest, TResponse>(IEnumerable<IValidator<TRe
 
             if (errors.Count > 0)
             {
-                string errorMessage = string.Join(" | ", errors.Select(e => $"{e.ErrorMessage}"
-                ));
-
-                throw new ValidationException(errorMessage);
+                throw new ValidationException(errors);
             }
         }
         return await next(cancellationToken);

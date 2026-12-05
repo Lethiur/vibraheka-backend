@@ -1,5 +1,6 @@
 using System.Net;
 using NUnit.Framework;
+using VibraHeka.Application.Common.Exceptions;
 using VibraHeka.Web.Users;
 
 namespace VibraHeka.Web.AcceptanceTests.Users;
@@ -53,7 +54,8 @@ public class UpdateUserProfileAcceptanceTest : GenericUserAcceptanceTest
 
         // When: calling the update profile endpoint.
         // Then: validation fails and returns bad request.
-        await PerformCallAndExpectStatusCode(() => InvokeUpdateUserProfileEndpoint(payload),
-            HttpStatusCode.BadRequest);
+        await PerformCallAndExpectError(
+            () => InvokeUpdateUserProfileEndpoint(payload),
+            UserErrors.InvalidEmail);
     }
 }

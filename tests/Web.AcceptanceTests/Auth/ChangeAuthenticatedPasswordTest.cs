@@ -57,7 +57,7 @@ public class ChangeAuthenticatedPasswordTest : GenericAuthAcceptanceTest
 
         // When: requesting password change.
         // Then: validator should reject request.
-        await PerformCallAndExpectError(() => InvokeChangePasswordEndpoint(command), UserErrors.InvalidPassword);
+        await PerformCallAndExpectError(() => InvokeChangePasswordEndpoint(command), AppErrors.GenericError);
     }
 
     [Test]
@@ -66,7 +66,7 @@ public class ChangeAuthenticatedPasswordTest : GenericAuthAcceptanceTest
         // Given: an authenticated user providing wrong current password.
         string email = TheFaker.Internet.Email();
         await RegisterConfirmAndLogin(email);
-        
+
         ChangePasswordRequest command = new()
         {
             CurrentPassword = "WrongCurrent123@",
@@ -75,6 +75,6 @@ public class ChangeAuthenticatedPasswordTest : GenericAuthAcceptanceTest
         };
 
         // When: requesting password change.
-        await PerformCallAndExpectError(() => InvokeChangePasswordEndpoint(command), UserErrors.NotAuthorized);
+        await PerformCallAndExpectError(() => InvokeChangePasswordEndpoint(command), AppErrors.GenericError);
     }
 }

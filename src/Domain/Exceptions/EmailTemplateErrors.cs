@@ -11,4 +11,5 @@ public static class EmailTemplateErrors
     public static readonly string InvalidAttachmentContent = "ET-008";
     public static readonly string InvalidAttachmentName = "ET-009";
     public static readonly string InvalidTemplateId = "ET-010";
+    public const string StorageOperationFailed = "ET-011";
 }

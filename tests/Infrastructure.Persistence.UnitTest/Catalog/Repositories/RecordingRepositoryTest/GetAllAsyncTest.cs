@@ -6,7 +6,7 @@ using Infrastructure.Persistence.Catalog.Models;
 using Moq;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
-using VibraHeka.Infrastructure.Exceptions;
+using VibraHeka.Domain.Catalog.Errors;
 
 namespace VibraHeka.Infrastructure.Persistence.UnitTest.Catalog.Repositories.RecordingRepositoryTest;
 
@@ -105,8 +105,8 @@ public sealed class GetAllAsyncTest : GenericRecordingRepositoryTest
     }
 
     [Test]
-    [DisplayName("Should return failure with GeneralError when DynamoDB scan throws an unexpected exception")]
-    public async Task ShouldReturnFailureWhenScanThrowsUnexpectedException()
+    [DisplayName("Should return PersistenceFailed when DynamoDB scan throws an unexpected exception")]
+    public async Task ShouldReturnPersistenceFailedWhenScanThrowsUnexpectedException()
     {
         // Given: DynamoDB context throws an unexpected exception during scan
         ContextMock
@@ -118,11 +118,11 @@ public sealed class GetAllAsyncTest : GenericRecordingRepositoryTest
         // When: GetAllAsync is called
         Result<IEnumerable<RecordingEntity>> result = await Repository.GetAllAsync(CancellationToken.None);
 
-        // Then: result is failure with the general error code
+        // Then: result is failure with the recording persistence error code
         Assert.That(result.IsFailure, Is.True,
             $"Expected failure but got success with count: '{(result.IsSuccess ? result.Value.Count() : 0)}'");
-        Assert.That(result.Error, Is.EqualTo(GenericPersistenceErrors.GeneralError),
-            $"Expected error '{GenericPersistenceErrors.GeneralError}' but got '{result.Error}'");
+        Assert.That(result.Error, Is.EqualTo(RecordingErrors.PersistenceFailed),
+            $"Expected error '{RecordingErrors.PersistenceFailed}' but got '{result.Error}'");
 
         ContextMock.Verify(
             c => c.ScanAsync<RecordingDBModel>(
@@ -134,8 +134,8 @@ public sealed class GetAllAsyncTest : GenericRecordingRepositoryTest
     }
 
     [Test]
-    [DisplayName("Should return failure with ProvisionedThroughputExceeded when DynamoDB throttles the scan")]
-    public async Task ShouldReturnFailureWhenScanThrowsProvisionedThroughputExceededException()
+    [DisplayName("Should return PersistenceFailed when DynamoDB throttles the scan")]
+    public async Task ShouldReturnPersistenceFailedWhenScanThrowsProvisionedThroughputExceededException()
     {
         // Given: DynamoDB throws ProvisionedThroughputExceededException during scan
         ContextMock
@@ -145,10 +145,10 @@ public sealed class GetAllAsyncTest : GenericRecordingRepositoryTest
         // When: GetAllAsync is called
         Result<IEnumerable<RecordingEntity>> result = await Repository.GetAllAsync(CancellationToken.None);
 
-        // Then: result is failure with the throughput-exceeded error code
+        // Then: result is failure with the recording persistence error code
         Assert.That(result.IsFailure, Is.True,
             $"Expected failure but got success with count: '{(result.IsSuccess ? result.Value.Count() : 0)}'");
-        Assert.That(result.Error, Is.EqualTo(GenericPersistenceErrors.ProvisionedThroughputExceeded),
-            $"Expected error '{GenericPersistenceErrors.ProvisionedThroughputExceeded}' but got '{result.Error}'");
+        Assert.That(result.Error, Is.EqualTo(RecordingErrors.PersistenceFailed),
+            $"Expected error '{RecordingErrors.PersistenceFailed}' but got '{result.Error}'");
     }
 }

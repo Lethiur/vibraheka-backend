@@ -33,7 +33,11 @@ public class SellableItemRepository(
     public Task<Result<SellableItemEntity>> FindByIDAsync(string sellableItemID,
         CancellationToken cancellationToken)
     {
-        return FindByID(sellableItemID, cancellationToken).Map(mapper.ToDomain);
+        return FindByID(sellableItemID, cancellationToken)
+            .Map(mapper.ToDomain)
+            .MapError(error => error == GenericPersistenceErrors.NoRecordsFound
+                ? CatalogErrors.SellableItemNotFound
+                : CatalogErrors.FailedToQuerySellableItem);
     }
 
     public Task<Result<Unit>> UpdateNameAsync(string sellableItemId, string name, string modifiedBy,
@@ -71,6 +75,6 @@ public class SellableItemRepository(
             .MapError(error => error is GenericPersistenceErrors.ConditionalCheckFailed
                 or GenericPersistenceErrors.NoRecordsFound
                 ? CatalogErrors.SellableItemNotFound
-                : error);
+                : CatalogErrors.FailedToUpdateProduct);
     }
 }

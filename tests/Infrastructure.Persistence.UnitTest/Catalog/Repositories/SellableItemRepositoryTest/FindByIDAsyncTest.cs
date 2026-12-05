@@ -3,6 +3,7 @@ using CSharpFunctionalExtensions;
 using Infrastructure.Persistence.Catalog.Models;
 using Moq;
 using VibraHeka.Domain.Catalog.Entities;
+using VibraHeka.Domain.Catalog.Errors;
 using VibraHeka.Infrastructure.Exceptions;
 
 namespace VibraHeka.Infrastructure.Persistence.UnitTest.Catalog.Repositories.SellableItemRepositoryTest;
@@ -48,8 +49,8 @@ public sealed class FindByIDAsyncTest : GenericSellableItemRepositoryTest
     }
 
     [Test]
-    [DisplayName("Should return GPE-000 failure when DynamoDB returns null (entity not found by ID)")]
-    public async Task ShouldReturnGPE000FailureWhenDynamoDbReturnsNull()
+    [DisplayName("Should return CAT-001 when DynamoDB returns null (entity not found by ID)")]
+    public async Task ShouldReturnSellableItemNotFoundWhenDynamoDbReturnsNull()
     {
         // Given: DynamoDB returns null — no entity exists for the given sellableItemId
         string sellableItemId = "sellable-item-findbyid-notfound-002";
@@ -64,11 +65,11 @@ public sealed class FindByIDAsyncTest : GenericSellableItemRepositoryTest
         Result<SellableItemEntity> result =
             await Repository.FindByIDAsync(sellableItemId, CancellationToken.None);
 
-        // Then: result should be failure with GPE-000 (no MapError applied — raw persistence error propagates)
+        // Then: result should be failure with CAT-001 (sellable item not found)
         Assert.That(result.IsFailure, Is.True,
             $"Expected failure but got success with SellableItemID: '{(result.IsSuccess ? result.Value.SellableItemID : "N/A")}'");
-        Assert.That(result.Error, Is.EqualTo(GenericPersistenceErrors.NoRecordsFound),
-            $"Expected error '{GenericPersistenceErrors.NoRecordsFound}' (GPE-000) since no MapError is applied, but got '{result.Error}'");
+        Assert.That(result.Error, Is.EqualTo(CatalogErrors.SellableItemNotFound),
+            $"Expected error '{CatalogErrors.SellableItemNotFound}' (CAT-001) for a missing sellable item, but got '{result.Error}'");
 
         ContextMock.Verify(
             x => x.LoadAsync<SellableItemDBModel>(
@@ -81,8 +82,8 @@ public sealed class FindByIDAsyncTest : GenericSellableItemRepositoryTest
     }
 
     [Test]
-    [DisplayName("Should return GPE-999 failure when DynamoDB throws an unexpected exception")]
-    public async Task ShouldReturnGPE999FailureWhenDynamoDbThrowsException()
+    [DisplayName("Should return CAT-003 when DynamoDB throws an unexpected exception")]
+    public async Task ShouldReturnFailedToQuerySellableItemWhenDynamoDbThrowsException()
     {
         // Given: DynamoDB throws an unexpected exception for the sellableItemId lookup
         string sellableItemId = "sellable-item-findbyid-exception-003";
@@ -97,13 +98,13 @@ public sealed class FindByIDAsyncTest : GenericSellableItemRepositoryTest
         Result<SellableItemEntity> result =
             await Repository.FindByIDAsync(sellableItemId, CancellationToken.None);
 
-        // Then: result should be failure with GPE-999 (general error, no MapError applied)
+        // Then: result should be failure with CAT-003 (failed to query sellable item)
         Assert.That(result.IsFailure, Is.True,
             "Expected failure when DynamoDB throws an unexpected exception");
-        Assert.That(result.Error, Is.EqualTo(GenericPersistenceErrors.GeneralError),
-            $"Expected '{GenericPersistenceErrors.GeneralError}' (GPE-999) for unexpected exception, but got '{result.Error}'");
-        Assert.That(result.Error, Is.Not.EqualTo(GenericPersistenceErrors.NoRecordsFound),
-            "Unexpected exceptions must NOT return GPE-000 (not-found)");
+        Assert.That(result.Error, Is.EqualTo(CatalogErrors.FailedToQuerySellableItem),
+            $"Expected '{CatalogErrors.FailedToQuerySellableItem}' (CAT-003) for an unexpected exception, but got '{result.Error}'");
+        Assert.That(result.Error, Is.Not.EqualTo(CatalogErrors.SellableItemNotFound),
+            "Unexpected exceptions must NOT return CAT-001 (not-found)");
 
         ContextMock.Verify(
             x => x.LoadAsync<SellableItemDBModel>(

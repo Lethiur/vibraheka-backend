@@ -48,9 +48,9 @@ public class ValidateAndReadTokenTest : GenericPasswordResetTokenServiceIntegrat
         // When: se valida el token vencido.
         Result<PasswordResetTokenData> result = _service.ValidateAndReadToken(token);
 
-        // Then: debe devolverse PasswordResetTokenExpired.
+        // Then: debe devolverse un error genérico sin revelar la causa.
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(UserErrors.PasswordResetTokenExpired));
+        Assert.That(result.Error, Is.EqualTo(AppErrors.GenericError));
     }
 
     [Test]
@@ -62,9 +62,9 @@ public class ValidateAndReadTokenTest : GenericPasswordResetTokenServiceIntegrat
         // When: se valida el token mal formado.
         Result<PasswordResetTokenData> result = _service.ValidateAndReadToken(malformedToken);
 
-        // Then: debe devolverse InvalidPasswordResetToken.
+        // Then: debe devolverse un error genérico sin revelar la causa.
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(UserErrors.InvalidPasswordResetToken));
+        Assert.That(result.Error, Is.EqualTo(AppErrors.GenericError));
     }
 
     [Test]
@@ -76,9 +76,9 @@ public class ValidateAndReadTokenTest : GenericPasswordResetTokenServiceIntegrat
         // When: se valida el token vacio.
         Result<PasswordResetTokenData> result = _service.ValidateAndReadToken(token);
 
-        // Then: debe devolverse InvalidPasswordResetToken.
+        // Then: debe devolverse un error genérico sin revelar la causa.
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(UserErrors.InvalidPasswordResetToken));
+        Assert.That(result.Error, Is.EqualTo(AppErrors.GenericError));
     }
 
     [Test]
@@ -108,9 +108,9 @@ public class ValidateAndReadTokenTest : GenericPasswordResetTokenServiceIntegrat
         // When: se valida el token con servicio mal configurado.
         Result<PasswordResetTokenData> result = service.ValidateAndReadToken(token);
 
-        // Then: debe devolverse UnexpectedError.
+        // Then: debe devolverse un error genérico sin revelar la causa.
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(UserErrors.UnexpectedError));
+        Assert.That(result.Error, Is.EqualTo(AppErrors.GenericError));
     }
 
     [Test]
@@ -132,9 +132,9 @@ public class ValidateAndReadTokenTest : GenericPasswordResetTokenServiceIntegrat
         // When: se valida el token alterado.
         Result<PasswordResetTokenData> result = _service.ValidateAndReadToken(tamperedToken);
 
-        // Then: debe devolverse InvalidPasswordResetToken.
+        // Then: debe devolverse un error genérico sin revelar la causa.
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(UserErrors.InvalidPasswordResetToken));
+        Assert.That(result.Error, Is.EqualTo(AppErrors.GenericError));
     }
 
     [Test]
@@ -151,9 +151,9 @@ public class ValidateAndReadTokenTest : GenericPasswordResetTokenServiceIntegrat
         // When: se valida el token con payload incompleto.
         Result<PasswordResetTokenData> result = _service.ValidateAndReadToken(token);
 
-        // Then: debe devolverse InvalidPasswordResetToken.
+        // Then: debe devolverse un error genérico sin revelar la causa.
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(UserErrors.InvalidPasswordResetToken));
+        Assert.That(result.Error, Is.EqualTo(AppErrors.GenericError));
     }
 
     private static string BuildEncryptedToken(

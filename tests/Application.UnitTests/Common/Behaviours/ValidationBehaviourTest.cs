@@ -11,7 +11,8 @@ public class TestValidationRequestValidator : AbstractValidator<TestValidationRe
 {
     public TestValidationRequestValidator()
     {
-        RuleFor(x => x.Name).NotEmpty().WithMessage("NAME_REQUIRED");
+        RuleFor(x => x.Name).NotEmpty().WithMessage("US-006");
+        RuleFor(x => x.Name).MinimumLength(3).WithMessage("US-001");
     }
 }
 
@@ -44,6 +45,8 @@ public class ValidationBehaviourTest
 
         // Then
         ValidationException ex = Assert.Throws<ValidationException>(Action)!;
-        Assert.That(ex.Message, Does.Contain("NAME_REQUIRED"));
+        Assert.That(ex.Errors.Select(error => error.ErrorMessage),
+            Is.EqualTo(new[] { "US-006", "US-001" }),
+            $"Expected validation codes to be preserved but got '{string.Join(", ", ex.Errors.Select(error => error.ErrorMessage))}'");
     }
 }

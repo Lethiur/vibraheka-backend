@@ -6,7 +6,7 @@ using Infrastructure.Persistence.Catalog.Models;
 using Moq;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
-using VibraHeka.Infrastructure.Exceptions;
+using VibraHeka.Domain.Catalog.Errors;
 
 namespace VibraHeka.Infrastructure.Persistence.UnitTest.Catalog.Repositories.RecordingRepositoryTest;
 
@@ -96,8 +96,8 @@ public sealed class DeleteRecordingAsyncTest : GenericRecordingRepositoryTest
     }
 
     [Test]
-    [DisplayName("Should return GPE-999 failure when DynamoDB DeleteAsync throws an unexpected exception")]
-    public async Task ShouldReturnGPE999FailureWhenDynamoDbDeleteAsyncThrowsUnexpectedException()
+    [DisplayName("Should return DeleteFailed when DynamoDB DeleteAsync throws an unexpected exception")]
+    public async Task ShouldReturnDeleteFailedWhenDynamoDbDeleteAsyncThrowsUnexpectedException()
     {
         // Given: a valid RecordingEntity and DynamoDB context that throws an unexpected exception
         RecordingEntity entity = CreateValidRecordingEntity();
@@ -112,7 +112,7 @@ public sealed class DeleteRecordingAsyncTest : GenericRecordingRepositoryTest
         // When: DeleteRecordingAsync is called
         Result result = await Repository.DeleteRecordingAsync(entity, CancellationToken.None);
 
-        // Then: result should be failure with GPE-999 (general error)
+        // Then: result should be failure with the recording delete error code
         Assert.That(
             result.IsFailure,
             Is.True,
@@ -120,8 +120,8 @@ public sealed class DeleteRecordingAsyncTest : GenericRecordingRepositoryTest
 
         Assert.That(
             result.Error,
-            Is.EqualTo(GenericPersistenceErrors.GeneralError),
-            $"Expected GPE-999 GeneralError but got: '{result.Error}'");
+            Is.EqualTo(RecordingErrors.DeleteFailed),
+            $"Expected error '{RecordingErrors.DeleteFailed}' but got: '{result.Error}'");
 
         ContextMock.Verify(
             c => c.DeleteAsync(
@@ -134,8 +134,8 @@ public sealed class DeleteRecordingAsyncTest : GenericRecordingRepositoryTest
     }
 
     [Test]
-    [DisplayName("Should return ProvisionedThroughputExceeded failure when DynamoDB throttles the delete")]
-    public async Task ShouldReturnProvisionedThroughputExceededFailureWhenDynamoDbThrottlesDelete()
+    [DisplayName("Should return DeleteFailed when DynamoDB throttles the delete")]
+    public async Task ShouldReturnDeleteFailedWhenDynamoDbThrottlesDelete()
     {
         // Given: a valid RecordingEntity and DynamoDB context that throws ProvisionedThroughputExceededException
         RecordingEntity entity = CreateValidRecordingEntity();
@@ -149,7 +149,7 @@ public sealed class DeleteRecordingAsyncTest : GenericRecordingRepositoryTest
         // When: DeleteRecordingAsync is called
         Result result = await Repository.DeleteRecordingAsync(entity, CancellationToken.None);
 
-        // Then: result should be failure with ProvisionedThroughputExceeded error code
+        // Then: result should be failure with the recording delete error code
         Assert.That(
             result.IsFailure,
             Is.True,
@@ -157,8 +157,8 @@ public sealed class DeleteRecordingAsyncTest : GenericRecordingRepositoryTest
 
         Assert.That(
             result.Error,
-            Is.EqualTo(GenericPersistenceErrors.ProvisionedThroughputExceeded),
-            $"Expected ProvisionedThroughputExceeded error but got: '{result.Error}'");
+            Is.EqualTo(RecordingErrors.DeleteFailed),
+            $"Expected error '{RecordingErrors.DeleteFailed}' but got: '{result.Error}'");
     }
 }
 

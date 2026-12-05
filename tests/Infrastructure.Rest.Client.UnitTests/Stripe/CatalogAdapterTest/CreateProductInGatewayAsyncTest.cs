@@ -2,10 +2,10 @@ using System.ComponentModel;
 using System.Net;
 using System.Text;
 using CSharpFunctionalExtensions;
-using Infrastructure.Rest.Client.Stripe.Errors;
 using NMoneys;
 using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Domain.Catalog.Entities;
+using VibraHeka.Domain.Catalog.Errors;
 
 namespace VibraHeka.Infrastructure.Rest.Client.UnitTests.Stripe.CatalogAdapterTest;
 
@@ -67,8 +67,8 @@ public sealed class CreateProductInGatewayAsyncTest : GenericCatalogAdapterTest
     }
 
     [Test]
-    [DisplayName("Should return S-003 failure when Stripe returns an error response (maps to constant, no free strings)")]
-    public async Task ShouldReturnS003FailureWhenStripeReturnsErrorResponse()
+    [DisplayName("Should map Stripe S-003 failure to CAT-005")]
+    public async Task ShouldMapStripeFailureToCatalogError()
     {
         // Given: Stripe returns a 500 error on product creation
         FakeHandler.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.InternalServerError)
@@ -96,11 +96,11 @@ public sealed class CreateProductInGatewayAsyncTest : GenericCatalogAdapterTest
         Result<ProductGatewayCreatedResponseModel> result =
             await Adapter.CreateProductInGatewayAsync(productEntity, priceEntity, CancellationToken.None);
 
-        // Then: result should be failure with S-003 constant (no free-text error codes)
+        // Then: the adapter must hide the connector error behind the catalog error
         Assert.That(result.IsFailure, Is.True,
             $"Expected failure when Stripe returns error but got success with ProductGatewayID: '{(result.IsSuccess ? result.Value.ProductGatewayID : "N/A")}'");
-        Assert.That(result.Error, Is.EqualTo(StripeErrors.FailedToCreateProductAndPrice),
-            $"Expected error '{StripeErrors.FailedToCreateProductAndPrice}' (S-003) but got '{result.Error}'");
+        Assert.That(result.Error, Is.EqualTo(CatalogErrors.FailedToCreateProduct),
+            $"Expected '{CatalogErrors.FailedToCreateProduct}' after mapping Stripe S-003, but got '{result.Error}'");
         Assert.That(result.Error, Does.Not.Contain(" "),
             $"Error code must be a constant without free text, but got: '{result.Error}'");
     }

@@ -25,7 +25,7 @@ public class CreateTherapistTest : GenericUserAcceptanceTest
     {
         // Given: No authentication token
         RemoveAuthHeader();
-        
+
         // When: Calling Create Therapist endpoint
         await PerformCallAndExpectStatusCode(() => InvokeCreateTherapistEndpoint(ValidCreateTherapistRequest()),
             HttpStatusCode.Unauthorized);
@@ -39,7 +39,7 @@ public class CreateTherapistTest : GenericUserAcceptanceTest
 
         // When: Calling Create Therapist endpoint with valid payload
         CreateTherapistResponse postAsJsonAsync = await PerformCreateTherapist(ValidCreateTherapistRequest());
-        
+
         // Then: API response marks operation as success
         string createdTherapistId = postAsJsonAsync.Id.ToString();
         Assert.That(createdTherapistId, Is.Not.Null.And.Not.Empty);
@@ -73,9 +73,9 @@ public class CreateTherapistTest : GenericUserAcceptanceTest
         // Then: Response is BadRequest with expected validation error
         await PerformCallAndExpectError(() => InvokeCreateTherapistEndpoint(command), expectedErrorCode);
     }
-    
+
     [TestCase("PhoneTooLong", UserErrors.InvalidForm)]
-    [TestCase("EmailTooLong", UserErrors.EmailTooLong)]
+    [TestCase("EmailTooLong", "US-018")]
     public async Task ShouldReturnBadRequestWhenFormatRulesAreBroken(string scenario, string expectedErrorCode)
     {
         // Given: Authenticated as admin

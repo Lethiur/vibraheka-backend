@@ -3,6 +3,7 @@ using MediatR;
 using Moq;
 using VibraHeka.Domain.Common.Enums;
 using VibraHeka.Domain.Entities;
+using VibraHeka.Domain.Exceptions;
 
 namespace VibraHeka.Infrastructure.UnitTests.Services.UserCodeServiceTest;
 
@@ -44,14 +45,14 @@ public class MarkPasswordResetTokenAsUsedAsyncTest : GenericUserCodeServiceTest
         const string tokenId = "token-123";
         DateTimeOffset expiresAt = DateTimeOffset.UtcNow.AddMinutes(15);
         UserCodeRepositoryMock.Setup(x => x.SaveCode(It.IsAny<UserCodeEntity>(), CancellationToken.None))
-            .ReturnsAsync(Result.Failure<Unit>("E-999"));
+            .ReturnsAsync(Result.Failure<Unit>(UserCodeErrors.PersistenceFailed));
 
         // When: marking the token as used
         Result<Unit> result = await Service.MarkPasswordResetTokenAsUsedAsync(email, tokenId, expiresAt, CancellationToken.None);
 
         // Then: the failure is propagated
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo("E-999"));
+        Assert.That(result.Error, Is.EqualTo(UserCodeErrors.PersistenceFailed));
         UserCodeRepositoryMock.Verify(x => x.SaveCode(
             It.Is<UserCodeEntity>(entity =>
                 entity.UserEmail == email &&

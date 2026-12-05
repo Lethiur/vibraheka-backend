@@ -1,6 +1,7 @@
 using CSharpFunctionalExtensions;
 using Moq;
 using NUnit.Framework;
+using VibraHeka.Application.Common.Exceptions;
 using VibraHeka.Application.Users.Commands.RefreshToken;
 using VibraHeka.Domain.Common.Interfaces.User;
 
@@ -42,7 +43,7 @@ public class RefreshTokenCommandTest
     }
 
     [Test]
-    [Description("Given a refresh token request, when the service fails, then it should propagate the failure")]
+    [Description("Given a refresh token request, when the service fails, then it should return a generic failure")]
     public async Task ShouldReturnFailureWhenServiceFails()
     {
         // Given: A valid refresh token request
@@ -56,9 +57,9 @@ public class RefreshTokenCommandTest
         // When: The command is handled
         Result<string> result = await Handler.Handle(command, cancellationToken);
 
-        // Then: The result should be a failure with the expected error
+        // Then: The result should be a failure without exposing the service error
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo("E-REFRESH"));
+        Assert.That(result.Error, Is.EqualTo(AppErrors.GenericError));
         UserServiceMock.Verify(x => x.RefreshToken(command.RefreshToken, command.Email, cancellationToken), Times.Once);
     }
 }

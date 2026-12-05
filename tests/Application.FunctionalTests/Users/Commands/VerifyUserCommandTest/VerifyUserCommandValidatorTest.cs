@@ -46,7 +46,7 @@ public class VerifyUserCommandValidatorTest
         Assert.That(result.IsValid, Is.False);
         Assert.That(
             result.Errors,
-            Has.Some.Matches<ValidationFailure>(e => e.ErrorMessage == UserErrors.InvalidPasswordResetToken)
+            Has.Some.Matches<ValidationFailure>(e => e.ErrorMessage == AppErrors.GenericError)
         );
     }
 }
