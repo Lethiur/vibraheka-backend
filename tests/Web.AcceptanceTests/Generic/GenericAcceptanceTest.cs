@@ -11,6 +11,7 @@ using Bogus;
 using CSharpFunctionalExtensions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 using VibraHeka.Application.Users.Commands.AuthenticateUsers;
@@ -34,21 +35,25 @@ public class GenericAcceptanceTest<TAppClass> where TAppClass : class
     protected const string LoginEndpoint = "/api/v1/auth/authenticate";
     protected const string VerifyEndpoint = "/api/v1/auth/verify";
     protected const string RegisterEndpoint = "/api/v1/auth/register";
-   
+
 
     protected const string ThePassword = "Password123@";
-    
+
     protected HttpClient Client = null!;
     protected Faker TheFaker;
     private readonly WebApplicationFactory<TAppClass> Factory;
 
-    public GenericAcceptanceTest()
+    public GenericAcceptanceTest(IStartupFilter? startupFilter = null)
     {
         TheFaker = new Faker();
         Factory = new WebApplicationFactory<TAppClass>()
             .WithWebHostBuilder(builder =>
             {
                 builder.UseEnvironment("Test");
+                if (startupFilter is not null)
+                {
+                    builder.ConfigureTestServices(services => services.AddSingleton(startupFilter));
+                }
             });
     }
 
@@ -349,7 +354,7 @@ public class GenericAcceptanceTest<TAppClass> where TAppClass : class
         await RegisterAndConfirmAdmin(TheFaker.Person.FullName, email, ThePassword);
         await AuthenticateUser(email, ThePassword);
     }
-    
+
     /// <summary>
     /// Executes an HTTP action and verifies that it results in a bad request with the specified error code.
     /// </summary>
@@ -395,7 +400,7 @@ public class GenericAcceptanceTest<TAppClass> where TAppClass : class
         T content = await response.ParseContentAsync<T>();
         return content;
     }
-    
+
 
     /// <summary>
     /// Executes an HTTP request and verifies that the response status code matches the expected status code.
@@ -411,7 +416,7 @@ public class GenericAcceptanceTest<TAppClass> where TAppClass : class
         Assert.That(response.StatusCode, Is.EqualTo(expectedStatusCode));
         return response;
     }
-    
+
     /// <summary>
     /// Seeds a subscription entity for a user directly in the repository, bypassing the Stripe payment flow.
     /// Intended exclusively for acceptance test setup in recording-access scenarios.
