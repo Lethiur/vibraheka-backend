@@ -1,5 +1,5 @@
 resource "aws_iam_role" "lambda_role" {
-  name = "stripe_lambda_role_${terraform.workspace}"
+  name = "${terraform.workspace}_stripe_lambda_role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -30,7 +30,7 @@ resource "aws_iam_role_policy_attachment" "lambda_basic" {
 }
 
 resource "aws_lambda_function" "stripe_lambda" {
-  function_name = "stripe_event_lambda_${terraform.workspace}"
+  function_name = "${terraform.workspace}_stripe_event_lambda"
   role          = aws_iam_role.lambda_role.arn
   runtime       = "nodejs24.x"
   handler       = "lambda_stripe.handler"

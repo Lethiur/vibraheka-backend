@@ -4,7 +4,7 @@ resource "aws_iam_role_policy_attachment" "VH_email_lambda_logs" {
 }
 
 resource "aws_iam_policy_attachment" "PAM_lambda_kms_policy_attach" {
-  name       = "send-email-lambda_kms_policy_attachment-${terraform.workspace}"
+  name       = "${terraform.workspace}-send-email-lambda_kms_policy_attachment"
   roles      = [aws_iam_role.VH_email_lambda_role.name]
   policy_arn = aws_iam_policy.kms_policy.arn
 }

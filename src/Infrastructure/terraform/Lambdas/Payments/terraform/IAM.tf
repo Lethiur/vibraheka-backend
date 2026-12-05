@@ -1,6 +1,6 @@
 
 resource "aws_iam_policy" "stripe_put_events" {
-  name        = "StripeEventBridgePolicy-${terraform.workspace}"
+  name        = "${terraform.workspace}-StripeEventBridgePolicy"
   description = "Allow Stripe to put events on EventBridge"
 
   policy = jsonencode({
@@ -20,7 +20,7 @@ resource "aws_iam_policy" "stripe_put_events" {
 }
 
 resource "aws_iam_policy" "notifications_put_events" {
-  name        = "NotificationsEventBridgePolicy-${terraform.workspace}"
+  name        = "${terraform.workspace}-NotificationsEventBridgePolicy"
   description = "Allow the payments lambda to publish notification events on the notifications bus"
 
   policy = jsonencode({
@@ -43,7 +43,7 @@ resource "aws_iam_policy" "notifications_put_events" {
 # Policy para DynamoDB
 
 resource "aws_iam_policy" "stripe_lambda_dynamodb_policy" {
-  name        = "StripeLambdaDynamoDBPolicy-${terraform.workspace}"
+  name        = "${terraform.workspace}-StripeLambdaDynamoDBPolicy"
   description = "Permite a la Lambda leer y escribir en la tabla DynamoDB específica"
   policy = jsonencode({
     Version = "2012-10-17",

@@ -3,7 +3,7 @@
 ###############################
 
 resource "aws_iam_policy" "Lambda_PAM_Verification_codes_dynamodb_policy" {
-  name = "VibraHeka-LambdaDynamoDBPolicy-${terraform.workspace}"
+  name = "${terraform.workspace}-VibraHeka-LambdaDynamoDBPolicy"
   policy = jsonencode({
     Version = "2012-10-17",
     Statement = [
@@ -20,7 +20,7 @@ resource "aws_iam_policy" "Lambda_PAM_Verification_codes_dynamodb_policy" {
 }
 
 resource "aws_iam_policy_attachment" "Lambda_PAM_Verification_codes_dynamodb_policy_attach" {
-  name       = "lambda_dynamodb_policy_attachment-${terraform.workspace}"
+  name       = "${terraform.workspace}-lambda_dynamodb_policy_attachment"
   roles      = [aws_iam_role.PAM_IAM_lambda_exec.name]
   policy_arn = aws_iam_policy.Lambda_PAM_Verification_codes_dynamodb_policy.arn
 }

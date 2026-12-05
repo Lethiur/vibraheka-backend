@@ -3,7 +3,7 @@
 ###############################
 
 resource "aws_lambda_function" "create_challenge" {
-  function_name    = substr("VH_cognito_create_challenge_${terraform.workspace}", 0, 63)
+  function_name    = substr("${terraform.workspace}_VH_cognito_create_challenge", 0, 63)
   runtime          = "nodejs20.x" # Cost‑efficient runtime
   role             = aws_iam_role.PAM_IAM_lambda_exec.arn
   kms_key_arn      = var.kms_arn

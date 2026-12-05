@@ -1,5 +1,5 @@
 resource "aws_lambda_function" "send_email_notifications" {
-  function_name = "vibraheka-send-email-notifications-${terraform.workspace}"
+  function_name = "${terraform.workspace}-vibraheka-send-email-notifications"
   role          = aws_iam_role.VH_email_lambda_role.arn
   handler       = "lambda_send_email_notifications.handler"
   runtime       = "nodejs24.x"

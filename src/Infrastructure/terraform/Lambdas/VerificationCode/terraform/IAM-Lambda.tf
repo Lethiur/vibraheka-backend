@@ -3,7 +3,7 @@
 ###############################
 
 resource "aws_iam_role" "PAM_IAM_lambda_exec" {
-  name = substr("cognito_custom_message_role-${terraform.workspace}", 0, 63)
+  name = substr("${terraform.workspace}_cognito_custom_message_role", 0, 63)
   assume_role_policy = jsonencode({
     Version = "2012-10-17",
     Statement = [

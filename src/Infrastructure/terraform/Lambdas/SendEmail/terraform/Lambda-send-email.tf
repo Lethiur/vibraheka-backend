@@ -1,5 +1,5 @@
 resource "aws_lambda_function" "send_email_cognito" {
-  function_name = "vibraheka-send-email-cognito-${terraform.workspace}"
+  function_name = "${terraform.workspace}-vibraheka-send-email-cognito"
   role          = aws_iam_role.VH_email_lambda_role.arn
   handler       = "lambda_send_email_cognito.handler"
   runtime       = "nodejs24.x"
