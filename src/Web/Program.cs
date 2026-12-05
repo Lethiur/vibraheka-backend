@@ -22,6 +22,7 @@ public class VibraHekaProgram
     public static void Main(string[] args)
     {
         WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+        ClientIpRateLimitingConfiguration clientIpRateLimitingConfiguration = new();
         DefaultInboundClaimTypeMap.Clear();
         builder.Services.AddCors(options =>
         {
@@ -45,6 +46,7 @@ public class VibraHekaProgram
             options.JsonSerializerOptions.DictionaryKeyPolicy = JsonNamingPolicy.CamelCase;
             options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
         });
+        clientIpRateLimitingConfiguration.AddClientIpRateLimiting(builder.Services);
         builder.Services.AddEndpointsApiExplorer();
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
@@ -101,6 +103,7 @@ public class VibraHekaProgram
 
         app.UseRouting();
         app.UseCors("AllowFrontend");
+        clientIpRateLimitingConfiguration.UseClientIpRateLimiting(app);
         app.UseAuthentication();
         app.UseAuthorization();
 

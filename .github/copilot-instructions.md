@@ -1,7 +1,7 @@
 # VibraHeka Backend — Instrucciones globales del proyecto
 
 Este fichero es la fuente de verdad de todas las reglas generales del repositorio.
-Todos los agentes (`CSharpExpert`, `CSharpQAExpert`, `ProductOwner`) deben seguirlas sin excepción.
+Todos los agentes (`ProductOwner`, `CSharpExpert`, `CSharpQAExpert`, `CSharpArchitect`, `CSharpCodeReviewer`) deben seguirlas sin excepción.
 
 ---
 ## 0. CONDICION CERO
@@ -192,21 +192,30 @@ El script realiza automáticamente:
 ProductOwner
   └─► CSharpExpert  (implementación — SIN tests)
         └─► CSharpQAExpert  (tests + auditoría + quality gate)
-              └─► ProductOwner  (veredicto final)
+              └─► ProductOwner
+                    └─► CSharpArchitect (revisión arquitectónica — sin implementación general)
+                          └─► CSharpCodeReviewer (último gate)
 ```
 
 ### Flujo directo (petición solo de tests)
 ```
 ProductOwner
   └─► CSharpQAExpert  (tests + quality gate)
-        └─► ProductOwner  (veredicto final)
+        └─► ProductOwner
+              └─► CSharpArchitect (revisión arquitectónica)
+                    └─► CSharpCodeReviewer (último gate)
 ```
 
 **Reglas:**
 - `CSharpExpert` **nunca escribe tests**.
 - `CSharpQAExpert` es el **único agente que escribe tests** y el único que ejecuta el quality gate.
+- El `ProductOwner` invoca `CSharpArchitect` solo después de terminar implementación y QA; también lo invoca tras QA en el flujo directo de tests.
+- `CSharpArchitect` revisa Result/programación funcional, clean code y arquitectura hexagonal. No implementa cambios generales; deriva hallazgos productivos a `CSharpExpert` y hallazgos de tests a `CSharpQAExpert`.
+- `CSharpCodeReviewer` es el gate final de nomenclatura, convenciones, estructura y comentarios. Deriva reparaciones productivas a `CSharpExpert` y reparaciones de tests a `CSharpQAExpert`.
+- Ante cualquier reparación, el flujo vuelve a QA para validar los cambios que correspondan, luego a `CSharpArchitect` y finalmente a `CSharpCodeReviewer`. El revisor siempre se ejecuta después de toda reparación y es el último gate.
+- Se permiten hasta **3 ciclos de reparación** por tarea. Si siguen existiendo hallazgos, se detiene el ciclo y se entrega al `ProductOwner` una lista concreta de bloqueos; no se repite una misma delegación sin cambios nuevos.
 - `CSharpQAExpert` **no cierra el ticket**; reporta veredicto al `ProductOwner`.
-- `ProductOwner` cierra el ticket solo con veredicto **LISTO** del `CSharpQAExpert`.
+- `ProductOwner` cierra el ticket solo con QA **LISTO**, revisión arquitectónica y revisión final **LISTO**.
 
 ---
 
@@ -379,4 +388,11 @@ public async Task<Result<RecordingEntity>> GetByIdAsync(string id, CancellationT
 - Sin datos sensibles en logs, respuestas HTTP o mensajes de error.
 - Sin `dynamic` ni `object` donde se puede tipar con genéricos.
 - La estructura de carpetas del proyecto **no puede modificarse**; los tests nuevos van en las carpetas existentes.
+
+## 13. Reglas adicionales para cambios nuevos
+
+- No crear métodos `static`; preferir dependencias y métodos de instancia. Las constantes y tipos estáticos existentes no implican permiso para añadir métodos estáticos.
+- Una clase por fichero. Antes de crear una clase o abstracción, inspeccionar las existentes y reutilizarlas si encajan.
+- Si integrar una responsabilidad en una clase existente evitaría duplicación, detenerse y preguntar al `ProductOwner` antes de implementar esa integración.
+- El código nuevo o modificado debe incluir comentarios explicativos útiles en las clases y métodos afectados, y en la lógica no obvia. Evitar comentarios vacíos, redundantes o que solo repitan el código.
 

@@ -10,16 +10,16 @@
 | Scope | Ubicación | Ejemplo |
 |-------|-----------|---------|
 | Setup, mocks, costrucción compartida | Clase base genérica de la suite | `GenericAdminAddRecordingTest.BuildValidCommand()` |
-| Local a la carpeta de test | Clase estática en el mismo directorio | `AdminAddRecordingCommandBuilder.cs` |
+| Local a la carpeta de test | Clase de instancia en el mismo directorio | `AdminAddRecordingCommandBuilder.cs` |
 | Compartido entre suites del proyecto | `Helpers/` en la raíz del proyecto | `UserFakeBuilder.cs` |
 
 ```csharp
 // ❌ PROHIBIDO — método helper privado inline
-private static AdminAddRecordingCommand BuildValidCommand() => new(...);
+private AdminAddRecordingCommand BuildValidCommand() => new(...);
 
 // ✅ OBLIGATORIO — en la clase base genérica de la suite
 // GenericAdminAddRecordingTest.cs
-protected static AdminAddRecordingCommand BuildValidCommand() => new(
+protected AdminAddRecordingCommand BuildValidCommand() => new(
     Name: "Meditacion test", Description: "Descripcion de test",
     Type: RecordingType.Meditacion,
     FileStream: new MemoryStream(new byte[] { 1, 2, 3 }),
@@ -56,20 +56,20 @@ RegistryPortMock.Verify(
 
 ### Entity builder con Bogus
 ```csharp
-public static class UserBuilder
+public sealed class UserBuilder
 {
-    private static readonly Faker Faker = new();
+    private readonly Faker _faker = new();
 
-    public static User Valid() => User.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FullName());
-    public static User WithEmail(string email) => User.Create(Guid.NewGuid(), email, Faker.Name.FullName());
+    public User Valid() => User.Create(Guid.NewGuid(), _faker.Internet.Email(), _faker.Name.FullName());
+    public User WithEmail(string email) => User.Create(Guid.NewGuid(), email, _faker.Name.FullName());
 }
 ```
 
 ### Mock factory centralizada
 ```csharp
-public static class UserRepositoryMockFactory
+public sealed class UserRepositoryMockFactory
 {
-    public static Mock<IUserRepository> Empty()
+    public Mock<IUserRepository> Empty()
     {
         Mock<IUserRepository> mock = new();
         mock.Setup(r => r.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
@@ -77,7 +77,7 @@ public static class UserRepositoryMockFactory
         return mock;
     }
 
-    public static Mock<IUserRepository> WithUser(User user)
+    public Mock<IUserRepository> WithUser(User user)
     {
         Mock<IUserRepository> mock = new();
         mock.Setup(r => r.GetByIdAsync(user.Id, It.IsAny<CancellationToken>()))
@@ -108,7 +108,7 @@ Antes de crear un helper, comprobar si ya existe en las clases base del proyecto
 
 ```csharp
 // ❌ PROHIBIDO — envolver métodos que ya existen
-public static async Task AuthenticateAsAdmin<TApp>(GenericAcceptanceTest<TApp> test) { ... }
+public async Task AuthenticateAsAdmin<TApp>(GenericAcceptanceTest<TApp> test) { ... }
 
 // ✅ OBLIGATORIO — usar directamente los métodos heredados
 string email = TheFaker.Internet.Email();
@@ -132,6 +132,13 @@ Los helpers específicos de cada feature (ej: `CreateValidRecordingEntity`, `Cle
 ---
 
 ## 5. Checklist de revisión por ticket
+
+### Reglas generales de implementación
+- [ ] Sin métodos `static`
+- [ ] Una clase por fichero
+- [ ] Se inspeccionaron y reutilizaron clases/abstracciones antes de crear duplicados
+- [ ] Si integrar en una clase existente evita duplicación, se consultó al `ProductOwner` antes de implementarlo
+- [ ] Las clases y métodos nuevos/modificados incluyen comentarios explicativos útiles; la lógica no obvia está aclarada sin comentarios redundantes
 
 ### Tests unitarios / funcionales
 - [ ] Cada clase bajo test tiene su carpeta con clase base genérica (§10 `copilot-instructions`)
