@@ -24,6 +24,9 @@ public class OrderLineDBModel : BaseAuditableDBModel
     public string SellableItemID { get; set; } = string.Empty;
 
     [DynamoDBProperty]
+    public string ReferenceID { get; set; } = string.Empty;
+
+    [DynamoDBProperty]
     public string SellablePriceID { get; set; } = string.Empty;
 
     [DynamoDBProperty]
@@ -52,4 +55,7 @@ public class OrderLineDBModel : BaseAuditableDBModel
 
     [DynamoDBProperty(typeof(MoneyConverter))]
     public Money Total { get; set; }
+
+    [DynamoDBProperty]
+    public List<OrderLineComponentDBModel> Components { get; set; } = [];
 }

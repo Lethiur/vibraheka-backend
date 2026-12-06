@@ -19,6 +19,7 @@ public sealed class AdminActivateProductCommandHandlerTest
     private Mock<IRecordingRegistryPort> _registryPortMock = default!;
     private Mock<IEventRepositoryPort> _eventRepositoryMock = default!;
     private Mock<ISubscriptionPlanPort> _subscriptionPlanPortMock = default!;
+    private Mock<IBundleRegistryPort> _bundleRegistryPortMock = default!;
     private Mock<ILogger<AdminActivateProductCommandHandler>> _loggerMock = default!;
     private AdminActivateProductCommandHandler _handler = default!;
 
@@ -28,12 +29,14 @@ public sealed class AdminActivateProductCommandHandlerTest
         _registryPortMock = new Mock<IRecordingRegistryPort>();
         _eventRepositoryMock = new Mock<IEventRepositoryPort>();
         _subscriptionPlanPortMock = new Mock<ISubscriptionPlanPort>();
+        _bundleRegistryPortMock = new Mock<IBundleRegistryPort>();
         _loggerMock = new Mock<ILogger<AdminActivateProductCommandHandler>>();
 
         _handler = new AdminActivateProductCommandHandler(
             _registryPortMock.Object,
             _eventRepositoryMock.Object,
             _subscriptionPlanPortMock.Object,
+            _bundleRegistryPortMock.Object,
             _loggerMock.Object);
     }
 
@@ -61,6 +64,7 @@ public sealed class AdminActivateProductCommandHandlerTest
         _subscriptionPlanPortMock.VerifyNoOtherCalls();
         _registryPortMock.VerifyNoOtherCalls();
         _eventRepositoryMock.VerifyNoOtherCalls();
+        _bundleRegistryPortMock.VerifyNoOtherCalls();
     }
 
     [Test]
@@ -85,6 +89,7 @@ public sealed class AdminActivateProductCommandHandlerTest
         _subscriptionPlanPortMock.VerifyNoOtherCalls();
         _registryPortMock.VerifyNoOtherCalls();
         _eventRepositoryMock.VerifyNoOtherCalls();
+        _bundleRegistryPortMock.VerifyNoOtherCalls();
     }
 
     [Test]
@@ -125,6 +130,47 @@ public sealed class AdminActivateProductCommandHandlerTest
         _eventRepositoryMock.VerifyNoOtherCalls();
         _registryPortMock.VerifyNoOtherCalls();
         _subscriptionPlanPortMock.VerifyNoOtherCalls();
+        _bundleRegistryPortMock.VerifyNoOtherCalls();
+    }
+
+    [Test]
+    [DisplayName("Should activate bundle when ProductType is Bundle")]
+    public async Task ShouldActivateBundleWhenTypeIsBundle()
+    {
+        string bundleId = Guid.NewGuid().ToString();
+        AdminActivateProductCommand command = new(ProductType.Bundle, bundleId);
+
+        _bundleRegistryPortMock
+            .Setup(x => x.ActivateBundleAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(Unit.Value));
+
+        Result<Unit> result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.That(result.IsSuccess, Is.True);
+        _bundleRegistryPortMock.Verify(x => x.ActivateBundleAsync(bundleId, CancellationToken.None), Times.Once);
+        _bundleRegistryPortMock.VerifyNoOtherCalls();
+        _registryPortMock.VerifyNoOtherCalls();
+        _eventRepositoryMock.VerifyNoOtherCalls();
+        _subscriptionPlanPortMock.VerifyNoOtherCalls();
+    }
+
+    [Test]
+    [DisplayName("Should return CAT-018 when bundle to activate does not exist")]
+    public async Task ShouldReturnNotFoundWhenBundleDoesNotExist()
+    {
+        string bundleId = Guid.NewGuid().ToString();
+        AdminActivateProductCommand command = new(ProductType.Bundle, bundleId);
+
+        _bundleRegistryPortMock
+            .Setup(x => x.ActivateBundleAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<Unit>(CatalogErrors.BundleNotFound));
+
+        Result<Unit> result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(CatalogErrors.BundleNotFound));
+        _bundleRegistryPortMock.Verify(x => x.ActivateBundleAsync(bundleId, CancellationToken.None), Times.Once);
+        _bundleRegistryPortMock.VerifyNoOtherCalls();
     }
 
     [Test]

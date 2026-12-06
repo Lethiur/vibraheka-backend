@@ -1,8 +1,12 @@
 using CSharpFunctionalExtensions;
+using NMoneys;
 using VibraHeka.Application.Abstractions.Transactions;
 using VibraHeka.Application.Commerce.Models;
 using VibraHeka.Application.Commerce.Ports.Out;
 using VibraHeka.Application.Payments.Ports.Out;
+using VibraHeka.Domain.Catalog.Entities;
+using VibraHeka.Domain.Catalog.Enums;
+using VibraHeka.Domain.Catalog.Errors;
 using VibraHeka.Domain.Catalog.Ports.Out;
 using VibraHeka.Domain.Commerce.Entities;
 using VibraHeka.Domain.Commerce.Errors;
@@ -21,6 +25,7 @@ public class CreateOrderCommandHandler(
     IAtomicWriteStore transactionStore,
     ISellableItemPricePort sellableItemPricePort,
     ISellableItemPort sellableItemPort,
+    IBundleRegistryPort bundleRegistry,
     IOrderWritePort orderWritePort,
     IOrderLineWritePort orderLineWritePort,
     IPaymentAttemptWritePort paymentAttemptWritePort,
@@ -44,17 +49,114 @@ public class CreateOrderCommandHandler(
         }
 
         OrderEntity orderEntity = OrderFactory.ForUser(currentUserService.UserId!);
+        List<OrderLineEntity> orderLines = [];
+        List<(OrderLineEntity OrderLine, BundleEntity Bundle)> bundleLines = [];
 
         foreach (CreateOrderLineDTO orderLine in request.dto.OrderLines)
         {
-            (bool _, bool isFailure, OrderLineEntity orderLineEntity) = await
-                GetOrderLineAsync(orderLine, cancellationToken);
+            Result<OrderLineEntity> orderLineResult = await GetOrderLineAsync(orderLine, cancellationToken);
+            if (orderLineResult.IsFailure)
+            {
+                return Result.Failure<OrderCheckoutModel>(orderLineResult.Error);
+            }
+            OrderLineEntity orderLineEntity = orderLineResult.Value;
+            orderLineEntity.Quantity = orderLine.Quantity;
+            orderLineEntity.Subtotal = new Money(
+                orderLineEntity.UnitPrice.Amount * orderLine.Quantity,
+                orderLineEntity.UnitPrice.CurrencyCode);
+            // Taxes and discounts retain their current values; only the quantity-based
+            // base amount changes so the persisted total matches the payment quantity.
+            orderLineEntity.Total = orderLineEntity.Subtotal
+                - orderLineEntity.DiscountAmount
+                + orderLineEntity.TaxAmount;
 
-            if (isFailure)
+            if (orderLineEntity.Type == SellableItemType.Bundle)
+            {
+                Result<BundleEntity> bundleResult = await bundleRegistry.GetByIdAsync(
+                    orderLineEntity.ReferenceID, cancellationToken);
+                if (bundleResult.IsFailure)
+                {
+                    return Result.Failure<OrderCheckoutModel>(CommerceErrors.FailedToOperateWithOrderLines);
+                }
+
+                if (!bundleResult.Value.IsActive)
+                {
+                    return Result.Failure<OrderCheckoutModel>(CatalogErrors.BundleNotFound);
+                }
+
+                bundleLines.Add((orderLineEntity, bundleResult.Value));
+            }
+
+            orderLines.Add(orderLineEntity);
+        }
+
+        // OrderEntity aggregates monetary values with currency-sensitive arithmetic.
+        // Reject mixed-currency carts before building the order or starting payment.
+        CurrencyIsoCode orderCurrency = orderLines[0].UnitPrice.CurrencyCode;
+        if (orderLines.Any(orderLine => orderLine.UnitPrice.CurrencyCode != orderCurrency))
+        {
+            return Result.Failure<OrderCheckoutModel>(CommerceErrors.InvalidOrderLines);
+        }
+
+        string[] componentReferences = bundleLines
+            .SelectMany(bundleLine => bundleLine.Bundle.Items)
+            .Select(item => item.ReferenceID)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        Dictionary<string, SellableItemEntity> sellablesByReference = [];
+        if (componentReferences.Length > 0)
+        {
+            Result<IReadOnlyCollection<SellableItemEntity>> componentsResult =
+                await sellableItemPort.GetSellableItemsByReferencesAsync(componentReferences, cancellationToken);
+            if (componentsResult.IsFailure)
             {
                 return Result.Failure<OrderCheckoutModel>(CommerceErrors.FailedToOperateWithOrderLines);
             }
-            orderLineEntity.Quantity = orderLine.Quantity;
+
+            foreach (SellableItemEntity component in componentsResult.Value)
+            {
+                sellablesByReference.TryAdd(component.ReferenceID, component);
+            }
+        }
+
+        foreach ((OrderLineEntity orderLineEntity, BundleEntity bundle) in bundleLines)
+        {
+            List<OrderLineComponentEntity> components = [];
+            foreach (BundleItemEntity item in bundle.Items)
+            {
+                if (!sellablesByReference.TryGetValue(item.ReferenceID, out SellableItemEntity? component))
+                {
+                    return Result.Failure<OrderCheckoutModel>(CommerceErrors.FailedToOperateWithOrderLines);
+                }
+
+                if (!component.IsActive)
+                {
+                    return Result.Failure<OrderCheckoutModel>(CatalogErrors.SellableItemNotFound);
+                }
+
+                // The snapshot must remain meaningful after the catalog item changes or is removed.
+                components.Add(new OrderLineComponentEntity
+                {
+                    OrderLineComponentID = Guid.NewGuid().ToString(),
+                    OrderLineID = orderLineEntity.OrderLineID,
+                    ReferenceID = item.ReferenceID,
+                    ProductNameSnapshot = component.Name,
+                    ProductTypeSnapshot = item.ProductType,
+                    Quantity = item.Quantity * orderLineEntity.Quantity,
+                    AllocatedAmount = Money.Zero(orderLineEntity.UnitPrice.CurrencyCode),
+                    Created = DateTimeOffset.UtcNow,
+                    LastModified = DateTimeOffset.UtcNow,
+                    CreatedBy = currentUserService.UserId,
+                    LastModifiedBy = currentUserService.UserId
+                });
+            }
+
+            orderLineEntity.Components = components;
+        }
+
+        foreach (OrderLineEntity orderLineEntity in orderLines)
+        {
             orderEntity.AddLine(orderLineEntity);
         }
 
@@ -107,12 +209,17 @@ public class CreateOrderCommandHandler(
         CancellationToken cancellationToken)
     {
         return sellableItemPort.GetSellableItemByIdAsync(orderLine.SellableItemID, cancellationToken)
+            .Ensure(sellableItemFromDynamo => sellableItemFromDynamo.IsActive, CatalogErrors.SellableItemNotFound)
             .BindTry(sellableItemFromDynamo =>
             {
                 return sellableItemPricePort.GetSellableItemPriceById(orderLine.SellableItemPriceID, cancellationToken)
-                    .Map(sellablePriceFromDynamo => OrderLineEntityFactory.FromSellableInformation(
-                        sellableItemFromDynamo, sellablePriceFromDynamo,
-                        currentUserService.UserId!));
+                // Inactive prices and prices belonging to another item must never be accepted.
+                .Bind(sellablePriceFromDynamo =>
+                    sellablePriceFromDynamo.IsActive
+                    && sellablePriceFromDynamo.SellableItemID == sellableItemFromDynamo.SellableItemID
+                        ? Result.Success(OrderLineEntityFactory.FromSellableInformation(
+                            sellableItemFromDynamo, sellablePriceFromDynamo, currentUserService.UserId!))
+                        : Result.Failure<OrderLineEntity>(CatalogErrors.SellableItemPriceNotFound));
             });
     }
 }

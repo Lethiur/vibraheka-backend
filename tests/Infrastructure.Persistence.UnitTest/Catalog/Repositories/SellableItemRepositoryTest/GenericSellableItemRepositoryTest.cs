@@ -1,5 +1,7 @@
+using System.Reflection;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.DataModel;
+using Amazon.DynamoDBv2.DocumentModel;
 using Infrastructure.Persistence.Catalog.Mappers;
 using Infrastructure.Persistence.Catalog.Models;
 using Infrastructure.Persistence.Catalog.Repositories;
@@ -38,5 +40,14 @@ public abstract class GenericSellableItemRepositoryTest
             Name = "Test Sellable Item",
             IsActive = true,
         };
+
+    protected Table BuildFakeTable()
+    {
+        Mock<IAmazonDynamoDB> tableClientMock = new();
+        TableConfig config = new("test-table");
+        ConstructorInfo constructor = typeof(Table).GetConstructors(
+            BindingFlags.Instance | BindingFlags.NonPublic)[0];
+        return (Table)constructor.Invoke([tableClientMock.Object, config]);
+    }
 }
 

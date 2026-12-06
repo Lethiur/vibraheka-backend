@@ -154,7 +154,7 @@ private AdminAddRecordingCommandHandler Handler = default!;
 | `Infrastructure.IntegrationTests` | Integración real con DynamoDB/S3/Cognito | **Sí** |
 | `Web.AcceptanceTests` | Tests E2E del API con `WebApplicationFactory` | **Sí** |
 
-Los tests de integración y aceptación se excluyen del quality gate automático. Se ejecutan manualmente con entorno AWS disponible.
+Las suites de integración y aceptación forman parte de la medición independiente de cobertura y requieren el entorno AWS disponible. Se mide Infrastructure para integración y Web/API para aceptación, cada suite dentro de su ámbito; no se pueden aprobar con resultados parciales ni compensar con cobertura de otras categorías.
 
 ---
 
@@ -168,10 +168,11 @@ Solo `CSharpQAExpert` ejecuta el quality gate. Seleccionar script según SO:
 | **Linux / macOS (bash)** | `chmod +x tool/quality_gate.sh && ./tool/quality_gate.sh` |
 
 El script realiza automáticamente:
-1. `dotnet test` con cobertura (`XPlat Code Coverage`)
-2. Generación de reporte HTML con `reportgenerator` en `coverage/report/`
-3. Verificación umbral **≥ 80%** de cobertura de línea en Application e Infrastructure
-4. `dotnet format --verify-no-changes`
+1. Ejecuta serialmente cada proyecto con cobertura (`XPlat Code Coverage`), separado en suites unitarias, funcionales, integración y aceptación.
+2. Genera reportes independientes de línea y HTML en `coverage/run-*/<categoría>/report/`; conserva ejecuciones previas.
+3. Mide Domain/Application/Infrastructure/Infrastructure.Persistence/Infrastructure.Rest.Client en unitarias, Infrastructure/Infrastructure.Persistence/Infrastructure.Rest.Client en integración y Web/API en aceptación; exige **≥ 80%** de cobertura de línea en cada una. Las funcionales se informan aparte y no compensan otras categorías.
+4. Considera una categoría fallida si cualquiera de sus suites falla, aunque alcance el porcentaje.
+5. Ejecuta `dotnet format --verify-no-changes`.
 
 ### Regla de formateo preventivo — OBLIGATORIA para agentes técnicos
 - Todo cambio de código debe escribirse conforme al estilo de `dotnet format`.

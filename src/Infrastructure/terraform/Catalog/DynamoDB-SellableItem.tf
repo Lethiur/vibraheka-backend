@@ -9,11 +9,6 @@ resource "aws_dynamodb_table" "Catalog_SellableItems" {
   }
 
   attribute {
-    name = "SellableItemID"
-    type = "S"
-  }
-
-  attribute {
     name = "ReferenceID"
     type = "S"
   }
@@ -23,7 +18,7 @@ resource "aws_dynamodb_table" "Catalog_SellableItems" {
     name            = "ReferenceID-Index"
     projection_type = "ALL"
   }
-  
+
   tags = local.tags
 }
 

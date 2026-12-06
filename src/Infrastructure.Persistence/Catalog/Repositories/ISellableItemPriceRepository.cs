@@ -12,6 +12,9 @@ public interface ISellableItemPriceRepository
     Task<Result<List<SellableItemPriceEntity>>> GetBySellableItemIdAsync(
         string sellableItemId, CancellationToken ct);
 
+    Task<Result<IReadOnlyCollection<SellableItemPriceEntity>>> GetBySellableItemIdsAsync(
+        IReadOnlyCollection<string> sellableItemIds, CancellationToken ct);
+
     Task<Result<SellableItemPriceEntity>> GetBySellableItemPriceIdAsync(
         string sellableItemPriceId, CancellationToken cancellationToken);
 

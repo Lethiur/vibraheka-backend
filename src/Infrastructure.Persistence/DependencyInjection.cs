@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddSingleton<SellableItemEntityMapper>();
         services.AddSingleton<SellableItemPriceEntityMapper>();
         services.AddSingleton<SubscriptionPlanEntityMapper>();
+        services.AddSingleton<BundleEntityMapper>();
     }
 
     private static void AttachDynamoServices(this IServiceCollection services)
@@ -58,6 +59,8 @@ public static class DependencyInjection
         services.AddSingleton<IRecordingRegistryPort, RecordingsAdapter>();
         services.AddSingleton<IEventRepositoryPort, EventAdapter>();
         services.AddSingleton<ISubscriptionPlanPort, SubscriptionPlanAdapter>();
+        services.AddSingleton<IBundleRegistryPort, BundleAdapter>();
+        services.AddSingleton<IBundleWritePort, BundleWriteAdapter>();
     }
 
     private static void AttachRepositories(this IServiceCollection services)
@@ -69,6 +72,7 @@ public static class DependencyInjection
         services.AddSingleton<IRecordingRepository, RecordingRepository>();
         services.AddSingleton<ISubscriptionPlanRepository, SubscriptionPlanRepository>();
         services.AddSingleton<EventRepository>();
+        services.AddSingleton<BundleRepository>();
     }
 }
 

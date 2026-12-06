@@ -67,7 +67,9 @@ public class StripeAPIClient(ILogger<StripeAPIClient> logger)
             ProductService productService = new();
             ProductCreateOptions productCreateOptions = new()
             {
-                Name = request.Name, Description = request.Description, Metadata = request.Metadata
+                Name = request.Name,
+                Description = request.Description,
+                Metadata = request.Metadata
             };
 
             Product product = await productService.CreateAsync(productCreateOptions, cancellationToken: token);
@@ -86,6 +88,15 @@ public class StripeAPIClient(ILogger<StripeAPIClient> logger)
             {
                 logger.LogInformation("Created Stripe product {ProductId} and price {PriceId} in {ElapsedMs}ms",
                     product.Id, priceResult.Value, stopwatch.ElapsedMilliseconds);
+            }
+            else
+            {
+                Result<Unit> compensationResult = await DeleteProductAsync(product.Id, token);
+                if (compensationResult.IsFailure)
+                {
+                    logger.LogError("Failed to compensate Stripe product {ProductId} after price creation failed: {Error}",
+                        product.Id, compensationResult.Error);
+                }
             }
 
             return priceResult.Map(priceID => new CreateProductAndPriceResponse()
@@ -218,6 +229,51 @@ public class StripeAPIClient(ILogger<StripeAPIClient> logger)
     }
 
     /// <summary>
+    /// Deactivates the price and archives the product created by a failed catalog registration.
+    /// Stripe products and prices with references cannot always be deleted, so both are deactivated instead.
+    /// </summary>
+    public async Task<Result<Unit>> DeleteProductAndPriceAsync(
+        string productId, string priceId, CancellationToken cancellationToken)
+    {
+        Result<Unit> priceCompensationResult = Result.Success(Unit.Value);
+        try
+        {
+            PriceService priceService = new();
+            await priceService.UpdateAsync(priceId, new PriceUpdateOptions { Active = false },
+                cancellationToken: CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to deactivate Stripe price {PriceId}", priceId);
+            priceCompensationResult = Result.Failure<Unit>(StripeErrors.FailedToCreateProductAndPrice);
+        }
+
+        Result<Unit> productCompensationResult = await DeleteProductAsync(productId, CancellationToken.None);
+        if (productCompensationResult.IsFailure)
+        {
+            return productCompensationResult;
+        }
+
+        return priceCompensationResult;
+    }
+
+    private async Task<Result<Unit>> DeleteProductAsync(string productId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            ProductService productService = new();
+            await productService.UpdateAsync(productId, new ProductUpdateOptions { Active = false },
+                cancellationToken: CancellationToken.None);
+            return Result.Success(Unit.Value);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to archive Stripe product {ProductId}", productId);
+            return Result.Failure<Unit>(StripeErrors.FailedToCreateProductAndPrice);
+        }
+    }
+
+    /// <summary>
     /// Initiates a Stripe Checkout session for a subscription order and returns the result containing the session's details.
     /// </summary>
     /// <param name="orderRequest">The subscription order details, including customer information, trial period settings, payment method collection preferences, and behavior when no payment method is provided.</param>
@@ -306,9 +362,11 @@ public class StripeAPIClient(ILogger<StripeAPIClient> logger)
     {
         List<SessionLineItemOptions> sessionLineItemListOptions = order.OrderLines.Select(line =>
                 new SessionLineItemOptions()
-                    {
-                        Price = line.PriceRef, Quantity = line.Quantity, Metadata = line.Metadata
-                    })
+                {
+                    Price = line.PriceRef,
+                    Quantity = line.Quantity,
+                    Metadata = line.Metadata
+                })
             .ToList();
 
         return new SessionCreateOptions

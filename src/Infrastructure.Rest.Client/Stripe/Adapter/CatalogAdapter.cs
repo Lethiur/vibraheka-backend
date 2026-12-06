@@ -120,6 +120,11 @@ public class CatalogAdapter(StripeAPIClient Client, ILogger<CatalogAdapter> Logg
             }).MapError(_ => CatalogErrors.FailedToCreateProduct);
     }
 
+    public Task<Result<Unit>> DeleteProductInGatewayAsync(ProductGatewayCreatedResponseModel product,
+        CancellationToken cancellationToken) =>
+        Client.DeleteProductAndPriceAsync(product.ProductGatewayID, product.ProductGatewayPriceID, cancellationToken)
+            .MapError(_ => CatalogErrors.FailedToCreateProduct);
+
     /// <summary>
     /// Updates an existing product's name and description in Stripe.
     /// </summary>

@@ -1,0 +1,23 @@
+type: object
+additionalProperties: false
+required:
+  - id
+  - amount
+  - currency
+  - kind
+properties:
+  id:
+    type: string
+    description: Unique identifier for this bundle price.
+  amount:
+    type: number
+    format: decimal
+    description: Bundle price, independent from its component prices.
+  currency:
+    type: string
+    description: ISO currency code.
+  kind:
+    $ref: '../../../Common/Enums/PriceKind.yml#/components/schemas/PriceKind'
+  billingInterval:
+    $ref: '../../../Common/Enums/BillingInterval.yml#/components/schemas/BillingInterval'
+    nullable: true

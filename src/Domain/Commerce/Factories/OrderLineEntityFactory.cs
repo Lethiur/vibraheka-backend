@@ -13,16 +13,18 @@ public static class OrderLineEntityFactory
         return new OrderLineEntity()
         {
             SellableItemID = sellableItem.SellableItemID,
+            ReferenceID = sellableItem.ReferenceID,
             NameSnapshot = sellableItem.Name,
             Total = sellableItemPrice.Amount,
             UnitPrice = sellableItemPrice.Amount,
-            Type = SellableItemType.Product,
+            Type = sellableItem.Type,
             OrderLineID = Guid.NewGuid().ToString(),
-            DiscountAmount = Money.Zero(),
+            // Zero-valued adjustments must use the price currency so later arithmetic remains valid.
+            DiscountAmount = Money.Zero(sellableItemPrice.Amount.CurrencyCode),
             PaymentGatewayPriceIDSnapshot = sellableItemPrice.ExternalPriceID,
             PaymentGatewayProductIDSnapshot = sellableItemPrice.ExternalProductID,
-            TaxAmount = Money.Zero(),
-            SellablePriceID = Guid.NewGuid().ToString(),
+            TaxAmount = Money.Zero(sellableItemPrice.Amount.CurrencyCode),
+            SellablePriceID = sellableItemPrice.SellableItemPriceID,
             Created = DateTimeOffset.UtcNow,
             LastModified = DateTimeOffset.UtcNow,
             CreatedBy = userID,

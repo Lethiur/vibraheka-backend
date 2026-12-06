@@ -11,6 +11,7 @@ public class AdminActivateProductCommandHandler(
     IRecordingRegistryPort registryPort,
     IEventRepositoryPort eventRepository,
     ISubscriptionPlanPort subscriptionPlanPort,
+    IBundleRegistryPort bundleRegistry,
     ILogger<AdminActivateProductCommandHandler> logger) : IRequestHandler<AdminActivateProductCommand, Result<Unit>>
 {
     public async Task<Result<Unit>> Handle(AdminActivateProductCommand request, CancellationToken cancellationToken)
@@ -23,6 +24,8 @@ public class AdminActivateProductCommandHandler(
                 return await eventRepository.ActivateEventAsync(request.ProductID, cancellationToken);
             case ProductType.SubscriptionPlan:
                 return await subscriptionPlanPort.ActivateSubscriptionPlanAsync(request.ProductID, cancellationToken);
+            case ProductType.Bundle:
+                return await bundleRegistry.ActivateBundleAsync(request.ProductID, cancellationToken);
             case ProductType.Therapy:
                 
             default:

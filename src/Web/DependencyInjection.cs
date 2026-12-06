@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using VibraHeka.Web.Controllers.Auth;
+using VibraHeka.Web.Controllers.Catalog.Bundles;
 using VibraHeka.Web.Controllers.Catalog.Pricing;
 using VibraHeka.Web.Controllers.Catalog.Recordings;
 using VibraHeka.Web.Controllers.Catalog.SubscriptionPlans;
@@ -26,6 +27,7 @@ public static class DependencyInjection
         builder.Services.AddSingleton<OrdersMapper>();
         builder.Services.AddSingleton<EventMapper>();
         builder.Services.AddSingleton<PricingMapper>();
+        builder.Services.AddSingleton<BundleMapper>();
         builder.Services.AddSingleton<RecordingMapper>();
         builder.Services.AddSingleton<EmailTemplateMapper>();
         builder.Services.AddSingleton<SettingsMapper>();
