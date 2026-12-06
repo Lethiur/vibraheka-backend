@@ -1,0 +1,15 @@
+﻿components:
+  schemas:
+    CatalogProductType:
+      title: CatalogProductType
+      type: string
+      enum:
+        - digitalRecording
+        - therapy
+        - subscriptionPlan
+        - event
+      x-enumNames:
+        - DigitalRecording
+        - Therapy
+        - SubscriptionPlan
+        - Event

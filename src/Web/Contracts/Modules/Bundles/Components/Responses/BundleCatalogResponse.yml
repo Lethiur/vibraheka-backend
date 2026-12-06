@@ -1,0 +1,30 @@
+type: object
+additionalProperties: false
+required:
+  - id
+  - name
+  - type
+  - sellableItemId
+  - prices
+  - components
+properties:
+  id:
+    type: string
+    description: Unique bundle identifier.
+  name:
+    type: string
+    description: Bundle name.
+  type:
+    $ref: '../../../Common/Enums/SellableItemType.yml#/components/schemas/SellableItemType'
+    description: Sellable catalog item type.
+  sellableItemId:
+    type: string
+    description: Identifier used to purchase the bundle as a sellable item.
+  prices:
+    type: array
+    items:
+      $ref: './BundlePriceResponse.yml'
+  components:
+    type: array
+    items:
+      $ref: './BundleComponentResponse.yml'

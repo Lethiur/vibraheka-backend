@@ -10,6 +10,12 @@ public interface ISellableItemPort
 
     public Task<Result<SellableItemEntity>> GetSellableItemByReferenceAsync(string referenceID, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Loads sellables and their prices for a set of references in bulk.
+    /// </summary>
+    public Task<Result<IReadOnlyCollection<SellableItemEntity>>> GetSellableItemsByReferencesAsync(
+        IReadOnlyCollection<string> referenceIDs, CancellationToken cancellationToken);
+
     public Task<Result<Unit>> DeactivateSellableItemAsync(string referenceID, CancellationToken cancellationToken);
 
     public Task<Result<Unit>> ActivateSellableItemAsync(string referenceID, CancellationToken cancellationToken);

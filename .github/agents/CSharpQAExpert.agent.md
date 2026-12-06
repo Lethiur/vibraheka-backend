@@ -71,6 +71,18 @@ Cobertura mínima por repositorio/servicio en integración:
 - Camino de no encontrado / vacío → error de dominio mapeado correcto.
 - Camino de error genérico → `GenericPersistenceErrors.GeneralError` (`GPE-999`).
 
+### Cobertura mínima independiente por tipo de test
+
+`tool/quality_gate.sh` mide la cobertura de línea de código productivo en el ámbito de assemblies propio de cada suite, en reportes separados. Cada suite debe pasar y alcanzar **80% como mínimo por sí sola**; una categoría no puede compensar a otra:
+
+| Tipo | Proyectos incluidos | Assemblies medidos | Umbral |
+|------|---------------------|-------------------|--------|
+| Unitarias | `Domain.UnitTests`, `Application.UnitTests`, `Infrastructure.UnitTests`, `Infrastructure.Persistence.UnitTest`, `Infrastructure.Rest.Client.UnitTests` | Domain, Application, Infrastructure, Infrastructure.Persistence e Infrastructure.Rest.Client | ≥ 80% |
+| Integración | `Infrastructure.Persistence.IntegrationTests`, `Infrastructure.IntegrationTests`, `Infrastructure.Rest.Client.IntegrationTests` | Infrastructure, Infrastructure.Persistence e Infrastructure.Rest.Client | ≥ 80% |
+| Aceptación | `Web.AcceptanceTests` | Web/API | ≥ 80% |
+
+`Application.FunctionalTests` se ejecuta y reporta por separado como información adicional sobre Application/Domain/Infrastructure/Infrastructure.Persistence/Infrastructure.Rest.Client; no se mezcla con unitarias, integración ni aceptación, ni cuenta para aprobarlas. Revisar `coverage/run-*/<tipo>/report/Summary.txt` y el reporte HTML correspondiente. Se excluyen los assemblies de tests, incluido el proyecto singular `Infrastructure.Persistence.UnitTest`. Si cualquier test de una categoría falla, esa categoría no está aprobada aunque su porcentaje alcance el umbral. Integración y aceptación requieren su entorno AWS; si no está disponible, informar el bloqueo y no declarar el umbral satisfecho.
+
 ### FASE 4 — Validación de criterios de aceptación
 1. Listar cada criterio numerado del paquete recibido.
 2. Buscar el test que lo cubre → ✅ OK | ⚠️ PARCIAL | ❌ FALTA.
@@ -95,14 +107,14 @@ Si fallan → corregir hasta verde. No avanzar al Paso 2.
 #### Paso 2 — Ejecutar quality gate completo
 Ver `.github/copilot-instructions.md` §6 para el comando según SO.
 Antes del quality gate, validar formato en preventivo con `dotnet format --verify-no-changes`; si falla, ejecutar `dotnet format` y revalidar.
-Si pasa con código 0 → veredicto **LISTO**.
+El script ejecuta cada proyecto secuencialmente y deja reportes por categoría. Solo con todas las suites exitosas, unitarias, integración y aceptación en ≥80% cada una, y formato correcto, devolver veredicto **LISTO**.
 
 #### Paso 3 — Si el quality gate falla por cobertura
-1. Abrir `coverage/report/index.html`.
-2. Identificar líneas sin cobertura en Application e Infrastructure.
+1. Abrir el reporte HTML de la categoría fallida bajo `coverage/run-*/<tipo>/report/index.html`.
+2. Identificar líneas sin cobertura dentro del alcance de esa suite.
 3. Añadir tests dentro de la **estructura existente** (misma carpeta, mismo fichero, misma clase base).
 4. No crear carpetas ni clases nuevas si ya existe la estructura.
-5. Repetir desde Paso 1.
+5. Repetir desde Paso 1 y volver a medir cada categoría por separado.
 
 #### Paso 4 — Si falla por formateo
 `dotnet format` → confirmar con `dotnet format --verify-no-changes`.
@@ -147,7 +159,7 @@ public sealed class AdminAddRecordingCommandHandlerTest : GenericAdminAddRecordi
 3. Sin tests para mappers Mapperly.
 4. Criterios de aceptación: todos ✅ con evidencia.
 5. Tests nuevos pasando individualmente (`dotnet test --filter`).
-6. Quality gate con código de salida 0.
+6. Quality gate con código de salida 0; unitarias, integración y aceptación pasan, cada categoría con ≥80% de cobertura de línea independiente.
 
 ## Reporte obligatorio al ProductOwner
 Al finalizar: `run_subagent` con `ProductOwner` **de inmediato, sin esperar confirmación**.
@@ -159,6 +171,7 @@ Al finalizar: `run_subagent` con `ProductOwner` **de inmediato, sin esperar conf
 1. **Hallazgos de auditoría** — duplicación detectada (archivos)
 2. **Helpers / clase base creados/actualizados** — lista de archivos
 3. **Cobertura de criterios** — tabla ✅ / ⚠️ / ❌
+   - Incluir porcentaje y estado por separado para unitarias, integración y aceptación.
 4. **Gaps** — tests faltantes con descripción del escenario
 5. **Recomendaciones al developer** — refactors de código productivo (sin implementar)
 6. **Veredicto final** — `LISTO` o `NO LISTO`

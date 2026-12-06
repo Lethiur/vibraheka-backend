@@ -1,0 +1,14 @@
+components:
+  schemas:
+    SellableItemType:
+      title: SellableItemType
+      description: The type of a sellable catalog entry.
+      type: string
+      enum:
+        - product
+        - bundle
+        - subscriptionPlan
+      x-enumNames:
+        - Product
+        - Bundle
+        - SubscriptionPlan

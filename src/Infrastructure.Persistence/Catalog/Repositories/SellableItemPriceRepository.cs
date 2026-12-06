@@ -22,6 +22,10 @@ public class SellableItemPriceRepository(
     ILogger<SellableItemPriceRepository> logger)
     : GenericDynamoRepository<SellableItemPriceDBModel>(context, client, logger), ISellableItemPriceRepository
 {
+    // Keep filter expressions below DynamoDB's expression-size limit while still
+    // reducing the operation to one scan per sellable chunk.
+    private const int MaxFilterValues = 50;
+
     public async Task<Result<SellableItemPriceEntity>> GetBySellableItemIdAndKindAsync(
         string sellableItemId, PriceKind kind, CancellationToken ct)
     {
@@ -44,6 +48,41 @@ public class SellableItemPriceRepository(
             .MapError(error => error == CatalogErrors.SellableItemPriceNotFound
                 ? error
                 : CatalogErrors.FailedToQuerySellableItemPrice);
+    }
+
+    /// <summary>
+    /// Retrieves all prices for multiple sellables with chunked table scans.
+    /// </summary>
+    public async Task<Result<IReadOnlyCollection<SellableItemPriceEntity>>> GetBySellableItemIdsAsync(
+        IReadOnlyCollection<string> sellableItemIds, CancellationToken ct)
+    {
+        List<SellableItemPriceDBModel> models = [];
+        foreach (string[] sellableItemIdChunk in sellableItemIds.Distinct().Chunk(MaxFilterValues))
+        {
+            DynamoExpression filter = new()
+            {
+                Expression = $"SellableItemID IN ({string.Join(", ", sellableItemIdChunk.Select((_, index) => $":sellableItem{index}"))})",
+                AttributeValues = sellableItemIdChunk
+                    .Select((sellableItemId, index) => new
+                    {
+                        Key = $":sellableItem{index}",
+                        Value = new AttributeValue { S = sellableItemId }
+                    })
+                    .ToDictionary(item => item.Key, item => item.Value)
+            };
+
+            Result<List<SellableItemPriceDBModel>> batchResult = await ScanWithFilterAsync(filter, ct);
+            if (batchResult.IsFailure)
+            {
+                return Result.Failure<IReadOnlyCollection<SellableItemPriceEntity>>(
+                    CatalogErrors.FailedToQuerySellableItemPrice);
+            }
+
+            models.AddRange(batchResult.Value);
+        }
+
+        return Result.Success<IReadOnlyCollection<SellableItemPriceEntity>>(
+            models.ConvertAll(mapper.ToDomain));
     }
 
     public async Task<Result<List<SellableItemPriceEntity>>> GetBySellableItemIdAsync(string sellableItemId,

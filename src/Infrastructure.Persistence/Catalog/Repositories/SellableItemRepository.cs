@@ -21,6 +21,10 @@ public class SellableItemRepository(
     ILogger<SellableItemRepository> logger)
     : GenericDynamoRepository<SellableItemDBModel>(context, client, logger), ISellableItemRepository
 {
+    // Keep filter expressions below DynamoDB's expression-size limit while still
+    // reducing the operation to one scan per reference chunk.
+    private const int MaxFilterValues = 50;
+
     public async Task<Result<SellableItemEntity>> GetByReferenceIdAsync(string referenceId, CancellationToken ct)
     {
         return (await FindOneByIndex("ReferenceID-Index", referenceId, ct))
@@ -28,6 +32,42 @@ public class SellableItemRepository(
                 ? CatalogErrors.SellableItemNotFound
                 : CatalogErrors.FailedToQuerySellableItem)
             .Map(mapper.ToDomain);
+    }
+
+    /// <summary>
+    /// Retrieves sellables for multiple references with chunked table scans, avoiding
+    /// one repository call per bundle.
+    /// </summary>
+    public async Task<Result<IReadOnlyCollection<SellableItemEntity>>> GetByReferenceIdsAsync(
+        IReadOnlyCollection<string> referenceIds, CancellationToken ct)
+    {
+        List<SellableItemDBModel> models = [];
+        foreach (string[] referenceChunk in referenceIds.Distinct().Chunk(MaxFilterValues))
+        {
+            DynamoExpression filter = new()
+            {
+                Expression = $"ReferenceID IN ({string.Join(", ", referenceChunk.Select((_, index) => $":reference{index}"))})",
+                AttributeValues = referenceChunk
+                    .Select((referenceId, index) => new
+                    {
+                        Key = $":reference{index}",
+                        Value = new AttributeValue { S = referenceId }
+                    })
+                    .ToDictionary(item => item.Key, item => item.Value)
+            };
+
+            Result<List<SellableItemDBModel>> batchResult = await ScanWithFilterAsync(filter, ct);
+            if (batchResult.IsFailure)
+            {
+                return Result.Failure<IReadOnlyCollection<SellableItemEntity>>(
+                    CatalogErrors.FailedToQuerySellableItem);
+            }
+
+            models.AddRange(batchResult.Value);
+        }
+
+        return Result.Success<IReadOnlyCollection<SellableItemEntity>>(
+            models.ConvertAll(mapper.ToDomain));
     }
 
     public Task<Result<SellableItemEntity>> FindByIDAsync(string sellableItemID,

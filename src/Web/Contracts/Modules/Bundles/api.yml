@@ -1,0 +1,81 @@
+openapi: 3.1.0
+
+info:
+  title: VibraHeka API - Bundles API
+  version: 1.0.0
+  description: API for catalog bundles
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+tags:
+  - name: Bundle
+    description: Operations related to catalog bundles
+
+servers:
+  - url: /api/v1/catalog/bundles
+    description: local Server
+
+paths:
+  /:
+    get:
+      tags:
+        - Bundle
+      operationId: Bundle_Get
+      summary: Get catalog bundles
+      description: Retrieves active bundles with their own prices and components.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Active bundles retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: './Components/Responses/BundleCatalogResponse.yml'
+        '400':
+          description: The bundle catalog could not be retrieved.
+          content:
+            application/json:
+              schema:
+                $ref: '../Common/Response/BadRequestResponse.yml'
+        '401':
+          description: Unauthorized.
+  /admin:
+    post:
+      tags:
+        - Bundle
+      operationId: Bundle_Create
+      summary: Create a catalog bundle
+      description: Creates a separately sellable bundle with its own price and typed components.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './Components/Requests/CreateBundleRequest.yml'
+      responses:
+        '200':
+          description: Bundle created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: './Components/Responses/CreateBundleResponse.yml'
+        '400':
+          description: The bundle request is invalid or could not be completed.
+          content:
+            application/json:
+              schema:
+                $ref: '../Common/Response/BadRequestResponse.yml'
+        '401':
+          description: Unauthorized.
+        '403':
+          description: Forbidden.

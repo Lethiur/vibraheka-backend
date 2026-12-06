@@ -17,7 +17,7 @@ public class VerificationAcceptanceTest : GenericAuthAcceptanceTest
         string email = TheFaker.Internet.Email();
         await RegisterUser(email);
 
-        // And: The verification code and its encrypted token
+        // And: The encrypted verification token persisted by the Cognito lambda
         VerificationCodeEntity verificationCode = await WaitForVerificationCode(email, TimeSpan.FromSeconds(10));
 
         // When: The user verifies their account
@@ -48,7 +48,7 @@ public class VerificationAcceptanceTest : GenericAuthAcceptanceTest
         await RegisterUser(email);
         VerificationCodeEntity waitForVerificationCode = await WaitForVerificationCode(email, TimeSpan.FromSeconds(10));
 
-        // And: An encrypted token with a wrong code
+        // And: The encrypted verification token persisted by the Cognito lambda
         VerifyUserRequest command = new() { EncryptedCode = waitForVerificationCode.Code };
 
         // And: The token is used once 

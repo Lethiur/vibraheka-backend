@@ -484,6 +484,93 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
+  /api/v1/events/admin/{eventId}:
+    delete:
+      tags:
+      - Event
+      operationId: Event_DeleteEvent
+      parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: guid
+        x-position: 1
+      responses:
+        204:
+          description: ''
+        400:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadRequestResponse4'
+        401:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        403:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        404:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+    patch:
+      tags:
+      - Event
+      operationId: Event_UpdateEvent
+      parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: guid
+        x-position: 1
+      requestBody:
+        x-name: body
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateEventRequest'
+        required: true
+        x-position: 2
+      responses:
+        204:
+          description: ''
+        400:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadRequestResponse4'
+        401:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        403:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        404:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   /api/v1/email-templates/admin:
     get:
       tags:
@@ -863,6 +950,54 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
+  /api/v1/catalog/subscriptions/admin/{subscriptionPlanId}:
+    patch:
+      tags:
+      - SubscriptionPlan
+      operationId: SubscriptionPlan_UpdateSubscriptionPlan
+      parameters:
+      - name: subscriptionPlanId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: guid
+        x-position: 1
+      requestBody:
+        x-name: body
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSubscriptionPlanRequest'
+        required: true
+        x-position: 2
+      responses:
+        204:
+          description: ''
+        400:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadRequestResponse7'
+        401:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        403:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        404:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   /api/v1/catalog/recordings/admin:
     put:
       tags:
@@ -1089,6 +1224,53 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
+    patch:
+      tags:
+      - Recording
+      operationId: Recording_AdminUpdateRecordingDetails
+      parameters:
+      - name: recordingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: guid
+        x-position: 1
+      requestBody:
+        x-name: body
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRecordingRequest'
+        required: true
+        x-position: 2
+      responses:
+        204:
+          description: ''
+        400:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadRequestResponse8'
+        401:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        403:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        404:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   /api/v1/catalog/prices/admin/{id}:
     get:
       tags:
@@ -1217,6 +1399,70 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BadRequestResponse9'
+  /api/v1/catalog/bundles:
+    get:
+      tags:
+      - Bundle
+      operationId: Bundle_Get
+      responses:
+        200:
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BundleCatalogResponse'
+        400:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadRequestResponse10'
+        401:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/v1/catalog/bundles/admin:
+    post:
+      tags:
+      - Bundle
+      operationId: Bundle_Create
+      requestBody:
+        x-name: body
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBundleRequest'
+        required: true
+        x-position: 1
+      responses:
+        200:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateBundleResponse'
+        400:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadRequestResponse10'
+        401:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        403:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   /api/v1/auth/register:
     put:
       tags:
@@ -1242,7 +1488,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BadRequestResponse10'
+                $ref: '#/components/schemas/BadRequestResponse11'
   /api/v1/auth/verify:
     patch:
       tags:
@@ -1264,7 +1510,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BadRequestResponse10'
+                $ref: '#/components/schemas/BadRequestResponse11'
   /api/v1/auth/authenticate:
     post:
       tags:
@@ -1290,7 +1536,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BadRequestResponse10'
+                $ref: '#/components/schemas/BadRequestResponse11'
   /api/v1/auth/resend-confirmation-code:
     post:
       tags:
@@ -1312,7 +1558,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BadRequestResponse10'
+                $ref: '#/components/schemas/BadRequestResponse11'
   /api/v1/auth/reset-password:
     post:
       tags:
@@ -1334,7 +1580,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BadRequestResponse10'
+                $ref: '#/components/schemas/BadRequestResponse11'
   /api/v1/auth/refresh-token:
     post:
       tags:
@@ -1360,7 +1606,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BadRequestResponse10'
+                $ref: '#/components/schemas/BadRequestResponse11'
   /api/v1/auth/reset-password/confirm:
     post:
       tags:
@@ -1382,7 +1628,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BadRequestResponse10'
+                $ref: '#/components/schemas/BadRequestResponse11'
   /api/v1/auth:
     patch:
       tags:
@@ -1404,7 +1650,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BadRequestResponse10'
+                $ref: '#/components/schemas/BadRequestResponse11'
 components:
   schemas:
     GetCodeQuery:
@@ -1834,6 +2080,34 @@ components:
           pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
         visible:
           type: boolean
+    UpdateEventRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - description
+      - startDate
+      - timezone
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          minLength: 3
+        description:
+          type: string
+          maxLength: 2000
+          minLength: 3
+        startDate:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])(T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.[0-9]+)?(Z|[+-][01][0-9]:[0-5][0-9])?)?$
+        duration:
+          type: integer
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+        timezone:
+          type: string
     GetTemplatesResponse:
       type: object
       additionalProperties: {}
@@ -2104,6 +2378,23 @@ components:
           pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
         visible:
           type: boolean
+    UpdateSubscriptionPlanRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - description
+      properties:
+        name:
+          type: string
+          maxLength: 2147483647
+          minLength: 3
+        description:
+          type: string
+          maxLength: 2147483647
+          minLength: 3
+        includesFullCatalog:
+          type: boolean
     CreateRecordingResponse:
       type: object
       additionalProperties: false
@@ -2256,6 +2547,27 @@ components:
           pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
         visible:
           type: boolean
+    UpdateRecordingRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - description
+      - type
+      - tier
+      properties:
+        name:
+          type: string
+          maxLength: 2147483647
+          minLength: 3
+        description:
+          type: string
+          maxLength: 2147483647
+          minLength: 3
+        type:
+          $ref: '#/components/schemas/RecordingType'
+        tier:
+          $ref: '#/components/schemas/RecordingTier'
     GetPriceDetailsResponse:
       type: object
       additionalProperties: false
@@ -2398,6 +2710,167 @@ components:
           type: boolean
         billingInterval:
           $ref: '#/components/schemas/BillingInterval2'
+    BundleCatalogResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - type
+      - sellableItemId
+      - prices
+      - components
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        type:
+          $ref: '#/components/schemas/SellableItemType'
+        sellableItemId:
+          type: string
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/BundlePriceResponse'
+        components:
+          type: array
+          items:
+            $ref: '#/components/schemas/BundleComponentResponse'
+    SellableItemType:
+      type: string
+      description: ''
+      x-enumNames:
+      - Product
+      - Bundle
+      - SubscriptionPlan
+      enum:
+      - product
+      - bundle
+      - subscriptionPlan
+    BundlePriceResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - currency
+      - kind
+      properties:
+        id:
+          type: string
+        amount:
+          type: number
+          format: decimal
+        currency:
+          type: string
+        kind:
+          $ref: '#/components/schemas/PriceKind2'
+        billingInterval:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/BillingInterval3'
+    PriceKind2:
+      type: string
+      description: ''
+      x-enumNames:
+      - OneTime
+      - Recurring
+      enum:
+      - oneTime
+      - recurring
+    BillingInterval3:
+      type: string
+      description: ''
+      x-enumNames:
+      - Monthly
+      - Year
+      enum:
+      - monthly
+      - year
+    BundleComponentResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - referenceId
+      - productType
+      properties:
+        referenceId:
+          type: string
+        productType:
+          $ref: '#/components/schemas/CatalogProductType'
+        quantity:
+          type: integer
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+    CatalogProductType:
+      type: string
+      description: ''
+      x-enumNames:
+      - DigitalRecording
+      - Therapy
+      - SubscriptionPlan
+      - Event
+      enum:
+      - digitalRecording
+      - therapy
+      - subscriptionPlan
+      - event
+    BadRequestResponse10:
+      type: object
+      additionalProperties: false
+      required:
+      - errorCode
+      properties:
+        errorCode:
+          type: string
+    CreateBundleResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      properties:
+        id:
+          type: string
+    CreateBundleRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - currency
+      - components
+      properties:
+        name:
+          type: string
+        price:
+          type: number
+          format: decimal
+          minimum: 0
+        currency:
+          type: string
+          maxLength: 3
+          minLength: 3
+        components:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/CreateBundleComponentRequest'
+    CreateBundleComponentRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - referenceId
+      - productType
+      properties:
+        referenceId:
+          type: string
+        productType:
+          $ref: '#/components/schemas/CatalogProductType'
+        quantity:
+          type: integer
+          format: int32
+          maximum: 2147483647
+          minimum: 1
     RegisterUserResponse:
       type: object
       additionalProperties: false
@@ -2408,7 +2881,7 @@ components:
           type: string
         needsConfirmation:
           type: boolean
-    BadRequestResponse10:
+    BadRequestResponse11:
       type: object
       additionalProperties: false
       required:

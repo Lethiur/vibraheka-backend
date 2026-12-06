@@ -919,6 +919,8 @@ export interface IEventClient {
     event_CreateEvent(body: CreateEventRequest): Observable<CreateEventResponse>;
     event_GetEvents(body: GetEventsRequest): Observable<GetEventsResponse>;
     event_ChangeEventVisibility(body: ModifyEventVisibilityRequest): Observable<void>;
+    event_DeleteEvent(eventId: string): Observable<void>;
+    event_UpdateEvent(eventId: string, body: UpdateEventRequest): Observable<void>;
 }
 
 @Injectable({
@@ -1147,6 +1149,160 @@ export class EventClient implements IEventClient {
             let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
             result403 = ProblemDetails.fromJS(resultData403);
             return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    event_DeleteEvent(eventId: string): Observable<void> {
+        let url_ = this.baseUrl + "/api/v1/events/admin/{eventId}";
+        if (eventId === undefined || eventId === null)
+            throw new globalThis.Error("The parameter 'eventId' must be defined.");
+        url_ = url_.replace("{eventId}", encodeURIComponent("" + eventId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            headers: new HttpHeaders({
+            })
+        };
+
+        return this.http.request("delete", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processEvent_DeleteEvent(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processEvent_DeleteEvent(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<void>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<void>;
+        }));
+    }
+
+    protected processEvent_DeleteEvent(response: HttpResponseBase): Observable<void> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return _observableOf(null as any);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = BadRequestResponse4.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result401: any = null;
+            let resultData401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            }));
+        } else if (status === 404) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ProblemDetails.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    event_UpdateEvent(eventId: string, body: UpdateEventRequest): Observable<void> {
+        let url_ = this.baseUrl + "/api/v1/events/admin/{eventId}";
+        if (eventId === undefined || eventId === null)
+            throw new globalThis.Error("The parameter 'eventId' must be defined.");
+        url_ = url_.replace("{eventId}", encodeURIComponent("" + eventId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(body);
+
+        let options_ : any = {
+            body: content_,
+            observe: "response",
+            responseType: "blob",
+            headers: new HttpHeaders({
+                "Content-Type": "application/json",
+            })
+        };
+
+        return this.http.request("patch", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processEvent_UpdateEvent(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processEvent_UpdateEvent(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<void>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<void>;
+        }));
+    }
+
+    protected processEvent_UpdateEvent(response: HttpResponseBase): Observable<void> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return _observableOf(null as any);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = BadRequestResponse4.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result401: any = null;
+            let resultData401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            }));
+        } else if (status === 404) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ProblemDetails.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -1709,6 +1865,7 @@ export interface ISubscriptionPlanClient {
     subscriptionPlan_GetSubscriptionPlans(): Observable<GetSubscriptionPlanResponse>;
     subscriptionPlan_CreateSubscriptionPlan(body: CreateSubscriptionPlanRequest): Observable<CreateSubscriptionPlanResponse>;
     subscriptionPlan_ChangeSubscriptionPlanVisibility(body: ModifySubscriptionPlanVisibilityRequest): Observable<void>;
+    subscriptionPlan_UpdateSubscriptionPlan(subscriptionPlanId: string, body: UpdateSubscriptionPlanRequest): Observable<void>;
 }
 
 @Injectable({
@@ -1955,6 +2112,85 @@ export class SubscriptionPlanClient implements ISubscriptionPlanClient {
         }
         return _observableOf(null as any);
     }
+
+    subscriptionPlan_UpdateSubscriptionPlan(subscriptionPlanId: string, body: UpdateSubscriptionPlanRequest): Observable<void> {
+        let url_ = this.baseUrl + "/api/v1/catalog/subscriptions/admin/{subscriptionPlanId}";
+        if (subscriptionPlanId === undefined || subscriptionPlanId === null)
+            throw new globalThis.Error("The parameter 'subscriptionPlanId' must be defined.");
+        url_ = url_.replace("{subscriptionPlanId}", encodeURIComponent("" + subscriptionPlanId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(body);
+
+        let options_ : any = {
+            body: content_,
+            observe: "response",
+            responseType: "blob",
+            headers: new HttpHeaders({
+                "Content-Type": "application/json",
+            })
+        };
+
+        return this.http.request("patch", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processSubscriptionPlan_UpdateSubscriptionPlan(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processSubscriptionPlan_UpdateSubscriptionPlan(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<void>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<void>;
+        }));
+    }
+
+    protected processSubscriptionPlan_UpdateSubscriptionPlan(response: HttpResponseBase): Observable<void> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return _observableOf(null as any);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = BadRequestResponse7.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result401: any = null;
+            let resultData401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            }));
+        } else if (status === 404) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ProblemDetails.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
 }
 
 export interface IRecordingClient {
@@ -1964,6 +2200,7 @@ export interface IRecordingClient {
     recording_GetAllRecordings(): Observable<GetRecordingsResponse>;
     recording_GetRecordingDownloadUrl(recordingId: string): Observable<GetRecordingDownloadUrlResponse>;
     recording_AdminDeleteRecording(recordingId: string): Observable<void>;
+    recording_AdminUpdateRecordingDetails(recordingId: string, body: UpdateRecordingRequest): Observable<void>;
 }
 
 @Injectable({
@@ -2426,6 +2663,85 @@ export class RecordingClient implements IRecordingClient {
         }
         return _observableOf(null as any);
     }
+
+    recording_AdminUpdateRecordingDetails(recordingId: string, body: UpdateRecordingRequest): Observable<void> {
+        let url_ = this.baseUrl + "/api/v1/catalog/recordings/admin/{recordingId}";
+        if (recordingId === undefined || recordingId === null)
+            throw new globalThis.Error("The parameter 'recordingId' must be defined.");
+        url_ = url_.replace("{recordingId}", encodeURIComponent("" + recordingId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(body);
+
+        let options_ : any = {
+            body: content_,
+            observe: "response",
+            responseType: "blob",
+            headers: new HttpHeaders({
+                "Content-Type": "application/json",
+            })
+        };
+
+        return this.http.request("patch", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processRecording_AdminUpdateRecordingDetails(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processRecording_AdminUpdateRecordingDetails(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<void>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<void>;
+        }));
+    }
+
+    protected processRecording_AdminUpdateRecordingDetails(response: HttpResponseBase): Observable<void> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return _observableOf(null as any);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = BadRequestResponse8.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result401: any = null;
+            let resultData401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            }));
+        } else if (status === 404) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ProblemDetails.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
 }
 
 export interface IPricingClient {
@@ -2683,6 +2999,167 @@ export class PricingClient implements IPricingClient {
     }
 }
 
+export interface IBundleClient {
+    bundle_Get(): Observable<BundleCatalogResponse[]>;
+    bundle_Create(body: CreateBundleRequest): Observable<CreateBundleResponse>;
+}
+
+@Injectable({
+    providedIn: 'root'
+})
+export class BundleClient implements IBundleClient {
+    private http: HttpClient;
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(@Inject(HttpClient) http: HttpClient, @Optional() @Inject(API_BASE_URL) baseUrl?: string) {
+        this.http = http;
+        this.baseUrl = baseUrl ?? "";
+    }
+
+    bundle_Get(): Observable<BundleCatalogResponse[]> {
+        let url_ = this.baseUrl + "/api/v1/catalog/bundles";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            headers: new HttpHeaders({
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processBundle_Get(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processBundle_Get(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<BundleCatalogResponse[]>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<BundleCatalogResponse[]>;
+        }));
+    }
+
+    protected processBundle_Get(response: HttpResponseBase): Observable<BundleCatalogResponse[]> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            if (Array.isArray(resultData200)) {
+                result200 = [] as any;
+                for (let item of resultData200)
+                    result200!.push(BundleCatalogResponse.fromJS(item));
+            }
+            else {
+                result200 = null as any;
+            }
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = BadRequestResponse10.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result401: any = null;
+            let resultData401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    bundle_Create(body: CreateBundleRequest): Observable<CreateBundleResponse> {
+        let url_ = this.baseUrl + "/api/v1/catalog/bundles/admin";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(body);
+
+        let options_ : any = {
+            body: content_,
+            observe: "response",
+            responseType: "blob",
+            headers: new HttpHeaders({
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("post", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processBundle_Create(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processBundle_Create(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<CreateBundleResponse>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<CreateBundleResponse>;
+        }));
+    }
+
+    protected processBundle_Create(response: HttpResponseBase): Observable<CreateBundleResponse> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = CreateBundleResponse.fromJS(resultData200);
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = BadRequestResponse10.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result401: any = null;
+            let resultData401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+}
+
 export interface IAuthClient {
     auth_RegisterUser(body: RegisterUserRequest): Observable<RegisterUserResponse>;
     auth_VerifyUser(body: VerifyUserRequest): Observable<void>;
@@ -2755,7 +3232,7 @@ export class AuthClient implements IAuthClient {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             let result400: any = null;
             let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
-            result400 = BadRequestResponse10.fromJS(resultData400);
+            result400 = BadRequestResponse11.fromJS(resultData400);
             return throwException("A server side error occurred.", status, _responseText, _headers, result400);
             }));
         } else if (status !== 200 && status !== 204) {
@@ -2810,7 +3287,7 @@ export class AuthClient implements IAuthClient {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             let result400: any = null;
             let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
-            result400 = BadRequestResponse10.fromJS(resultData400);
+            result400 = BadRequestResponse11.fromJS(resultData400);
             return throwException("A server side error occurred.", status, _responseText, _headers, result400);
             }));
         } else if (status !== 200 && status !== 204) {
@@ -2869,7 +3346,7 @@ export class AuthClient implements IAuthClient {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             let result400: any = null;
             let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
-            result400 = BadRequestResponse10.fromJS(resultData400);
+            result400 = BadRequestResponse11.fromJS(resultData400);
             return throwException("A server side error occurred.", status, _responseText, _headers, result400);
             }));
         } else if (status !== 200 && status !== 204) {
@@ -2924,7 +3401,7 @@ export class AuthClient implements IAuthClient {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             let result400: any = null;
             let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
-            result400 = BadRequestResponse10.fromJS(resultData400);
+            result400 = BadRequestResponse11.fromJS(resultData400);
             return throwException("A server side error occurred.", status, _responseText, _headers, result400);
             }));
         } else if (status !== 200 && status !== 204) {
@@ -2979,7 +3456,7 @@ export class AuthClient implements IAuthClient {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             let result400: any = null;
             let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
-            result400 = BadRequestResponse10.fromJS(resultData400);
+            result400 = BadRequestResponse11.fromJS(resultData400);
             return throwException("A server side error occurred.", status, _responseText, _headers, result400);
             }));
         } else if (status !== 200 && status !== 204) {
@@ -3038,7 +3515,7 @@ export class AuthClient implements IAuthClient {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             let result400: any = null;
             let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
-            result400 = BadRequestResponse10.fromJS(resultData400);
+            result400 = BadRequestResponse11.fromJS(resultData400);
             return throwException("A server side error occurred.", status, _responseText, _headers, result400);
             }));
         } else if (status !== 200 && status !== 204) {
@@ -3093,7 +3570,7 @@ export class AuthClient implements IAuthClient {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             let result400: any = null;
             let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
-            result400 = BadRequestResponse10.fromJS(resultData400);
+            result400 = BadRequestResponse11.fromJS(resultData400);
             return throwException("A server side error occurred.", status, _responseText, _headers, result400);
             }));
         } else if (status !== 200 && status !== 204) {
@@ -3148,7 +3625,7 @@ export class AuthClient implements IAuthClient {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             let result400: any = null;
             let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
-            result400 = BadRequestResponse10.fromJS(resultData400);
+            result400 = BadRequestResponse11.fromJS(resultData400);
             return throwException("A server side error occurred.", status, _responseText, _headers, result400);
             }));
         } else if (status !== 200 && status !== 204) {
@@ -4237,6 +4714,58 @@ export interface IModifyEventVisibilityRequest {
     visible?: boolean;
 }
 
+export class UpdateEventRequest implements IUpdateEventRequest {
+    name!: string;
+    description!: string;
+    startDate!: Date;
+    duration?: number;
+    timezone!: string;
+
+    constructor(data?: IUpdateEventRequest) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.name = _data["name"];
+            this.description = _data["description"];
+            this.startDate = _data["startDate"] ? new Date(_data["startDate"].toString()) : undefined as any;
+            this.duration = _data["duration"];
+            this.timezone = _data["timezone"];
+        }
+    }
+
+    static fromJS(data: any): UpdateEventRequest {
+        data = typeof data === 'object' ? data : {};
+        let result = new UpdateEventRequest();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["name"] = this.name;
+        data["description"] = this.description;
+        data["startDate"] = this.startDate ? this.startDate.toISOString() : undefined as any;
+        data["duration"] = this.duration;
+        data["timezone"] = this.timezone;
+        return data;
+    }
+}
+
+export interface IUpdateEventRequest {
+    name: string;
+    description: string;
+    startDate: Date;
+    duration?: number;
+    timezone: string;
+}
+
 export class GetTemplatesResponse implements IGetTemplatesResponse {
     templates!: SimpleEmailTemplateDTO[];
     additionalProperties?: { [key: string]: any; };
@@ -5152,6 +5681,50 @@ export interface IModifySubscriptionPlanVisibilityRequest {
     visible?: boolean;
 }
 
+export class UpdateSubscriptionPlanRequest implements IUpdateSubscriptionPlanRequest {
+    name!: string;
+    description!: string;
+    includesFullCatalog?: boolean;
+
+    constructor(data?: IUpdateSubscriptionPlanRequest) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.name = _data["name"];
+            this.description = _data["description"];
+            this.includesFullCatalog = _data["includesFullCatalog"];
+        }
+    }
+
+    static fromJS(data: any): UpdateSubscriptionPlanRequest {
+        data = typeof data === 'object' ? data : {};
+        let result = new UpdateSubscriptionPlanRequest();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["name"] = this.name;
+        data["description"] = this.description;
+        data["includesFullCatalog"] = this.includesFullCatalog;
+        return data;
+    }
+}
+
+export interface IUpdateSubscriptionPlanRequest {
+    name: string;
+    description: string;
+    includesFullCatalog?: boolean;
+}
+
 export class CreateRecordingResponse implements ICreateRecordingResponse {
     id!: string;
     uploadUrl!: string;
@@ -5560,6 +6133,54 @@ export interface IModifyRecordingVisibilityRequest {
     visible?: boolean;
 }
 
+export class UpdateRecordingRequest implements IUpdateRecordingRequest {
+    name!: string;
+    description!: string;
+    type!: RecordingType;
+    tier!: RecordingTier;
+
+    constructor(data?: IUpdateRecordingRequest) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.name = _data["name"];
+            this.description = _data["description"];
+            this.type = _data["type"];
+            this.tier = _data["tier"];
+        }
+    }
+
+    static fromJS(data: any): UpdateRecordingRequest {
+        data = typeof data === 'object' ? data : {};
+        let result = new UpdateRecordingRequest();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["name"] = this.name;
+        data["description"] = this.description;
+        data["type"] = this.type;
+        data["tier"] = this.tier;
+        return data;
+    }
+}
+
+export interface IUpdateRecordingRequest {
+    name: string;
+    description: string;
+    type: RecordingType;
+    tier: RecordingTier;
+}
+
 export class GetPriceDetailsResponse implements IGetPriceDetailsResponse {
     product!: ProductDTO;
 
@@ -5903,6 +6524,376 @@ export interface ICreatePriceRequest {
     billingInterval?: BillingInterval2;
 }
 
+export class BundleCatalogResponse implements IBundleCatalogResponse {
+    id!: string;
+    name!: string;
+    type!: SellableItemType;
+    sellableItemId!: string;
+    prices!: BundlePriceResponse[];
+    components!: BundleComponentResponse[];
+
+    constructor(data?: IBundleCatalogResponse) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+        if (!data) {
+            this.prices = [];
+            this.components = [];
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.name = _data["name"];
+            this.type = _data["type"];
+            this.sellableItemId = _data["sellableItemId"];
+            if (Array.isArray(_data["prices"])) {
+                this.prices = [] as any;
+                for (let item of _data["prices"])
+                    this.prices!.push(BundlePriceResponse.fromJS(item));
+            }
+            if (Array.isArray(_data["components"])) {
+                this.components = [] as any;
+                for (let item of _data["components"])
+                    this.components!.push(BundleComponentResponse.fromJS(item));
+            }
+        }
+    }
+
+    static fromJS(data: any): BundleCatalogResponse {
+        data = typeof data === 'object' ? data : {};
+        let result = new BundleCatalogResponse();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["name"] = this.name;
+        data["type"] = this.type;
+        data["sellableItemId"] = this.sellableItemId;
+        if (Array.isArray(this.prices)) {
+            data["prices"] = [];
+            for (let item of this.prices)
+                data["prices"].push(item ? item.toJSON() : undefined as any);
+        }
+        if (Array.isArray(this.components)) {
+            data["components"] = [];
+            for (let item of this.components)
+                data["components"].push(item ? item.toJSON() : undefined as any);
+        }
+        return data;
+    }
+}
+
+export interface IBundleCatalogResponse {
+    id: string;
+    name: string;
+    type: SellableItemType;
+    sellableItemId: string;
+    prices: BundlePriceResponse[];
+    components: BundleComponentResponse[];
+}
+
+export enum SellableItemType {
+    Product = "product",
+    Bundle = "bundle",
+    SubscriptionPlan = "subscriptionPlan",
+}
+
+export class BundlePriceResponse implements IBundlePriceResponse {
+    id!: string;
+    amount?: number;
+    currency!: string;
+    kind!: PriceKind2;
+    billingInterval?: BillingInterval3 | undefined;
+
+    constructor(data?: IBundlePriceResponse) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.amount = _data["amount"];
+            this.currency = _data["currency"];
+            this.kind = _data["kind"];
+            this.billingInterval = _data["billingInterval"];
+        }
+    }
+
+    static fromJS(data: any): BundlePriceResponse {
+        data = typeof data === 'object' ? data : {};
+        let result = new BundlePriceResponse();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["amount"] = this.amount;
+        data["currency"] = this.currency;
+        data["kind"] = this.kind;
+        data["billingInterval"] = this.billingInterval;
+        return data;
+    }
+}
+
+export interface IBundlePriceResponse {
+    id: string;
+    amount?: number;
+    currency: string;
+    kind: PriceKind2;
+    billingInterval?: BillingInterval3 | undefined;
+}
+
+export enum PriceKind2 {
+    OneTime = "oneTime",
+    Recurring = "recurring",
+}
+
+export enum BillingInterval3 {
+    Monthly = "monthly",
+    Year = "year",
+}
+
+export class BundleComponentResponse implements IBundleComponentResponse {
+    referenceId!: string;
+    productType!: CatalogProductType;
+    quantity?: number;
+
+    constructor(data?: IBundleComponentResponse) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.referenceId = _data["referenceId"];
+            this.productType = _data["productType"];
+            this.quantity = _data["quantity"];
+        }
+    }
+
+    static fromJS(data: any): BundleComponentResponse {
+        data = typeof data === 'object' ? data : {};
+        let result = new BundleComponentResponse();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["referenceId"] = this.referenceId;
+        data["productType"] = this.productType;
+        data["quantity"] = this.quantity;
+        return data;
+    }
+}
+
+export interface IBundleComponentResponse {
+    referenceId: string;
+    productType: CatalogProductType;
+    quantity?: number;
+}
+
+export enum CatalogProductType {
+    DigitalRecording = "digitalRecording",
+    Therapy = "therapy",
+    SubscriptionPlan = "subscriptionPlan",
+    Event = "event",
+}
+
+export class BadRequestResponse10 implements IBadRequestResponse10 {
+    errorCode!: string;
+
+    constructor(data?: IBadRequestResponse10) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.errorCode = _data["errorCode"];
+        }
+    }
+
+    static fromJS(data: any): BadRequestResponse10 {
+        data = typeof data === 'object' ? data : {};
+        let result = new BadRequestResponse10();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["errorCode"] = this.errorCode;
+        return data;
+    }
+}
+
+export interface IBadRequestResponse10 {
+    errorCode: string;
+}
+
+export class CreateBundleResponse implements ICreateBundleResponse {
+    id!: string;
+
+    constructor(data?: ICreateBundleResponse) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+        }
+    }
+
+    static fromJS(data: any): CreateBundleResponse {
+        data = typeof data === 'object' ? data : {};
+        let result = new CreateBundleResponse();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        return data;
+    }
+}
+
+export interface ICreateBundleResponse {
+    id: string;
+}
+
+export class CreateBundleRequest implements ICreateBundleRequest {
+    name!: string;
+    price?: number;
+    currency!: string;
+    components!: CreateBundleComponentRequest[];
+
+    constructor(data?: ICreateBundleRequest) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+        if (!data) {
+            this.components = [];
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.name = _data["name"];
+            this.price = _data["price"];
+            this.currency = _data["currency"];
+            if (Array.isArray(_data["components"])) {
+                this.components = [] as any;
+                for (let item of _data["components"])
+                    this.components!.push(CreateBundleComponentRequest.fromJS(item));
+            }
+        }
+    }
+
+    static fromJS(data: any): CreateBundleRequest {
+        data = typeof data === 'object' ? data : {};
+        let result = new CreateBundleRequest();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["name"] = this.name;
+        data["price"] = this.price;
+        data["currency"] = this.currency;
+        if (Array.isArray(this.components)) {
+            data["components"] = [];
+            for (let item of this.components)
+                data["components"].push(item ? item.toJSON() : undefined as any);
+        }
+        return data;
+    }
+}
+
+export interface ICreateBundleRequest {
+    name: string;
+    price?: number;
+    currency: string;
+    components: CreateBundleComponentRequest[];
+}
+
+export class CreateBundleComponentRequest implements ICreateBundleComponentRequest {
+    referenceId!: string;
+    productType!: CatalogProductType;
+    quantity?: number;
+
+    constructor(data?: ICreateBundleComponentRequest) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.referenceId = _data["referenceId"];
+            this.productType = _data["productType"];
+            this.quantity = _data["quantity"];
+        }
+    }
+
+    static fromJS(data: any): CreateBundleComponentRequest {
+        data = typeof data === 'object' ? data : {};
+        let result = new CreateBundleComponentRequest();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["referenceId"] = this.referenceId;
+        data["productType"] = this.productType;
+        data["quantity"] = this.quantity;
+        return data;
+    }
+}
+
+export interface ICreateBundleComponentRequest {
+    referenceId: string;
+    productType: CatalogProductType;
+    quantity?: number;
+}
+
 export class RegisterUserResponse implements IRegisterUserResponse {
     userId!: string;
     needsConfirmation?: boolean;
@@ -5943,10 +6934,10 @@ export interface IRegisterUserResponse {
     needsConfirmation?: boolean;
 }
 
-export class BadRequestResponse10 implements IBadRequestResponse10 {
+export class BadRequestResponse11 implements IBadRequestResponse11 {
     errorCode!: string;
 
-    constructor(data?: IBadRequestResponse10) {
+    constructor(data?: IBadRequestResponse11) {
         if (data) {
             for (var property in data) {
                 if (data.hasOwnProperty(property))
@@ -5961,9 +6952,9 @@ export class BadRequestResponse10 implements IBadRequestResponse10 {
         }
     }
 
-    static fromJS(data: any): BadRequestResponse10 {
+    static fromJS(data: any): BadRequestResponse11 {
         data = typeof data === 'object' ? data : {};
-        let result = new BadRequestResponse10();
+        let result = new BadRequestResponse11();
         result.init(data);
         return result;
     }
@@ -5975,7 +6966,7 @@ export class BadRequestResponse10 implements IBadRequestResponse10 {
     }
 }
 
-export interface IBadRequestResponse10 {
+export interface IBadRequestResponse11 {
     errorCode: string;
 }
 

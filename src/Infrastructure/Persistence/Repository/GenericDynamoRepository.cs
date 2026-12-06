@@ -288,19 +288,25 @@ public abstract class GenericDynamoRepository<T>(
     {
         try
         {
-            ScanRequest request = new()
+            List<T> items = [];
+            Dictionary<string, AttributeValue>? lastEvaluatedKey = null;
+            do
             {
-                TableName = context.GetTargetTable<T>().TableName,
-                FilterExpression = filter.Expression,
-                ExpressionAttributeNames = filter.AttributeNames.Count > 0 ? filter.AttributeNames : null,
-                ExpressionAttributeValues = filter.AttributeValues.Count > 0 ? filter.AttributeValues : null,
-            };
+                ScanRequest request = new()
+                {
+                    TableName = context.GetTargetTable<T>().TableName,
+                    FilterExpression = filter.Expression,
+                    ExpressionAttributeNames = filter.AttributeNames.Count > 0 ? filter.AttributeNames : null,
+                    ExpressionAttributeValues = filter.AttributeValues.Count > 0 ? filter.AttributeValues : null,
+                    ExclusiveStartKey = lastEvaluatedKey,
+                };
 
-            ScanResponse response = await client.ScanAsync(request, cancellationToken);
-            List<T> items = response.Items
-                .Select(Document.FromAttributeMap)
-                .Select(context.FromDocument<T>)
-                .ToList();
+                ScanResponse response = await client.ScanAsync(request, cancellationToken);
+                items.AddRange(response.Items
+                    .Select(Document.FromAttributeMap)
+                    .Select(context.FromDocument<T>));
+                lastEvaluatedKey = response.LastEvaluatedKey;
+            } while (lastEvaluatedKey is { Count: > 0 });
 
             logger.LogInformation(
                 "ScanWithFilterAsync returned {Count} item(s) for entity {EntityType}",

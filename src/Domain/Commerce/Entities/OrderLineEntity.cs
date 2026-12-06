@@ -11,6 +11,7 @@ public class OrderLineEntity : BaseAuditableEntity
     public SellableItemType Type { get; set; }
 
     public string SellableItemID { get; set; } = string.Empty;
+    public string ReferenceID { get; set; } = string.Empty;
     public string SellablePriceID { get; set; } = string.Empty;
 
     public string NameSnapshot { get; set; } = string.Empty;

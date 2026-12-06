@@ -19,5 +19,10 @@ public static class CatalogErrors
     public const string FailedToUpdateProductVisibility = "CAT-015";
     public const string FailedToUpdateProduct = "CAT-016";
     public const string FailedToSaveSubscriptionPlan = "CAT-017";
+    public const string BundleNotFound = "CAT-018";
+    public const string FailedToQueryBundles = "CAT-019";
+    public const string FailedToSaveBundle = "CAT-020";
+    public const string InvalidBundleComponents = "CAT-021";
+    public const string FailedToCompensateBundleCreation = "CAT-022";
 }
 

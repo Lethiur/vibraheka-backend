@@ -50,9 +50,12 @@ public class GenericAcceptanceTest<TAppClass> where TAppClass : class
             .WithWebHostBuilder(builder =>
             {
                 builder.UseEnvironment("Test");
+                builder.ConfigureTestServices(services =>
+                    services.AddSingleton<IStartupFilter, IsolatedClientIpStartupFilter>());
                 if (startupFilter is not null)
                 {
-                    builder.ConfigureTestServices(services => services.AddSingleton(startupFilter));
+                    builder.ConfigureTestServices(services =>
+                        services.AddSingleton<IStartupFilter>(startupFilter));
                 }
             });
     }
@@ -62,6 +65,10 @@ public class GenericAcceptanceTest<TAppClass> where TAppClass : class
     {
         AWSXRayRecorder.Instance.TraceContext.SetEntity(new Segment("VH-ACCEPTANCE-TEST"));
         Client = Factory.CreateClient();
+        uint testHash = unchecked((uint)TestContext.CurrentContext.Test.ID.GetHashCode());
+        Client.DefaultRequestHeaders.Add(
+            "X-Test-Isolated-IP",
+            $"198.18.{(testHash >> 8) & 255}.{testHash & 255}");
     }
 
     [OneTimeSetUp]
@@ -149,7 +156,7 @@ public class GenericAcceptanceTest<TAppClass> where TAppClass : class
     }
 
     /// <summary>
-    /// Registers a new user, confirms their registration using a verification code, and persists the user in the system.
+    /// Registers and confirms a user using the encrypted verification token persisted by the Cognito lambda.
     /// </summary>
     /// <param name="email">The email address of the user to be registered and confirmed.</param>
     /// <param name="password">The password for the user account being registered and confirmed.</param>

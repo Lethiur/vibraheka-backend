@@ -68,9 +68,9 @@ public class RegisterAcceptanceTest : GenericAuthAcceptanceTest
         UserErrors.InvalidFullName)] 
 
     // === EDGE CASES COMBINADOS ===
-    [TestCase(null, null, null, "US-006 | US-001 | US-007")]
-    [TestCase("", "", "", "US-006 | US-001 | US-007")]
-    [TestCase("   ", "   ", "   ", "US-006 | US-001 | US-007")]
+    [TestCase(null, null, null, UserErrors.InvalidEmail)]
+    [TestCase("", "", "", UserErrors.InvalidEmail)]
+    [TestCase("   ", "   ", "   ", UserErrors.InvalidEmail)]
     [DisplayName("Should not allow registration with wrong data")]
     public async Task ShouldNotAllowRegistrationWithWrongData(string email, string password, string fullName,
         string expectedErrorKeyword)

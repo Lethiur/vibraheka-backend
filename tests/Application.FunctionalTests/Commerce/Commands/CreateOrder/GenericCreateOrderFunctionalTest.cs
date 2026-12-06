@@ -7,6 +7,7 @@ using VibraHeka.Application.Commerce.Models;
 using VibraHeka.Application.Commerce.Ports.Out;
 using VibraHeka.Application.Payments.Ports.Out;
 using VibraHeka.Domain.Catalog.Entities;
+using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Ports.Out;
 using VibraHeka.Domain.Common.Interfaces;
 using VibraHeka.Domain.Common.Interfaces.User;
@@ -25,6 +26,7 @@ public abstract class GenericCreateOrderFunctionalTest
     protected Mock<IAtomicWriteStore> AtomicWriteStoreMock = default!;
     protected Mock<ISellableItemPricePort> SellableItemPricePortMock = default!;
     protected Mock<ISellableItemPort> SellableItemPortMock = default!;
+    protected Mock<IBundleRegistryPort> BundleRegistryPortMock = default!;
     protected Mock<IOrderWritePort> OrderWritePortMock = default!;
     protected Mock<IOrderLineWritePort> OrderLineWritePortMock = default!;
     protected Mock<IPaymentAttemptWritePort> PaymentAttemptWritePortMock = default!;
@@ -49,6 +51,7 @@ public abstract class GenericCreateOrderFunctionalTest
         AtomicWriteStoreMock = new Mock<IAtomicWriteStore>();
         SellableItemPricePortMock = new Mock<ISellableItemPricePort>();
         SellableItemPortMock = new Mock<ISellableItemPort>();
+        BundleRegistryPortMock = new Mock<IBundleRegistryPort>();
         OrderWritePortMock = new Mock<IOrderWritePort>();
         OrderLineWritePortMock = new Mock<IOrderLineWritePort>();
         PaymentAttemptWritePortMock = new Mock<IPaymentAttemptWritePort>();
@@ -70,6 +73,7 @@ public abstract class GenericCreateOrderFunctionalTest
             AtomicWriteStoreMock.Object,
             SellableItemPricePortMock.Object,
             SellableItemPortMock.Object,
+            BundleRegistryPortMock.Object,
             OrderWritePortMock.Object,
             OrderLineWritePortMock.Object,
             PaymentAttemptWritePortMock.Object,
@@ -130,7 +134,8 @@ public abstract class GenericCreateOrderFunctionalTest
             SellableItemPriceID = priceId,
             SellableItemID = sellableItemId,
             ExternalPriceID = $"price_stripe_{priceId}",
-            ExternalProductID = $"prod_stripe_{sellableItemId}"
+            ExternalProductID = $"prod_stripe_{sellableItemId}",
+            IsActive = true
         };
 
     protected static PaymentAttemptEntity BuildValidPaymentAttemptEntity() =>
@@ -140,5 +145,23 @@ public abstract class GenericCreateOrderFunctionalTest
             PaymentGatewayCheckoutURL = "https://checkout.stripe.com/pay/ft_session",
             ExpiresAt = DateTimeOffset.UtcNow.AddHours(23)
         };
+
+    protected BundleEntity BuildBundleEntity()
+    {
+        return new BundleEntity
+        {
+            BundleID = FakeSellableItemIdA,
+            IsActive = true,
+            Items =
+            [
+                new BundleItemEntity
+                {
+                    ReferenceID = "event-001",
+                    ProductType = ProductType.Event,
+                    Quantity = 2
+                }
+            ]
+        };
+    }
 }
 

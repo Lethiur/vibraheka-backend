@@ -54,6 +54,7 @@
 
   <ItemGroup>
     <Compile Remove="Generated\AuthController.cs" />
+    <Compile Remove="Generated\BundleController.cs" />
     <Compile Remove="Generated\EmailTemplatesController.cs" />
     <Compile Remove="Generated\EventsController.cs" />
     <Compile Remove="Generated\OrdersController.cs" />

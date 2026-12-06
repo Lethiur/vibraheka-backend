@@ -8,6 +8,9 @@ public interface ISellableItemRepository
 {
     Task<Result<SellableItemEntity>> GetByReferenceIdAsync(string referenceId, CancellationToken ct);
 
+    Task<Result<IReadOnlyCollection<SellableItemEntity>>> GetByReferenceIdsAsync(
+        IReadOnlyCollection<string> referenceIds, CancellationToken ct);
+
     Task<Result<SellableItemEntity>> FindByIDAsync(string sellableItemId, CancellationToken cancellationToken);
 
     Task<Result<Unit>> UpdateNameAsync(string sellableItemId, string name, string modifiedBy,

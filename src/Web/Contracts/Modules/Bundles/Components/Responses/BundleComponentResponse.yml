@@ -1,0 +1,16 @@
+type: object
+additionalProperties: false
+required:
+  - referenceId
+  - productType
+  - quantity
+properties:
+  referenceId:
+    type: string
+    description: Identifier of the catalog product included in the bundle.
+  productType:
+    $ref: '../../../Common/Enums/CatalogProductType.yml#/components/schemas/CatalogProductType'
+  quantity:
+    type: integer
+    format: int32
+    minimum: 1

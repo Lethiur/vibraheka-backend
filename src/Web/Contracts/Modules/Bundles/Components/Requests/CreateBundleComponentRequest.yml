@@ -1,0 +1,15 @@
+type: object
+additionalProperties: false
+required:
+  - referenceId
+  - productType
+  - quantity
+properties:
+  referenceId:
+    type: string
+  productType:
+    $ref: '../../../Common/Enums/CatalogProductType.yml#/components/schemas/CatalogProductType'
+  quantity:
+    type: integer
+    format: int32
+    minimum: 1

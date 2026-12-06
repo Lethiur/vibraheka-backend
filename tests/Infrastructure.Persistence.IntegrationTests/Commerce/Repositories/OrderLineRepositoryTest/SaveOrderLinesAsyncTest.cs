@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using CSharpFunctionalExtensions;
+using Infrastructure.Persistence.Commerce.Models;
+using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Commerce.Entities;
 using VibraHeka.Domain.Commerce.Errors;
 
@@ -70,6 +72,48 @@ public sealed class SaveOrderLinesAsyncTest : GenericOrderLineRepositoryIntegrat
             $"Expected success when saving two order lines but got failure with error: '{(result.IsSuccess ? "N/A" : result.Error)}'");
         Assert.That(result.Value, Has.Count.EqualTo(2),
             $"Expected 2 order lines returned but got {result.Value.Count}");
+    }
+
+    [Test]
+    [DisplayName("Should persist bundle component snapshots with an order line")]
+    public async Task ShouldPersistBundleComponentSnapshots()
+    {
+        // Given: a bundle order line containing fulfillment snapshots.
+        string userId = $"user-bundle-components-{Guid.NewGuid()}";
+        string orderId = $"order-bundle-components-{Guid.NewGuid()}";
+        OrderLineEntity lineEntity = CreateValidOrderLineEntity(orderId, userId);
+        lineEntity.Type = SellableItemType.Bundle;
+        lineEntity.Components =
+        [
+            new OrderLineComponentEntity
+            {
+                OrderLineComponentID = Guid.NewGuid().ToString(),
+                OrderLineID = lineEntity.OrderLineID,
+                ReferenceID = "recording-component-001",
+                ProductNameSnapshot = "Snapshot recording",
+                ProductTypeSnapshot = ProductType.DigitalRecording,
+                Quantity = 4,
+                Created = DateTimeOffset.UtcNow,
+                LastModified = DateTimeOffset.UtcNow,
+                CreatedBy = userId,
+                LastModifiedBy = userId
+            }
+        ];
+        _createdOrderLineIds.Add(lineEntity.OrderLineID);
+
+        // When: the order line is persisted and loaded back from DynamoDB.
+        Result<IReadOnlyCollection<OrderLineEntity>> saveResult =
+            await OrderLineRepository.SaveOrderLinesAsync([lineEntity], CancellationToken.None);
+        OrderLineDBModel persisted = await DynamoContext.LoadAsync<OrderLineDBModel>(lineEntity.OrderLineID);
+
+        // Then: the component snapshot and expanded quantity survive persistence.
+        Assert.That(saveResult.IsSuccess, Is.True,
+            $"Expected save success but got '{(saveResult.IsSuccess ? "N/A" : saveResult.Error)}'");
+        Assert.That(persisted.Components, Has.Count.EqualTo(1), "Expected one persisted component snapshot");
+        Assert.That(persisted.Components[0].ReferenceID, Is.EqualTo("recording-component-001"),
+            "Expected the component reference snapshot");
+        Assert.That(persisted.Components[0].Quantity, Is.EqualTo(4),
+            $"Expected component quantity 4 but got {persisted.Components[0].Quantity}");
     }
 
     [Test]
