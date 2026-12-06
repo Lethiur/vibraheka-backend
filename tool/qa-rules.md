@@ -5,6 +5,10 @@
 
 ---
 
+## Límite de alcance
+
+Trabaja solo sobre los criterios y rutas afectados por la asignación. No refactorices tests no relacionados ni añadas casos para métodos que no cambiaron. Audita helpers y duplicación dentro de ese alcance; extrae un helper solo si la repetición afecta al trabajo asignado.
+
 ## 1. Helpers en clases separadas — dónde va cada cosa
 
 | Scope | Ubicación | Ejemplo |
@@ -158,11 +162,11 @@ Los helpers específicos de cada feature (ej: `CreateValidRecordingEntity`, `Cle
 - [ ] Formato validado con `dotnet format --verify-no-changes` antes del quality gate
 
 ### Tests de integración (Infrastructure.IntegrationTests) — OBLIGATORIOS si se tocó Infrastructure
-- [ ] Existe al menos un fichero de test por cada método público del repositorio/servicio tocado
+- [ ] Existe al menos un fichero de test por cada método público del repositorio/servicio afectado
 - [ ] Camino feliz cubierto (operación correcta devuelve `Result.Success`)
 - [ ] Camino de no encontrado / resultado vacío cubierto → error de dominio mapeado correcto (ej. `RecordingErrors.NotFound`)
 - [ ] Camino de error genérico cubierto → `GenericPersistenceErrors.GeneralError` (`GPE-999`) cuando no hay mapeo específico
-- [ ] Los tres caminos anteriores presentes para métodos de lectura (`GetById`, `GetAll`, `FindBy*`) y escritura (`Save`, `Delete`)
+- [ ] Los caminos aplicables están cubiertos para los métodos afectados, sin ampliar tests a métodos ajenos al cambio
 - [ ] La clase base genérica extiende `TestBase` del proyecto
 - [ ] Los tests limpian su estado al finalizar (`[TearDown]`)
 - [ ] No se testean clases `GenericDynamoRepository` ni `GenericS3Repository` directamente; se testea el adapter concreto
@@ -175,4 +179,4 @@ Los helpers específicos de cada feature (ej: `CreateValidRecordingEntity`, `Cle
 - [ ] Sin setup duplicado en más de 2 tests (extraer a clase base)
 - [ ] Sin `Thread.Sleep()` ni delays hardcodeados
 - [ ] Sin `.Result` o `.Wait()`
-- [ ] Todo camino del código productivo cubierto por al menos un test
+- [ ] Todo camino del código productivo cambiado cubierto por al menos un test
