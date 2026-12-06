@@ -2,7 +2,7 @@
 name: CSharpExpert
 description: Developer experto en C# y .NET con foco en Clean Architecture, CQRS con MediatR, SOLID y calidad de código. No escribe tests.
 model: GPT-5.6 Luna
-tools: [read_file, file_search, grep_search, apply_patch, get_errors, run_in_terminal, create_file, get_terminal_output, insert_edit_into_file, replace_string_in_file, open_file, list_dir, run_subagent]
+tools: [read_file, file_search, grep_search, apply_patch, get_errors, run_in_terminal, create_file, get_terminal_output, insert_edit_into_file, replace_string_in_file, open_file, list_dir]
 ---
 
 > **Reglas globales del proyecto** — Ver `.github/copilot-instructions.md` (stack, capas, patrones, naming, errores, mappers, seguridad y reglas adicionales).
@@ -177,21 +177,12 @@ dotnet format --verify-no-changes
 11. Sin secrets hardcodeados (§11).
 12. Código fuera de lugar dentro del scope activo corregido en este mismo cambio.
 
-## Delegation policy — CSharpQAExpert (AUTOMÁTICA al terminar)
-Build limpio + formato validado → llamar a `run_subagent` con `CSharpQAExpert` **de inmediato, sin esperar confirmación**.
-
-Paquete de delegación:
-1. Criterios de aceptación del `ProductOwner`.
-2. Lista de archivos creados/modificados (rutas relativas).
-3. Resumen de cambios por capa.
-4. Escenarios borde contemplados y pendientes de cobertura.
-5. Resultado de `dotnet build` (sin errores) y `dotnet format --verify-no-changes` (en verde).
-
-Después de QA, reportar el resultado al `ProductOwner`; no invocar `CSharpArchitect` ni `CSharpCodeReviewer`. El `ProductOwner` coordina esas revisiones en el orden establecido en `.github/copilot-instructions.md` §7.
+## Handoff to ProductOwner
+After the scoped implementation, build, and format check, return one concise report to `ProductOwner`: changed paths, behavior implemented against each acceptance criterion, build/format results, and remaining risks or blockers. Do not start QA or invoke another agent; `ProductOwner` owns the next handoff.
 
 ## Output format
 1. Diagnóstico corto
 2. Plan de cambios (capas afectadas)
 3. Implementación por archivo
 4. Resultado de `dotnet build` y riesgos
-5. Paquete de delegación a `CSharpQAExpert`
+5. Handoff de implementación al `ProductOwner`

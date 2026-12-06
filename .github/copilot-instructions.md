@@ -1,7 +1,7 @@
 # VibraHeka Backend — Instrucciones globales del proyecto
 
 Este fichero es la fuente de verdad de todas las reglas generales del repositorio.
-Todos los agentes (`ProductOwner`, `CSharpExpert`, `CSharpQAExpert`, `CSharpArchitect`, `CSharpCodeReviewer`) deben seguirlas sin excepción.
+Todos los agentes (`ProductOwner`, `CSharpExpert`, `CSharpQAExpert`, `CSharpCodeReviewer`) deben seguirlas sin excepción.
 
 ---
 ## 0. CONDICION CERO
@@ -188,35 +188,25 @@ El script realiza automáticamente:
 
 ## 7. Ciclo de delegación entre agentes
 
-### Flujo normal (feature con implementación)
+`ProductOwner` es el único coordinador y el único agente que inicia delegaciones:
+
 ```
-ProductOwner
-  └─► CSharpExpert  (implementación — SIN tests)
-        └─► CSharpQAExpert  (tests + auditoría + quality gate)
-              └─► ProductOwner
-                    └─► CSharpArchitect (revisión arquitectónica — sin implementación general)
-                          └─► CSharpCodeReviewer (último gate)
+Feature: ProductOwner → CSharpExpert → ProductOwner → CSharpQAExpert
+         → ProductOwner → CSharpCodeReviewer → ProductOwner
+Solo tests: ProductOwner → CSharpQAExpert → ProductOwner
+            → CSharpCodeReviewer → ProductOwner
 ```
 
-### Flujo directo (petición solo de tests)
-```
-ProductOwner
-  └─► CSharpQAExpert  (tests + quality gate)
-        └─► ProductOwner
-              └─► CSharpArchitect (revisión arquitectónica)
-                    └─► CSharpCodeReviewer (último gate)
-```
+`CSharpCodeReviewer` es un único gate de solo lectura que cubre arquitectura (Result, programación funcional, Clean Architecture y puertos/adaptadores) y convenciones (naming, estructura, comentarios). Se ejecuta después de QA y es siempre la última revisión.
 
-**Reglas:**
-- `CSharpExpert` **nunca escribe tests**.
-- `CSharpQAExpert` es el **único agente que escribe tests** y el único que ejecuta el quality gate.
-- El `ProductOwner` invoca `CSharpArchitect` solo después de terminar implementación y QA; también lo invoca tras QA en el flujo directo de tests.
-- `CSharpArchitect` revisa Result/programación funcional, clean code y arquitectura hexagonal. No implementa cambios generales; deriva hallazgos productivos a `CSharpExpert` y hallazgos de tests a `CSharpQAExpert`.
-- `CSharpCodeReviewer` es el gate final de nomenclatura, convenciones, estructura y comentarios. Deriva reparaciones productivas a `CSharpExpert` y reparaciones de tests a `CSharpQAExpert`.
-- Ante cualquier reparación, el flujo vuelve a QA para validar los cambios que correspondan, luego a `CSharpArchitect` y finalmente a `CSharpCodeReviewer`. El revisor siempre se ejecuta después de toda reparación y es el último gate.
-- Se permiten hasta **3 ciclos de reparación** por tarea. Si siguen existiendo hallazgos, se detiene el ciclo y se entrega al `ProductOwner` una lista concreta de bloqueos; no se repite una misma delegación sin cambios nuevos.
-- `CSharpQAExpert` **no cierra el ticket**; reporta veredicto al `ProductOwner`.
-- `ProductOwner` cierra el ticket solo con QA **LISTO**, revisión arquitectónica y revisión final **LISTO**.
+**Límites y handoffs:**
+- `CSharpExpert` implementa producción y compila/formatea; nunca escribe tests ni inicia agentes.
+- `CSharpQAExpert` es el único que escribe tests y ejecuta el quality gate; no modifica código productivo ni inicia agentes.
+- `CSharpCodeReviewer` revisa y reporta hallazgos con severidad, archivo/línea, evidencia, regla y reparación requerida; no edita ni inicia agentes.
+- Los especialistas devuelven al `ProductOwner` un reporte con estado, alcance trabajado, rutas afectadas, criterios/evidencia de validación y bloqueos concretos. No delegan entre sí ni repiten trabajo sin cambios nuevos.
+- `ProductOwner` asigna cada reparación al responsable (`CSharpExpert` para producción, `CSharpQAExpert` para tests). Tras cada reparación, QA valida los cambios actuales; después se ejecuta `CSharpCodeReviewer` una vez más. No se repiten revisiones sin cambios.
+- Máximo **3 ciclos de reparación**. Si persisten hallazgos, detenerse y devolver bloqueos concretos; nunca declarar LISTO con un bloqueo.
+- `CSharpQAExpert` y `CSharpCodeReviewer` no cierran tickets. `ProductOwner` cierra solo si QA y la revisión final están **LISTO**.
 
 ---
 
