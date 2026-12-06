@@ -8,6 +8,7 @@ namespace VibraHeka.Application.Catalog.Models;
 public sealed record BundleCatalogResponse(
     string Id,
     string Name,
+    bool IsActive,
     SellableItemType Type,
     string SellableItemId,
     IReadOnlyCollection<BundlePriceResponse> Prices,

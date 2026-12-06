@@ -42,6 +42,7 @@ public sealed class GetBundlesQueryHandlerTest : GenericGetBundlesTest
         Assert.That(result.IsSuccess, Is.True,
             $"Expected success but got '{(result.IsSuccess ? "N/A" : result.Error)}'");
         Assert.That(result.Value, Has.Count.EqualTo(1), $"Expected one active bundle but got {result.Value.Count}");
+        Assert.That(result.Value.Single().IsActive, Is.True, "Expected public bundle to be marked active");
         Assert.That(result.Value.Single().Prices, Has.Count.EqualTo(1), "Expected one bundle price");
         Assert.That(result.Value.Single().Prices.Single().Id, Is.EqualTo("price-bundle-001-active"),
             "Expected inactive prices to be excluded from the public catalog");

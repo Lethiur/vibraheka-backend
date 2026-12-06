@@ -135,7 +135,7 @@ public sealed class AdminCreateBundleCommandValidatorTest
     }
 
     [Test]
-    [DisplayName("Should reject Therapy and out-of-range ProductType values with CAT-006")]
+    [DisplayName("Should reject Therapy, Bundle, and out-of-range ProductType values with CAT-006")]
     public void ShouldRejectUnsupportedProductTypes()
     {
         AdminCreateBundleCommand therapyCommand = new(
@@ -148,6 +148,18 @@ public sealed class AdminCreateBundleCommandValidatorTest
 
         Assert.That(therapyResult.IsValid, Is.False);
         Assert.That(therapyResult.Errors.Select(error => error.ErrorMessage),
+            Contains.Item(CatalogErrors.InvalidProductType));
+
+        AdminCreateBundleCommand nestedBundleCommand = new(
+            "Nested bundle",
+            10m,
+            CurrencyIsoCode.EUR,
+            [new CreateBundleComponentCommand("bundle-001", ProductType.Bundle, 1)]);
+
+        ValidationResult nestedBundleResult = Validator.Validate(nestedBundleCommand);
+
+        Assert.That(nestedBundleResult.IsValid, Is.False);
+        Assert.That(nestedBundleResult.Errors.Select(error => error.ErrorMessage),
             Contains.Item(CatalogErrors.InvalidProductType));
 
         AdminCreateBundleCommand unknownCommand = new(

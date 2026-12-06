@@ -1,6 +1,7 @@
 using NMoneys;
 using Riok.Mapperly.Abstractions;
 using VibraHeka.Application.Catalog.Commands.AdminCreateBundle;
+using VibraHeka.Application.Catalog.Commands.AdminUpdateBundle;
 using VibraHeka.Web.Catalog.Bundles.Controllers;
 using DomainBillingInterval = VibraHeka.Domain.Catalog.Enums.BillingInterval;
 using DomainPriceKind = VibraHeka.Domain.Catalog.Enums.PriceKind;
@@ -26,6 +27,18 @@ public partial class BundleMapper
     /// </summary>
     [MapProperty(nameof(CreateBundleRequest.Currency), nameof(AdminCreateBundleCommand.Currency), Use = nameof(MapCurrencyCode))]
     public partial AdminCreateBundleCommand ToCommand(CreateBundleRequest request);
+
+    /// <summary>
+    /// Maps a bundle identifier and validated OpenAPI update request into an application command.
+    /// </summary>
+    public AdminUpdateBundleCommand ToUpdateCommand(
+        string bundleId,
+        UpdateBundleRequest request) =>
+        MapToUpdateCommand(request, bundleId);
+
+    private partial AdminUpdateBundleCommand MapToUpdateCommand(
+        UpdateBundleRequest request,
+        string bundleId);
 
     private static CurrencyIsoCode MapCurrencyCode(string currencyCode) =>
         Enum.TryParse<CurrencyIsoCode>(currencyCode, ignoreCase: true, out CurrencyIsoCode parsed)

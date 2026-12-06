@@ -44,6 +44,8 @@ public sealed class HandleTest : GenericGetBundlesQueryHandlerTest
             "Expected the registry order to be preserved");
         Assert.That(result.Value.All(item => item.Prices.Count == 1), Is.True,
             "Expected each bundle to retain its associated price");
+        Assert.That(result.Value.All(item => item.IsActive), Is.True,
+            "Expected all public catalog bundles to be active");
         BundleRegistryPortMock.Verify(
             port => port.GetAllAsync(CancellationToken.None),
             Times.Once,

@@ -48,6 +48,33 @@ paths:
         '401':
           description: Unauthorized.
   /admin:
+    get:
+      tags:
+        - Bundle
+      operationId: Bundle_AdminGetAll
+      summary: Get all catalog bundles for administration
+      description: Retrieves all active and inactive bundles with their own active prices and components.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Bundles retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: './Components/Responses/BundleCatalogResponse.yml'
+        '400':
+          description: The bundle catalog could not be retrieved.
+          content:
+            application/json:
+              schema:
+                $ref: '../Common/Response/BadRequestResponse.yml'
+        '401':
+          description: Unauthorized.
+        '403':
+          description: Forbidden.
     post:
       tags:
         - Bundle
@@ -79,3 +106,70 @@ paths:
           description: Unauthorized.
         '403':
           description: Forbidden.
+  /admin/change-visibility:
+    patch:
+      tags:
+        - Bundle
+      operationId: Bundle_ChangeVisibility
+      summary: Change catalog bundle visibility
+      description: Activates or deactivates an existing catalog bundle.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './Components/Requests/ModifyBundleVisibilityRequest.yml'
+      responses:
+        '204':
+          description: Bundle visibility updated successfully.
+        '400':
+          description: The visibility request is invalid or could not be completed.
+          content:
+            application/json:
+              schema:
+                $ref: '../Common/Response/BadRequestResponse.yml'
+        '401':
+          description: Unauthorized.
+        '403':
+          description: Forbidden.
+        '404':
+          description: Bundle not found.
+  /admin/{bundleId}:
+    patch:
+      tags:
+        - Bundle
+      operationId: Bundle_Update
+      summary: Update a catalog bundle
+      description: Updates an existing bundle name and components.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: bundleId
+          in: path
+          required: true
+          schema:
+            $ref: '../Common/Fields/ID.yml'
+          description: Unique identifier of the bundle to update.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './Components/Requests/UpdateBundleRequest.yml'
+      responses:
+        '204':
+          description: Bundle updated successfully.
+        '400':
+          description: The bundle update request is invalid or could not be completed.
+          content:
+            application/json:
+              schema:
+                $ref: '../Common/Response/BadRequestResponse.yml'
+        '401':
+          description: Unauthorized.
+        '403':
+          description: Forbidden.
+        '404':
+          description: Bundle not found.

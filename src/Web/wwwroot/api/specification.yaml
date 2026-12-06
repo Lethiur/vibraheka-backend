@@ -1426,6 +1426,37 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
   /api/v1/catalog/bundles/admin:
+    get:
+      tags:
+      - Bundle
+      operationId: Bundle_AdminGetAll
+      responses:
+        200:
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BundleCatalogResponse'
+        400:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadRequestResponse10'
+        401:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        403:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
     post:
       tags:
       - Bundle
@@ -1458,6 +1489,94 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
         403:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/v1/catalog/bundles/admin/change-visibility:
+    patch:
+      tags:
+      - Bundle
+      operationId: Bundle_ChangeVisibility
+      requestBody:
+        x-name: body
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModifyBundleVisibilityRequest'
+        required: true
+        x-position: 1
+      responses:
+        204:
+          description: ''
+        400:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadRequestResponse10'
+        401:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        403:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        404:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/v1/catalog/bundles/admin/{bundleId}:
+    patch:
+      tags:
+      - Bundle
+      operationId: Bundle_Update
+      parameters:
+      - name: bundleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: guid
+        x-position: 1
+      requestBody:
+        x-name: body
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateBundleRequest'
+        required: true
+        x-position: 2
+      responses:
+        204:
+          description: ''
+        400:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadRequestResponse10'
+        401:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        403:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        404:
           description: ''
           content:
             application/json:
@@ -2725,6 +2844,8 @@ components:
           type: string
         name:
           type: string
+        isActive:
+          type: boolean
         type:
           $ref: '#/components/schemas/SellableItemType'
         sellableItemId:
@@ -2871,6 +2992,32 @@ components:
           format: int32
           maximum: 2147483647
           minimum: 1
+    ModifyBundleVisibilityRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - bundleId
+      properties:
+        bundleId:
+          type: string
+          format: guid
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+        visible:
+          type: boolean
+    UpdateBundleRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - components
+      properties:
+        name:
+          type: string
+        components:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/CreateBundleComponentRequest'
     RegisterUserResponse:
       type: object
       additionalProperties: false

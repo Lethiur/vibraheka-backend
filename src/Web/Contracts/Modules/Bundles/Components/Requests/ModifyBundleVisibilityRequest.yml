@@ -1,0 +1,14 @@
+type: object
+title: ModifyBundleVisibilityRequest
+description: Request object for modifying catalog bundle visibility.
+additionalProperties: false
+required:
+  - bundleId
+  - visible
+properties:
+  bundleId:
+    $ref: '../../../Common/Fields/ID.yml'
+    description: Unique identifier of the bundle whose visibility is modified.
+  visible:
+    type: boolean
+    description: Desired visibility state for the bundle.

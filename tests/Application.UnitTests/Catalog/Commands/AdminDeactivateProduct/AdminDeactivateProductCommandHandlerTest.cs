@@ -19,6 +19,7 @@ public sealed class AdminDeactivateProductCommandHandlerTest
     private Mock<IRecordingRegistryPort> _registryPortMock = default!;
     private Mock<IEventRepositoryPort> _eventRepositoryMock = default!;
     private Mock<ISubscriptionPlanPort> _subscriptionPlanPortMock = default!;
+    private Mock<IBundleRegistryPort> _bundleRegistryPortMock = default!;
     private Mock<ILogger<AdminDeactivateProductCommandHandler>> _loggerMock = default!;
     private AdminDeactivateProductCommandHandler _handler = default!;
 
@@ -28,12 +29,14 @@ public sealed class AdminDeactivateProductCommandHandlerTest
         _registryPortMock = new Mock<IRecordingRegistryPort>();
         _eventRepositoryMock = new Mock<IEventRepositoryPort>();
         _subscriptionPlanPortMock = new Mock<ISubscriptionPlanPort>();
+        _bundleRegistryPortMock = new Mock<IBundleRegistryPort>();
         _loggerMock = new Mock<ILogger<AdminDeactivateProductCommandHandler>>();
 
         _handler = new AdminDeactivateProductCommandHandler(
             _registryPortMock.Object,
             _eventRepositoryMock.Object,
             _subscriptionPlanPortMock.Object,
+            _bundleRegistryPortMock.Object,
             _loggerMock.Object);
     }
 
@@ -101,5 +104,46 @@ public sealed class AdminDeactivateProductCommandHandlerTest
         _registryPortMock.VerifyNoOtherCalls();
         _eventRepositoryMock.VerifyNoOtherCalls();
         _subscriptionPlanPortMock.VerifyNoOtherCalls();
+        _bundleRegistryPortMock.VerifyNoOtherCalls();
+    }
+
+    [Test]
+    [DisplayName("Should deactivate bundle when ProductType is Bundle")]
+    public async Task ShouldDeactivateBundleWhenTypeIsBundle()
+    {
+        string bundleId = Guid.NewGuid().ToString();
+        AdminDeActivateProductCommand command = new(ProductType.Bundle, bundleId);
+
+        _bundleRegistryPortMock
+            .Setup(x => x.DeactivateBundleAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(Unit.Value));
+
+        Result<Unit> result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.That(result.IsSuccess, Is.True);
+        _bundleRegistryPortMock.Verify(x => x.DeactivateBundleAsync(bundleId, CancellationToken.None), Times.Once);
+        _bundleRegistryPortMock.VerifyNoOtherCalls();
+        _registryPortMock.VerifyNoOtherCalls();
+        _eventRepositoryMock.VerifyNoOtherCalls();
+        _subscriptionPlanPortMock.VerifyNoOtherCalls();
+    }
+
+    [Test]
+    [DisplayName("Should return CAT-018 when bundle to deactivate does not exist")]
+    public async Task ShouldReturnNotFoundWhenBundleDoesNotExist()
+    {
+        string bundleId = Guid.NewGuid().ToString();
+        AdminDeActivateProductCommand command = new(ProductType.Bundle, bundleId);
+
+        _bundleRegistryPortMock
+            .Setup(x => x.DeactivateBundleAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<Unit>(CatalogErrors.BundleNotFound));
+
+        Result<Unit> result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(CatalogErrors.BundleNotFound));
+        _bundleRegistryPortMock.Verify(x => x.DeactivateBundleAsync(bundleId, CancellationToken.None), Times.Once);
+        _bundleRegistryPortMock.VerifyNoOtherCalls();
     }
 }

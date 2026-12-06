@@ -233,6 +233,7 @@ public sealed class BundleTest : GenericCatalogAcceptanceTest
         WebBundles.BundleCatalogResponse? createdBundle = catalog.FirstOrDefault(item => item.Id == createdResponse.Id);
         Assert.That(createdBundle, Is.Not.Null, "Expected created bundle to be listed in the authorized catalog");
         Assert.That(createdBundle!.Name, Is.EqualTo(bundleName));
+        Assert.That(createdBundle.IsActive, Is.True);
         Assert.That(createdBundle.Prices, Is.Not.Empty);
         Assert.That(createdBundle.Components.Any(c => c.ReferenceId == componentReferenceId && c.Quantity == 1), Is.True);
     }

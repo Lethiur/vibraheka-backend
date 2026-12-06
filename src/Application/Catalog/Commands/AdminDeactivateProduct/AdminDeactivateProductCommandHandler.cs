@@ -11,6 +11,7 @@ public class AdminDeactivateProductCommandHandler(
     IRecordingRegistryPort registryPort,
     IEventRepositoryPort eventRepository,
     ISubscriptionPlanPort subscriptionPlanPort,
+    IBundleRegistryPort bundleRegistry,
     ILogger<AdminDeactivateProductCommandHandler> logger) : IRequestHandler<AdminDeActivateProductCommand, Result<Unit>>
 {
     public async Task<Result<Unit>> Handle(AdminDeActivateProductCommand request, CancellationToken cancellationToken)
@@ -23,6 +24,8 @@ public class AdminDeactivateProductCommandHandler(
                 return await eventRepository.DeactivateEventAsync(request.ProductID, cancellationToken);
             case ProductType.SubscriptionPlan:
                 return await subscriptionPlanPort.DeActivateSubscriptionPlanAsync(request.ProductID, cancellationToken);
+            case ProductType.Bundle:
+                return await bundleRegistry.DeactivateBundleAsync(request.ProductID, cancellationToken);
             case ProductType.Therapy:
             default:
                 logger.LogWarning("Attempted to de activate product with invalid type: {ProductType}", request.Type);

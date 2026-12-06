@@ -3,6 +3,7 @@ additionalProperties: false
 required:
   - id
   - name
+  - isActive
   - type
   - sellableItemId
   - prices
@@ -14,6 +15,9 @@ properties:
   name:
     type: string
     description: Bundle name.
+  isActive:
+    type: boolean
+    description: Indicates whether the bundle is active in the catalog.
   type:
     $ref: '../../../Common/Enums/SellableItemType.yml#/components/schemas/SellableItemType'
     description: Sellable catalog item type.

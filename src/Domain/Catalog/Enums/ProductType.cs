@@ -5,5 +5,6 @@ public enum ProductType
     DigitalRecording,
     Therapy,
     SubscriptionPlan,
-    Event
+    Event,
+    Bundle
 }
