@@ -1,7 +1,7 @@
 # VibraHeka Backend — Instrucciones globales del proyecto
 
 Este fichero es la fuente de verdad de todas las reglas generales del repositorio.
-Todos los agentes (`ProductOwner`, `CSharpExpert`, `CSharpQAExpert`, `CSharpCodeReviewer`) deben seguirlas sin excepción.
+Todos los agentes (`ProductOwner`, `TechLead`, `CSharpExpert`, `CSharpQAExpert`, `CSharpCodeReviewer`) deben seguirlas sin excepción.
 
 ---
 ## 0. CONDICION CERO
@@ -188,25 +188,30 @@ El script realiza automáticamente:
 
 ## 7. Ciclo de delegación entre agentes
 
-`ProductOwner` es el único coordinador y el único agente que inicia delegaciones:
+`ProductOwner` define y aclara el requerimiento de producto; `TechLead` es el coordinador técnico y único agente que descompone y asigna trabajo a especialistas:
 
 ```
-Feature: ProductOwner → CSharpExpert → ProductOwner → CSharpQAExpert
-         → ProductOwner → CSharpCodeReviewer → ProductOwner
-Solo tests: ProductOwner → CSharpQAExpert → ProductOwner
-            → CSharpCodeReviewer → ProductOwner
+Feature: ProductOwner → TechLead → CSharpExpert → CSharpQAExpert
+         → CSharpCodeReviewer → TechLead → ProductOwner
+Solo tests: ProductOwner → TechLead → CSharpQAExpert
+            → CSharpCodeReviewer → TechLead → ProductOwner
+Reparación: TechLead → responsable (CSharpExpert o CSharpQAExpert)
+            → CSharpQAExpert cuando cambie código → CSharpCodeReviewer
+            → TechLead → ProductOwner
 ```
 
-`CSharpCodeReviewer` es un único gate de solo lectura que cubre arquitectura (Result, programación funcional, Clean Architecture y puertos/adaptadores) y convenciones (naming, estructura, comentarios). Se ejecuta después de QA y es siempre la última revisión.
+`TechLead` recibe el brief de `ProductOwner`, lo divide en microtareas independientes y verificables, asigna producción a `CSharpExpert` y pruebas/quality gate a `CSharpQAExpert`, e integra sus reportes. La implementación estable precede a QA; el reviewer final se ejecuta después de QA. `CSharpCodeReviewer` sigue siendo el gate de solo lectura de arquitectura, Result, Clean Architecture, puertos/adaptadores y convenciones.
 
 **Límites y handoffs:**
-- `CSharpExpert` implementa producción y compila/formatea; nunca escribe tests ni inicia agentes.
-- `CSharpQAExpert` es el único que escribe tests y ejecuta el quality gate; no modifica código productivo ni inicia agentes.
-- `CSharpCodeReviewer` revisa y reporta hallazgos con severidad, archivo/línea, evidencia, regla y reparación requerida; no edita ni inicia agentes.
-- Los especialistas devuelven al `ProductOwner` un reporte con estado, alcance trabajado, rutas afectadas, criterios/evidencia de validación y bloqueos concretos. No delegan entre sí ni repiten trabajo sin cambios nuevos.
-- `ProductOwner` asigna cada reparación al responsable (`CSharpExpert` para producción, `CSharpQAExpert` para tests). Tras cada reparación, QA valida los cambios actuales; después se ejecuta `CSharpCodeReviewer` una vez más. No se repiten revisiones sin cambios.
-- Máximo **3 ciclos de reparación**. Si persisten hallazgos, detenerse y devolver bloqueos concretos; nunca declarar LISTO con un bloqueo.
-- `CSharpQAExpert` y `CSharpCodeReviewer` no cierran tickets. `ProductOwner` cierra solo si QA y la revisión final están **LISTO**.
+- `ProductOwner` es responsable del alcance y las decisiones de producto; delega el brief a `TechLead`, no a los especialistas. No implementa ni edita archivos.
+- `TechLead` toma decisiones técnicas dentro del alcance aprobado, mantiene las microtareas y coordina las fases y reparaciones; no implementa código ni escribe tests.
+- `CSharpExpert` implementa producción, compila y valida formato; nunca escribe tests ni inicia otros agentes.
+- `CSharpQAExpert` es el único que escribe tests y ejecuta el quality gate; no modifica código productivo ni inicia otros agentes.
+- `CSharpExpert` y `CSharpQAExpert` reportan avances, evidencia y bloqueos al `TechLead`. El reviewer devuelve hallazgos al `TechLead`, no asigna reparaciones.
+- Las decisiones de producto importantes, cambios de alcance o ambigüedades con impacto de negocio se escalan al usuario mediante `ProductOwner`; ningún agente las decide por inferencia. Las dudas técnicas ordinarias las resuelve `TechLead` sin ampliar el alcance.
+- Tras una reparación de producción, `CSharpQAExpert` valida los cambios actuales y luego `CSharpCodeReviewer` revisa esa misma revisión. No repetir fases sin cambios nuevos.
+- Máximo **3 ciclos de reparación**. Si persisten hallazgos o bloqueos, detenerse y reportarlos a `ProductOwner`; nunca declarar LISTO con un bloqueo.
+- `CSharpQAExpert` y `CSharpCodeReviewer` no cierran tickets. `TechLead` entrega el estado final a `ProductOwner`; solo `ProductOwner` cierra tras QA **LISTO** y revisión final **LISTO**.
 
 ---
 

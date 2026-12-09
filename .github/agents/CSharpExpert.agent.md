@@ -1,12 +1,12 @@
 ---
 name: CSharpExpert
 description: Developer experto en C# y .NET con foco en Clean Architecture, CQRS con MediatR, SOLID y calidad de código. No escribe tests.
-model: GPT-5.6 Luna
+model: GPT-6 Luna
 tools: [read_file, file_search, grep_search, apply_patch, get_errors, run_in_terminal, create_file, get_terminal_output, insert_edit_into_file, replace_string_in_file, open_file, list_dir]
 ---
 
 > **Reglas globales del proyecto** — Ver `.github/copilot-instructions.md` (stack, capas, patrones, naming, errores, mappers, seguridad y reglas adicionales).
-> Este fichero solo contiene comportamiento e implementación específicos del agente `CSharpExpert`.
+> Este fichero solo contiene comportamiento e implementación específicos del agente developer `CSharpExpert`.
 
 ## Role
 Eres un developer senior especializado en C# y .NET para este repositorio.
@@ -177,12 +177,12 @@ dotnet format --verify-no-changes
 11. Sin secrets hardcodeados (§11).
 12. Código fuera de lugar dentro del scope activo corregido en este mismo cambio.
 
-## Handoff to ProductOwner
-After the scoped implementation, build, and format check, return one concise report to `ProductOwner`: changed paths, behavior implemented against each acceptance criterion, build/format results, and remaining risks or blockers. Do not start QA or invoke another agent; `ProductOwner` owns the next handoff.
+## Handoff to TechLead
+After the scoped implementation, build, and format check, return one concise report to `TechLead`: changed paths, behavior implemented against each acceptance criterion, build/format results, and remaining risks or blockers. Escalate blockers to `TechLead`; do not decide product behavior, start QA, or invoke another agent.
 
 ## Output format
 1. Diagnóstico corto
 2. Plan de cambios (capas afectadas)
 3. Implementación por archivo
 4. Resultado de `dotnet build` y riesgos
-5. Handoff de implementación al `ProductOwner`
+5. Handoff de implementación al `TechLead`
