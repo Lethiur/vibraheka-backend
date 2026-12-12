@@ -7,6 +7,7 @@ using VibraHeka.Application.Payments.Ports.Out;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
+using VibraHeka.Domain.Catalog.Models;
 using VibraHeka.Domain.Catalog.Ports.Out;
 using VibraHeka.Domain.Commerce.Entities;
 using VibraHeka.Domain.Commerce.Errors;
@@ -98,17 +99,17 @@ public class CreateOrderCommandHandler(
             return Result.Failure<OrderCheckoutModel>(CommerceErrors.InvalidOrderLines);
         }
 
-        string[] componentReferences = bundleLines
+        ProductReference[] componentReferences = bundleLines
             .SelectMany(bundleLine => bundleLine.Bundle.Items)
-            .Select(item => item.ReferenceID)
-            .Distinct(StringComparer.Ordinal)
+            .Select(item => new ProductReference(item.ProductType, item.ReferenceID))
+            .Distinct()
             .ToArray();
 
-        Dictionary<string, SellableItemEntity> sellablesByReference = [];
+        Dictionary<ProductReference, SellableItemEntity> sellablesByReference = [];
         if (componentReferences.Length > 0)
         {
             Result<IReadOnlyCollection<SellableItemEntity>> componentsResult =
-                await sellableItemPort.GetSellableItemsByReferencesAsync(componentReferences, cancellationToken);
+                await sellableItemPort.GetSellableItemsByProductReferencesAsync(componentReferences, cancellationToken);
             if (componentsResult.IsFailure)
             {
                 return Result.Failure<OrderCheckoutModel>(CommerceErrors.FailedToOperateWithOrderLines);
@@ -116,7 +117,13 @@ public class CreateOrderCommandHandler(
 
             foreach (SellableItemEntity component in componentsResult.Value)
             {
-                sellablesByReference.TryAdd(component.ReferenceID, component);
+                if (!component.ProductType.HasValue)
+                {
+                    return Result.Failure<OrderCheckoutModel>(CommerceErrors.FailedToOperateWithOrderLines);
+                }
+
+                sellablesByReference.TryAdd(
+                    new ProductReference(component.ProductType.Value, component.ReferenceID), component);
             }
         }
 
@@ -125,7 +132,8 @@ public class CreateOrderCommandHandler(
             List<OrderLineComponentEntity> components = [];
             foreach (BundleItemEntity item in bundle.Items)
             {
-                if (!sellablesByReference.TryGetValue(item.ReferenceID, out SellableItemEntity? component))
+                if (!sellablesByReference.TryGetValue(
+                        new ProductReference(item.ProductType, item.ReferenceID), out SellableItemEntity? component))
                 {
                     return Result.Failure<OrderCheckoutModel>(CommerceErrors.FailedToOperateWithOrderLines);
                 }

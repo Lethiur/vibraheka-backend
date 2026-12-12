@@ -28,6 +28,7 @@ public sealed class SellableItemRegistrationService(
             Name = request.Name,
             SellableItemID = Guid.NewGuid().ToString(),
             Type = request.Type,
+            ProductType = request.ProductType,
             ReferenceID = request.ReferenceId,
             IsActive = true,
             Created = now,

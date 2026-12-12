@@ -176,6 +176,25 @@ public sealed class AdminCreateBundleCommandValidatorTest
     }
 
     [Test]
+    [DisplayName("Should allow the same reference ID for different component product types")]
+    public void ShouldAllowReferenceIdCollisionAcrossProductTypes()
+    {
+        AdminCreateBundleCommand command = new(
+            "Typed component bundle",
+            10m,
+            CurrencyIsoCode.EUR,
+            [
+                new CreateBundleComponentCommand("shared-reference", ProductType.DigitalRecording, 1),
+                new CreateBundleComponentCommand("shared-reference", ProductType.Event, 1)
+            ]);
+
+        ValidationResult result = Validator.Validate(command);
+
+        Assert.That(result.IsValid, Is.True,
+            $"Expected distinct typed product references to be valid but got '{string.Join(", ", result.Errors.Select(error => error.ErrorMessage))}'");
+    }
+
+    [Test]
     [DisplayName("Should reject duplicate components with the same ReferenceId and ProductType")]
     public void ShouldRejectDuplicateComponents()
     {

@@ -11,6 +11,8 @@ public class BundleDBModel : BaseAuditableDBModel
     [DynamoDBProperty]
     public string Name { get; set; } = string.Empty;
     [DynamoDBProperty]
+    public string Description { get; set; } = string.Empty;
+    [DynamoDBProperty]
     public bool IsActive { get; set; }
     [DynamoDBProperty]
     public List<BundleItemDBModel> Items { get; set; } = [];

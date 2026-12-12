@@ -2,7 +2,9 @@ using CSharpFunctionalExtensions;
 using Infrastructure.Persistence.Catalog.Repositories;
 using MediatR;
 using VibraHeka.Domain.Catalog.Entities;
+using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
+using VibraHeka.Domain.Catalog.Models;
 using VibraHeka.Domain.Catalog.Ports.Out;
 
 namespace Infrastructure.Persistence.Catalog.Adapters;
@@ -12,6 +14,72 @@ public class SellableItemAdapter(ISellableItemRepository repository, ISellableIt
     public Task<Result<SellableItemEntity>> GetSellableItemByIdAsync(string sellableItemId, CancellationToken cancellationToken)
     {
         return repository.FindByIDAsync(sellableItemId, cancellationToken);
+    }
+
+    public async Task<Result<SellableItemEntity>> GetSellableItemByProductReferenceAsync(
+        ProductReference productReference, CancellationToken cancellationToken)
+    {
+        Result<IReadOnlyCollection<SellableItemEntity>> result =
+            await GetSellableItemsByProductReferencesAsync([productReference], cancellationToken);
+        return result.Bind(items => items.Count == 1
+            ? Result.Success(items.Single())
+            : Result.Failure<SellableItemEntity>(CatalogErrors.SellableItemNotFound));
+    }
+
+    public async Task<Result<IReadOnlyCollection<SellableItemEntity>>> GetSellableItemsByProductReferencesAsync(
+        IReadOnlyCollection<ProductReference> productReferences, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ProductReference[] distinctReferences = productReferences.Distinct().ToArray();
+        if (distinctReferences.Length == 0)
+        {
+            return Result.Success<IReadOnlyCollection<SellableItemEntity>>([]);
+        }
+
+        Result<IReadOnlyCollection<SellableItemEntity>> sellablesResult =
+            await repository.GetByProductReferencesAsync(distinctReferences, cancellationToken);
+        if (sellablesResult.IsFailure)
+        {
+            return sellablesResult;
+        }
+
+        HashSet<ProductReference> requestedReferences = distinctReferences.ToHashSet();
+        SellableItemEntity[] matchedSellables = sellablesResult.Value
+            .Where(sellable => sellable.ProductType is ProductType productType &&
+                requestedReferences.Contains(new ProductReference(productType, sellable.ReferenceID)))
+            .ToArray();
+        HashSet<ProductReference> foundReferences = matchedSellables
+            .Select(sellable => sellable.ProductType is ProductType productType
+                ? new ProductReference(productType, sellable.ReferenceID)
+                : null)
+            .OfType<ProductReference>()
+            .ToHashSet();
+        if (matchedSellables.Length != distinctReferences.Length ||
+            foundReferences.Count != distinctReferences.Length)
+        {
+            return Result.Failure<IReadOnlyCollection<SellableItemEntity>>(CatalogErrors.SellableItemNotFound);
+        }
+
+        Result<IReadOnlyCollection<SellableItemPriceEntity>> pricesResult =
+            await sellableItemPriceRepository.GetBySellableItemIdsAsync(
+                matchedSellables.Select(sellable => sellable.SellableItemID).ToArray(),
+                cancellationToken);
+        if (pricesResult.IsFailure)
+        {
+            return Result.Failure<IReadOnlyCollection<SellableItemEntity>>(pricesResult.Error);
+        }
+
+        Dictionary<string, List<SellableItemPriceEntity>> pricesBySellableItem =
+            pricesResult.Value
+                .GroupBy(price => price.SellableItemID)
+                .ToDictionary(group => group.Key, group => group.ToList());
+        foreach (SellableItemEntity sellable in matchedSellables)
+        {
+            sellable.Prices = pricesBySellableItem.TryGetValue(
+                sellable.SellableItemID, out List<SellableItemPriceEntity>? prices) ? prices : [];
+        }
+
+        return Result.Success<IReadOnlyCollection<SellableItemEntity>>(matchedSellables);
     }
 
     /// <summary>

@@ -5,7 +5,9 @@ using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Application.Catalog.Queries.AdminGetAllBundles;
 using VibraHeka.Application.UnitTests.Catalog.Queries.GetBundles;
 using VibraHeka.Domain.Catalog.Entities;
+using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
+using VibraHeka.Domain.Catalog.Models;
 using DisplayNameAttribute = System.ComponentModel.DisplayNameAttribute;
 
 namespace VibraHeka.Application.UnitTests.Catalog.Queries.AdminGetAllBundles;
@@ -36,9 +38,13 @@ public sealed class AdminGetAllBundlesQueryHandlerTest : GenericGetBundlesTest
             .Setup(port => port.GetAllAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<IEnumerable<BundleEntity>>([active, inactive]));
         SellableItemPortMock
-            .Setup(port => port.GetSellableItemsByReferencesAsync(
-                It.Is<IReadOnlyCollection<string>>(ids =>
-                    ids.SequenceEqual(new[] { active.BundleID, inactive.BundleID })),
+            .Setup(port => port.GetSellableItemsByProductReferencesAsync(
+                It.Is<IReadOnlyCollection<ProductReference>>(ids =>
+                    ids.SequenceEqual(new[]
+                    {
+                        new ProductReference(ProductType.Bundle, active.BundleID),
+                        new ProductReference(ProductType.Bundle, inactive.BundleID)
+                    })),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<IReadOnlyCollection<SellableItemEntity>>(
             [
@@ -91,8 +97,8 @@ public sealed class AdminGetAllBundlesQueryHandlerTest : GenericGetBundlesTest
             .Setup(port => port.GetAllAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<IEnumerable<BundleEntity>>([bundle]));
         SellableItemPortMock
-            .Setup(port => port.GetSellableItemsByReferencesAsync(
-                It.IsAny<IReadOnlyCollection<string>>(),
+            .Setup(port => port.GetSellableItemsByProductReferencesAsync(
+                It.IsAny<IReadOnlyCollection<ProductReference>>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<IReadOnlyCollection<SellableItemEntity>>(CatalogErrors.SellableItemNotFound));
 

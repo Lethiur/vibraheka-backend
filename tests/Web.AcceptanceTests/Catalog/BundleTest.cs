@@ -204,6 +204,7 @@ public sealed class BundleTest : GenericCatalogAcceptanceTest
         {
             SellableItemID = seededSellableItemId,
             ReferenceID = componentReferenceId,
+            ProductType = ProductType.DigitalRecording,
             Type = SellableItemType.Product,
             ExternalProductID = $"prod_acceptance_{Guid.NewGuid():N}",
             Name = "Acceptance bundle component",

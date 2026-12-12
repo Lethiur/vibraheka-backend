@@ -14,6 +14,7 @@ public sealed record SellableItemRegistrationRequest
     public required string ReferenceId { get; init; }
     public required string Name { get; init; }
     public required SellableItemType Type { get; init; }
+    public required ProductType ProductType { get; init; }
     public required Money Price { get; init; }
     public required PriceKind Kind { get; init; }
     public BillingInterval? Interval { get; init; }

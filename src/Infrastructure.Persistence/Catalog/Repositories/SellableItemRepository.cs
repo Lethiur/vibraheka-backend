@@ -9,6 +9,7 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Errors;
+using VibraHeka.Domain.Catalog.Models;
 using VibraHeka.Infrastructure;
 using VibraHeka.Infrastructure.Exceptions;
 using VibraHeka.Infrastructure.Persistence.Repository;
@@ -70,10 +71,35 @@ public class SellableItemRepository(
             models.ConvertAll(mapper.ToDomain));
     }
 
-    public Task<Result<SellableItemEntity>> FindByIDAsync(string sellableItemID,
+    public async Task<Result<IReadOnlyCollection<SellableItemEntity>>> GetByProductReferencesAsync(
+        IReadOnlyCollection<ProductReference> productReferences, CancellationToken ct)
+    {
+        if (productReferences.Count == 0)
+        {
+            return Result.Success<IReadOnlyCollection<SellableItemEntity>>([]);
+        }
+
+        Result<IReadOnlyCollection<SellableItemEntity>> candidatesResult =
+            await GetByReferenceIdsAsync(
+                productReferences.Select(reference => reference.ReferenceId).Distinct(StringComparer.Ordinal).ToArray(),
+                ct);
+        if (candidatesResult.IsFailure)
+        {
+            return candidatesResult;
+        }
+
+        HashSet<ProductReference> requestedReferences = productReferences.ToHashSet();
+        return Result.Success<IReadOnlyCollection<SellableItemEntity>>(
+            candidatesResult.Value
+                .Where(item => item.ProductType.HasValue &&
+                    requestedReferences.Contains(new ProductReference(item.ProductType.Value, item.ReferenceID)))
+                .ToArray());
+    }
+
+    public Task<Result<SellableItemEntity>> FindByIDAsync(string sellableItemId,
         CancellationToken cancellationToken)
     {
-        return FindByID(sellableItemID, cancellationToken)
+        return FindByID(sellableItemId, cancellationToken)
             .Map(mapper.ToDomain)
             .MapError(error => error == GenericPersistenceErrors.NoRecordsFound
                 ? CatalogErrors.SellableItemNotFound

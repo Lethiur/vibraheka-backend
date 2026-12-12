@@ -20,6 +20,7 @@ public abstract class GenericSellableItemRegistrationServiceTest
     protected Mock<ICurrentUserService> CurrentUserServiceMock = default!;
     protected Mock<IAtomicWriteStore> TransactionStoreMock = default!;
     protected Mock<ITransactionalWriteOperation> TransactionOperationMock = default!;
+    protected Mock<ITransactionalWriteOperation> SellableItemPriceOperationMock = default!;
     protected SellableItemRegistrationService Service = default!;
 
     [SetUp]
@@ -31,6 +32,7 @@ public abstract class GenericSellableItemRegistrationServiceTest
         CurrentUserServiceMock = new Mock<ICurrentUserService>();
         TransactionStoreMock = new Mock<IAtomicWriteStore>();
         TransactionOperationMock = new Mock<ITransactionalWriteOperation>();
+        SellableItemPriceOperationMock = new Mock<ITransactionalWriteOperation>();
 
         CurrentUserServiceMock
             .Setup(service => service.UserId)
@@ -50,7 +52,7 @@ public abstract class GenericSellableItemRegistrationServiceTest
             .Returns(TransactionOperationMock.Object);
         SellableItemPriceWritePortMock
             .Setup(port => port.CreateSellableItemPrice(It.IsAny<SellableItemPriceEntity>()))
-            .Returns(TransactionOperationMock.Object);
+            .Returns(SellableItemPriceOperationMock.Object);
         TransactionStoreMock
             .Setup(store => store.CommitAsync(It.IsAny<TransactionalWriteBatch>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(Unit.Value));

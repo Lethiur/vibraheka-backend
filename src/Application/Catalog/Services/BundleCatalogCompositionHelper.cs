@@ -3,6 +3,7 @@ using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
+using VibraHeka.Domain.Catalog.Models;
 using VibraHeka.Domain.Catalog.Ports.Out;
 
 namespace VibraHeka.Application.Catalog.Services;
@@ -18,20 +19,23 @@ internal static class BundleCatalogCompositionHelper
         CancellationToken cancellationToken)
     {
         Result<IReadOnlyCollection<SellableItemEntity>> sellablesResult =
-            await sellableItemPort.GetSellableItemsByReferencesAsync(
-                bundles.Select(bundle => bundle.BundleID).ToArray(),
+            await sellableItemPort.GetSellableItemsByProductReferencesAsync(
+                bundles.Select(bundle => new ProductReference(ProductType.Bundle, bundle.BundleID)).ToArray(),
                 cancellationToken);
         if (sellablesResult.IsFailure)
         {
             return Result.Failure<IReadOnlyCollection<BundleCatalogResponse>>(sellablesResult.Error);
         }
 
-        Dictionary<string, SellableItemEntity> sellablesByReference = sellablesResult.Value
-            .ToDictionary(sellable => sellable.ReferenceID);
+        Dictionary<ProductReference, SellableItemEntity> sellablesByReference = sellablesResult.Value
+            .Where(sellable => sellable.ProductType == ProductType.Bundle)
+            .ToDictionary(sellable => new ProductReference(ProductType.Bundle, sellable.ReferenceID));
         List<BundleCatalogResponse> response = [];
         foreach (BundleEntity bundle in bundles)
         {
-            if (!sellablesByReference.TryGetValue(bundle.BundleID, out SellableItemEntity? sellable))
+            if (!sellablesByReference.TryGetValue(
+                    new ProductReference(ProductType.Bundle, bundle.BundleID), out SellableItemEntity? sellable) ||
+                sellable is null)
             {
                 return Result.Failure<IReadOnlyCollection<BundleCatalogResponse>>(CatalogErrors.SellableItemNotFound);
             }

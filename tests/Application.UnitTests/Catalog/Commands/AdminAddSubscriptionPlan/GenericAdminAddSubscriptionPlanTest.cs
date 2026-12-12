@@ -3,17 +3,20 @@ using Moq;
 using NMoneys;
 using NUnit.Framework;
 using VibraHeka.Application.Catalog.Commands.AdminAddSubscriptionPlan;
+using VibraHeka.Application.Abstractions.Transactions;
+using VibraHeka.Application.Catalog.Ports.Out;
+using VibraHeka.Application.Catalog.Services;
+using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
-using VibraHeka.Domain.Catalog.Ports.In;
-using VibraHeka.Domain.Catalog.Ports.Out;
 using VibraHeka.Domain.Common.Interfaces;
 
 namespace VibraHeka.Application.UnitTests.Catalog.Commands.AdminAddSubscriptionPlan;
 
 public abstract class GenericAdminAddSubscriptionPlanTest
 {
-    protected Mock<ISubscriptionPlanPort> SubscriptionPlanPortMock = default!;
-    protected Mock<IRegisterSellableItemPort> RegisterSellableItemPortMock = default!;
+    protected Mock<ISubscriptionPlanWritePort> SubscriptionPlanWritePortMock = default!;
+    protected Mock<ISellableItemRegistrationService> RegistrationServiceMock = default!;
+    protected Mock<ITransactionalWriteOperation> SubscriptionPlanWriteOperationMock = default!;
     protected Mock<ICurrentUserService> CurrentUserServiceMock = default!;
     protected Mock<ILogger<AdminAddSubscriptionPlanCommandHandler>> LoggerMock = default!;
     protected AdminAddSubscriptionPlanCommandHandler Handler = default!;
@@ -21,18 +24,22 @@ public abstract class GenericAdminAddSubscriptionPlanTest
     [SetUp]
     public virtual void SetUp()
     {
-        SubscriptionPlanPortMock = new Mock<ISubscriptionPlanPort>();
-        RegisterSellableItemPortMock = new Mock<IRegisterSellableItemPort>();
+        SubscriptionPlanWritePortMock = new Mock<ISubscriptionPlanWritePort>();
+        RegistrationServiceMock = new Mock<ISellableItemRegistrationService>();
+        SubscriptionPlanWriteOperationMock = new Mock<ITransactionalWriteOperation>();
         CurrentUserServiceMock = new Mock<ICurrentUserService>();
         LoggerMock = new Mock<ILogger<AdminAddSubscriptionPlanCommandHandler>>();
+        SubscriptionPlanWritePortMock
+            .Setup(port => port.CreateSubscriptionPlan(It.IsAny<SubscriptionPlanEntity>()))
+            .Returns(SubscriptionPlanWriteOperationMock.Object);
 
         CurrentUserServiceMock
             .Setup(x => x.UserId)
             .Returns("admin-user-id");
 
         Handler = new AdminAddSubscriptionPlanCommandHandler(
-            SubscriptionPlanPortMock.Object,
-            RegisterSellableItemPortMock.Object,
+            SubscriptionPlanWritePortMock.Object,
+            RegistrationServiceMock.Object,
             CurrentUserServiceMock.Object,
             LoggerMock.Object);
     }

@@ -1,12 +1,14 @@
 using CSharpFunctionalExtensions;
 using MediatR;
 using Moq;
+using NMoneys;
 using NUnit.Framework;
 using VibraHeka.Application.Catalog.Commands.AdminCreateBundle;
 using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
+using VibraHeka.Domain.Catalog.Models;
 using DisplayNameAttribute = System.ComponentModel.DisplayNameAttribute;
 
 namespace VibraHeka.Application.UnitTests.Catalog.Commands.AdminCreateBundle;
@@ -30,9 +32,13 @@ public sealed class AdminCreateBundleCommandHandlerTest : GenericAdminCreateBund
         Assert.That(result.IsSuccess, Is.True,
             $"Expected bundle creation to succeed but got '{(result.IsSuccess ? "N/A" : result.Error)}'");
         SellableItemPortMock.Verify(
-            port => port.GetSellableItemsByReferencesAsync(
-                It.Is<IReadOnlyCollection<string>>(refs =>
-                    refs.SequenceEqual(new[] { "recording-001", "event-001" })),
+            port => port.GetSellableItemsByProductReferencesAsync(
+                It.Is<IReadOnlyCollection<ProductReference>>(refs =>
+                    refs.SequenceEqual(new[]
+                    {
+                        new ProductReference(ProductType.DigitalRecording, "recording-001"),
+                        new ProductReference(ProductType.Event, "event-001")
+                    })),
                 CancellationToken.None),
             Times.Once);
         BundleWritePortMock.Verify(
@@ -55,6 +61,7 @@ public sealed class AdminCreateBundleCommandHandlerTest : GenericAdminCreateBund
             service => service.RegisterAsync(
                 It.Is<SellableItemRegistrationRequest>(req =>
                     req.GatewayProduct.ID == result.Value &&
+                    req.ProductType == ProductType.Bundle &&
                     req.ReferenceId == result.Value &&
                     req.Name == command.Name &&
                     req.Type == SellableItemType.Bundle &&
@@ -71,13 +78,70 @@ public sealed class AdminCreateBundleCommandHandlerTest : GenericAdminCreateBund
     }
 
     [Test]
+    [DisplayName("Should preserve components that share a reference ID but have different product types")]
+    public async Task ShouldCreateBundleWithReferenceIdCollisionAcrossProductTypes()
+    {
+        ConfigureSuccessfulPersistence();
+        AdminCreateBundleCommand command = new(
+            "Typed bundle",
+            12m,
+            CurrencyIsoCode.EUR,
+            [
+                new CreateBundleComponentCommand("shared-reference", ProductType.DigitalRecording, 1),
+                new CreateBundleComponentCommand("shared-reference", ProductType.Event, 2)
+            ]);
+        BundleEntity? capturedBundle = null;
+        BundleWritePortMock
+            .Setup(port => port.CreateBundle(It.IsAny<BundleEntity>()))
+            .Callback<BundleEntity>(bundle => capturedBundle = bundle)
+            .Returns(BundleWriteOperationMock.Object);
+        SellableItemPortMock
+            .Setup(port => port.GetSellableItemsByProductReferencesAsync(
+                It.Is<IReadOnlyCollection<ProductReference>>(references =>
+                    references.SequenceEqual(new[]
+                    {
+                        new ProductReference(ProductType.DigitalRecording, "shared-reference"),
+                        new ProductReference(ProductType.Event, "shared-reference")
+                    })),
+                CancellationToken.None))
+            .ReturnsAsync(Result.Success<IReadOnlyCollection<SellableItemEntity>>(
+            [
+                new SellableItemEntity
+                {
+                    ReferenceID = "shared-reference",
+                    ProductType = ProductType.DigitalRecording,
+                    IsActive = true
+                },
+                new SellableItemEntity
+                {
+                    ReferenceID = "shared-reference",
+                    ProductType = ProductType.Event,
+                    IsActive = true
+                }
+            ]));
+
+        Result<string> result = await Handler.Handle(command, CancellationToken.None);
+
+        Assert.That(result.IsSuccess, Is.True,
+            $"Expected typed references to resolve but got '{(result.IsSuccess ? "N/A" : result.Error)}'");
+        Assert.That(capturedBundle, Is.Not.Null);
+        Assert.That(capturedBundle!.Items, Has.Count.EqualTo(2));
+        Assert.That(capturedBundle.Items.Select(item => (item.ProductType, item.ReferenceID)),
+            Is.EqualTo(new[]
+            {
+                (ProductType.DigitalRecording, "shared-reference"),
+                (ProductType.Event, "shared-reference")
+            }));
+    }
+
+    [Test]
     [DisplayName("Should stop before Stripe or persistence when component sellable lookup fails")]
     public async Task ShouldStopWhenComponentLookupFails()
     {
         // Given: the component lookup returns a catalog error.
         SellableItemPortMock
-            .Setup(port => port.GetSellableItemsByReferencesAsync(
-                It.IsAny<IReadOnlyCollection<string>>(),
+            .Setup(port => port.GetSellableItemsByProductReferencesAsync(
+                It.IsAny<IReadOnlyCollection<ProductReference>>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<IReadOnlyCollection<SellableItemEntity>>(CatalogErrors.SellableItemNotFound));
         AdminCreateBundleCommand command = BuildValidCommand();
@@ -98,8 +162,8 @@ public sealed class AdminCreateBundleCommandHandlerTest : GenericAdminCreateBund
     {
         // Given: only one of the two requested component sellables is returned.
         SellableItemPortMock
-            .Setup(port => port.GetSellableItemsByReferencesAsync(
-                It.IsAny<IReadOnlyCollection<string>>(),
+            .Setup(port => port.GetSellableItemsByProductReferencesAsync(
+                It.IsAny<IReadOnlyCollection<ProductReference>>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<IReadOnlyCollection<SellableItemEntity>>(
             [
@@ -107,6 +171,7 @@ public sealed class AdminCreateBundleCommandHandlerTest : GenericAdminCreateBund
                 {
                     SellableItemID = "sellable-recording-001",
                     ReferenceID = "recording-001",
+                    ProductType = ProductType.DigitalRecording,
                     Name = "Recording 001",
                     IsActive = true
                 }
@@ -129,8 +194,8 @@ public sealed class AdminCreateBundleCommandHandlerTest : GenericAdminCreateBund
     {
         // Given: both sellables exist, but one is inactive.
         SellableItemPortMock
-            .Setup(port => port.GetSellableItemsByReferencesAsync(
-                It.IsAny<IReadOnlyCollection<string>>(),
+            .Setup(port => port.GetSellableItemsByProductReferencesAsync(
+                It.IsAny<IReadOnlyCollection<ProductReference>>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<IReadOnlyCollection<SellableItemEntity>>(
             [
@@ -138,6 +203,7 @@ public sealed class AdminCreateBundleCommandHandlerTest : GenericAdminCreateBund
                 {
                     SellableItemID = "sellable-recording-001",
                     ReferenceID = "recording-001",
+                    ProductType = ProductType.DigitalRecording,
                     Name = "Recording 001",
                     IsActive = true
                 },
@@ -145,6 +211,7 @@ public sealed class AdminCreateBundleCommandHandlerTest : GenericAdminCreateBund
                 {
                     SellableItemID = "sellable-event-001",
                     ReferenceID = "event-001",
+                    ProductType = ProductType.Event,
                     Name = "Event 001",
                     IsActive = false
                 }

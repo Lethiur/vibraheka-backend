@@ -1,10 +1,11 @@
 using CSharpFunctionalExtensions;
 using Microsoft.Extensions.Logging;
 using NMoneys;
+using VibraHeka.Application.Catalog.Ports.Out;
+using VibraHeka.Application.Catalog.Services;
 using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
-using VibraHeka.Domain.Catalog.Ports.In;
 using VibraHeka.Domain.Catalog.Ports.Out;
 using VibraHeka.Domain.Common.Interfaces;
 
@@ -12,8 +13,8 @@ namespace VibraHeka.Application.Catalog.Commands.AdminAddRecording;
 
 public sealed class AdminAddRecordingCommandHandler(
     IRecordingStoragePort StoragePort,
-    IRecordingRegistryPort RegistryPort,
-    IRegisterSellableItemPort SellableItemPort,
+    IRecordingWritePort RecordingWritePort,
+    ISellableItemRegistrationService RegistrationService,
     ICurrentUserService CurrentUserService,
     ILogger<AdminAddRecordingCommandHandler> Logger)
     : IRequestHandler<AdminAddRecordingCommand, Result<AddRecordingResult>>
@@ -23,9 +24,6 @@ public sealed class AdminAddRecordingCommandHandler(
         CancellationToken cancellationToken)
     {
         string recordingId = Guid.NewGuid().ToString();
-
-        Logger.LogInformation("Creating recording entry {RecordingId} with name {Name}, tier {Tier}", recordingId,
-            request.Name, request.Tier);
 
         RecordingEntity entity = new()
         {
@@ -41,20 +39,23 @@ public sealed class AdminAddRecordingCommandHandler(
             LastModifiedBy = CurrentUserService.UserId
         };
 
-        Result<string> saveResult = await RegistryPort.SaveRecording(entity, cancellationToken);
-        if (saveResult.IsFailure)
+        SellableItemRegistrationRequest registrationRequest = new()
         {
-            Logger.LogWarning("Failed to persist recording {RecordingId}: {Error}", recordingId, saveResult.Error);
-            return Result.Failure<AddRecordingResult>(saveResult.Error);
-        }
-
+            GatewayProduct = entity,
+            ReferenceId = recordingId,
+            Name = entity.Name,
+            Type = SellableItemType.Product,
+            ProductType = ProductType.DigitalRecording,
+            Price = new Money(request.Price, request.CurrencyCode),
+            Kind = PriceKind.OneTime,
+            AdditionalWriteOperations = [RecordingWritePort.CreateRecording(entity)]
+        };
         Result<Unit> productRegistrationResult =
-            await SellableItemPort.RegisterSellableItemAsync(entity, new Money(request.Price, request.CurrencyCode),
-                PriceKind.OneTime, null, cancellationToken);
+            await RegistrationService.RegisterAsync(registrationRequest, cancellationToken);
 
         if (productRegistrationResult.IsFailure)
         {
-            Logger.LogWarning("Failed to register sellable item for recording {RecordingId}: {Error}", recordingId,
+            Logger.LogWarning("Failed to register recording {RecordingId}: {Error}", recordingId,
                 productRegistrationResult.Error);
             return Result.Failure<AddRecordingResult>(productRegistrationResult.Error);
         }

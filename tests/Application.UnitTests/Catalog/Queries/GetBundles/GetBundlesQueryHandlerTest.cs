@@ -4,7 +4,9 @@ using NUnit.Framework;
 using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Application.Catalog.Queries.GetBundles;
 using VibraHeka.Domain.Catalog.Entities;
+using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
+using VibraHeka.Domain.Catalog.Models;
 using DisplayNameAttribute = System.ComponentModel.DisplayNameAttribute;
 
 namespace VibraHeka.Application.UnitTests.Catalog.Queries.GetBundles;
@@ -24,10 +26,10 @@ public sealed class GetBundlesQueryHandlerTest : GenericGetBundlesTest
             .Setup(port => port.GetAllAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<IEnumerable<BundleEntity>>([active, inactive]));
         SellableItemPortMock
-            .Setup(port => port.GetSellableItemsByReferencesAsync(
-                It.Is<IReadOnlyCollection<string>>(ids =>
+            .Setup(port => port.GetSellableItemsByProductReferencesAsync(
+                It.Is<IReadOnlyCollection<ProductReference>>(ids =>
                     ids.Count == 1 &&
-                    ids.First() == active.BundleID),
+                    ids.First() == new ProductReference(ProductType.Bundle, active.BundleID)),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<IReadOnlyCollection<SellableItemEntity>>(
             [
@@ -55,10 +57,10 @@ public sealed class GetBundlesQueryHandlerTest : GenericGetBundlesTest
             "Expected the bundle registry to be queried once");
         BundleRegistryPortMock.VerifyNoOtherCalls();
         SellableItemPortMock.Verify(
-            port => port.GetSellableItemsByReferencesAsync(
-                It.Is<IReadOnlyCollection<string>>(ids =>
+            port => port.GetSellableItemsByProductReferencesAsync(
+                It.Is<IReadOnlyCollection<ProductReference>>(ids =>
                     ids.Count == 1 &&
-                    ids.First() == active.BundleID),
+                    ids.First() == new ProductReference(ProductType.Bundle, active.BundleID)),
                 It.Is<CancellationToken>(token => token == CancellationToken.None)),
             Times.Once,
             "Expected one bulk sellable lookup for the active bundle in registry order");
@@ -76,11 +78,11 @@ public sealed class GetBundlesQueryHandlerTest : GenericGetBundlesTest
             .Setup(port => port.GetAllAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<IEnumerable<BundleEntity>>([first, second]));
         SellableItemPortMock
-            .Setup(port => port.GetSellableItemsByReferencesAsync(
-                It.Is<IReadOnlyCollection<string>>(ids =>
+            .Setup(port => port.GetSellableItemsByProductReferencesAsync(
+                It.Is<IReadOnlyCollection<ProductReference>>(ids =>
                     ids.Count == 2 &&
-                    ids.First() == first.BundleID &&
-                    ids.Last() == second.BundleID),
+                    ids.First() == new ProductReference(ProductType.Bundle, first.BundleID) &&
+                    ids.Last() == new ProductReference(ProductType.Bundle, second.BundleID)),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<IReadOnlyCollection<SellableItemEntity>>(
                 [BuildSellable(second.BundleID), BuildSellable(first.BundleID)]));
@@ -101,11 +103,11 @@ public sealed class GetBundlesQueryHandlerTest : GenericGetBundlesTest
             "Expected the bundle registry to be queried once");
         BundleRegistryPortMock.VerifyNoOtherCalls();
         SellableItemPortMock.Verify(
-            port => port.GetSellableItemsByReferencesAsync(
-                It.Is<IReadOnlyCollection<string>>(ids =>
+            port => port.GetSellableItemsByProductReferencesAsync(
+                It.Is<IReadOnlyCollection<ProductReference>>(ids =>
                     ids.Count == 2 &&
-                    ids.ElementAt(0) == first.BundleID &&
-                    ids.ElementAt(1) == second.BundleID),
+                    ids.ElementAt(0) == new ProductReference(ProductType.Bundle, first.BundleID) &&
+                    ids.ElementAt(1) == new ProductReference(ProductType.Bundle, second.BundleID)),
                 It.Is<CancellationToken>(token => token == CancellationToken.None)),
             Times.Once,
             "Expected one bulk sellable lookup preserving the active bundle order");
@@ -122,10 +124,10 @@ public sealed class GetBundlesQueryHandlerTest : GenericGetBundlesTest
             .Setup(port => port.GetAllAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<IEnumerable<BundleEntity>>([bundle]));
         SellableItemPortMock
-            .Setup(port => port.GetSellableItemsByReferencesAsync(
-                It.Is<IReadOnlyCollection<string>>(ids =>
+            .Setup(port => port.GetSellableItemsByProductReferencesAsync(
+                It.Is<IReadOnlyCollection<ProductReference>>(ids =>
                     ids.Count == 1 &&
-                    ids.First() == bundle.BundleID),
+                    ids.First() == new ProductReference(ProductType.Bundle, bundle.BundleID)),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<IReadOnlyCollection<SellableItemEntity>>(
                 CatalogErrors.SellableItemNotFound));
@@ -145,10 +147,10 @@ public sealed class GetBundlesQueryHandlerTest : GenericGetBundlesTest
             "Expected the bundle registry to be queried once");
         BundleRegistryPortMock.VerifyNoOtherCalls();
         SellableItemPortMock.Verify(
-            port => port.GetSellableItemsByReferencesAsync(
-                It.Is<IReadOnlyCollection<string>>(ids =>
+            port => port.GetSellableItemsByProductReferencesAsync(
+                It.Is<IReadOnlyCollection<ProductReference>>(ids =>
                     ids.Count == 1 &&
-                    ids.First() == bundle.BundleID),
+                    ids.First() == new ProductReference(ProductType.Bundle, bundle.BundleID)),
                 It.Is<CancellationToken>(token => token == CancellationToken.None)),
             Times.Once,
             "Expected one bulk sellable lookup for the missing active bundle");

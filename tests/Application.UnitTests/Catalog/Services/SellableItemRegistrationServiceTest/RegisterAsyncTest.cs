@@ -39,6 +39,7 @@ public sealed class RegisterAsyncTest : GenericSellableItemRegistrationServiceTe
             new SellableItemRegistrationRequest
             {
                 GatewayProduct = product,
+                ProductType = ProductType.DigitalRecording,
                 ReferenceId = "reference-registration-001",
                 Name = "Registration product",
                 Type = SellableItemType.Product,
@@ -73,7 +74,8 @@ public sealed class RegisterAsyncTest : GenericSellableItemRegistrationServiceTe
             port => port.CreateSellableItem(
                 It.Is<SellableItemEntity>(entity =>
                     entity.IsActive &&
-                    entity.ReferenceID == "reference-registration-001")),
+                    entity.ReferenceID == "reference-registration-001" &&
+                    entity.ProductType == ProductType.DigitalRecording)),
             Times.Once,
             "Expected persistence to receive an active sellable item");
         TransactionStoreMock.Verify(
@@ -93,12 +95,12 @@ public sealed class RegisterAsyncTest : GenericSellableItemRegistrationServiceTe
     }
 
     [Test]
-    [DisplayName("Should include additional write operations in the atomic batch")]
-    public async Task ShouldIncludeAdditionalWriteOperationsInBatch()
+    [DisplayName("Should persist the subscription plan, sellable and recurring price in one atomic batch")]
+    public async Task ShouldIncludeSubscriptionPlanSellableAndPriceInOneAtomicBatch()
     {
-        // Given: an extra transactional write operation (such as Bundle creation).
+        // Given: a subscription plan write operation and recurring price details.
         TransactionalWriteBatch? committedBatch = null;
-        Mock<ITransactionalWriteOperation> extraOperationMock = new();
+        Mock<ITransactionalWriteOperation> subscriptionPlanOperationMock = new();
         TransactionStoreMock
             .Setup(store => store.CommitAsync(It.IsAny<TransactionalWriteBatch>(), It.IsAny<CancellationToken>()))
             .Callback<TransactionalWriteBatch, CancellationToken>((batch, _) => committedBatch = batch)
@@ -106,40 +108,82 @@ public sealed class RegisterAsyncTest : GenericSellableItemRegistrationServiceTe
 
         ProductEntity product = new()
         {
-            ID = "bundle-registration-001",
-            Name = "Registration bundle",
-            Description = "Registration bundle"
+            ID = "subscription-registration-001",
+            Name = "Registration subscription",
+            Description = "Registration subscription plan"
         };
+        Money price = new(15m, CurrencyIsoCode.EUR);
 
-        // When: RegisterAsync is executed with additionalWriteOperations.
+        // When: all three local entities are submitted through RegisterAsync.
         Result<Unit> result = await Service.RegisterAsync(
             new SellableItemRegistrationRequest
             {
                 GatewayProduct = product,
-                ReferenceId = "bundle-registration-001",
-                Name = "Registration bundle",
-                Type = SellableItemType.Bundle,
-                Price = new Money(15m, CurrencyIsoCode.EUR),
-                Kind = PriceKind.OneTime,
-                AdditionalWriteOperations = [extraOperationMock.Object]
+                ProductType = ProductType.SubscriptionPlan,
+                ReferenceId = "subscription-registration-001",
+                Name = "Registration subscription",
+                Type = SellableItemType.SubscriptionPlan,
+                Price = price,
+                Kind = PriceKind.Recurring,
+                Interval = BillingInterval.Monthly,
+                AdditionalWriteOperations = [subscriptionPlanOperationMock.Object]
             },
             CancellationToken.None);
 
-        // Then: the committed batch includes the sellable item, price, and extra operation.
-        Assert.That(result.IsSuccess, Is.True);
-        Assert.That(committedBatch, Is.Not.Null);
+        // Then: the batch contains one operation each for the product, sellable item, and recurring price.
+        Assert.That(result.IsSuccess, Is.True,
+            $"Expected success but got failure with error '{(result.IsSuccess ? "N/A" : result.Error)}'");
+        Assert.That(committedBatch, Is.Not.Null, "Expected the transaction batch to be committed");
         Assert.That(committedBatch!.Operations, Has.Count.EqualTo(3));
-        Assert.That(committedBatch.Operations, Contains.Item(extraOperationMock.Object));
+        Assert.That(committedBatch.Operations, Contains.Item(TransactionOperationMock.Object));
+        Assert.That(committedBatch.Operations, Contains.Item(SellableItemPriceOperationMock.Object));
+        Assert.That(committedBatch.Operations, Contains.Item(subscriptionPlanOperationMock.Object));
+        SellableItemWritePortMock.Verify(
+            port => port.CreateSellableItem(
+                It.Is<SellableItemEntity>(item =>
+                    item.ReferenceID == product.ID &&
+                    item.ProductType == ProductType.SubscriptionPlan &&
+                    item.Type == SellableItemType.SubscriptionPlan)),
+            Times.Once);
+        SellableItemPriceWritePortMock.Verify(
+            port => port.CreateSellableItemPrice(
+                It.Is<SellableItemPriceEntity>(entity =>
+                    entity.Amount == price &&
+                    entity.Kind == PriceKind.Recurring &&
+                    entity.BillingInterval == BillingInterval.Monthly)),
+            Times.Once);
+        ProductCreationWritePortMock.Verify(
+            port => port.CreateProductInGatewayAsync(
+                It.Is<ProductEntity>(entity => entity.ID == product.ID),
+                It.Is<SellableItemPriceEntity>(entity =>
+                    entity.Amount == price &&
+                    entity.Kind == PriceKind.Recurring &&
+                    entity.BillingInterval == BillingInterval.Monthly),
+                CancellationToken.None),
+            Times.Once);
+        TransactionStoreMock.Verify(
+            store => store.CommitAsync(committedBatch, CancellationToken.None),
+            Times.Once);
+        ProductCreationWritePortMock.VerifyNoOtherCalls();
+        SellableItemPriceWritePortMock.VerifyNoOtherCalls();
+        SellableItemWritePortMock.VerifyNoOtherCalls();
+        TransactionStoreMock.VerifyNoOtherCalls();
+        TransactionOperationMock.VerifyNoOtherCalls();
+        SellableItemPriceOperationMock.VerifyNoOtherCalls();
+        subscriptionPlanOperationMock.VerifyNoOtherCalls();
     }
 
     [Test]
     [DisplayName("Should compensate gateway product with CancellationToken.None when CommitAsync fails")]
     public async Task ShouldCompensateGatewayWithCancellationTokenNoneWhenCommitFails()
     {
-        // Given: Stripe succeeds, the caller passes a cancellable token, and DynamoDB CommitAsync fails.
+        // Given: the gateway succeeds and the atomic entity/sellable/price commit fails.
         using CancellationTokenSource cts = new();
+        TransactionalWriteBatch? committedBatch = null;
+        Mock<ITransactionalWriteOperation> productWriteOperationMock = new();
         TransactionStoreMock
             .Setup(store => store.CommitAsync(It.IsAny<TransactionalWriteBatch>(), It.IsAny<CancellationToken>()))
+            .Callback<TransactionalWriteBatch, CancellationToken>((batch, _) => committedBatch = batch)
             .ReturnsAsync(Result.Failure<Unit>(DomainErrors.GenericError));
         ProductCreationWritePortMock
             .Setup(port => port.DeleteProductInGatewayAsync(
@@ -159,17 +203,35 @@ public sealed class RegisterAsyncTest : GenericSellableItemRegistrationServiceTe
             new SellableItemRegistrationRequest
             {
                 GatewayProduct = product,
+                ProductType = ProductType.Bundle,
                 ReferenceId = "reference-compensation-001",
                 Name = "Compensation product",
                 Type = SellableItemType.Bundle,
                 Price = new Money(20m, CurrencyIsoCode.EUR),
-                Kind = PriceKind.OneTime
+                Kind = PriceKind.OneTime,
+                AdditionalWriteOperations = [productWriteOperationMock.Object]
             },
             cts.Token);
 
-        // Then: persistence failure is returned and gateway compensation uses CancellationToken.None.
-        Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(DomainErrors.GenericError));
+        // Then: the failed commit contains all three local writes and the gateway product is compensated.
+        Assert.That(result.IsFailure, Is.True,
+            $"Expected failure but got success with '{(result.IsSuccess ? "success" : result.Error)}'");
+        Assert.That(result.Error, Is.EqualTo(DomainErrors.GenericError),
+            $"Expected error '{DomainErrors.GenericError}' but got '{result.Error}'");
+        Assert.That(committedBatch, Is.Not.Null, "Expected the failed transaction batch to be captured");
+        Assert.That(committedBatch!.Operations, Has.Count.EqualTo(3));
+        Assert.That(committedBatch.Operations, Contains.Item(TransactionOperationMock.Object));
+        Assert.That(committedBatch.Operations, Contains.Item(SellableItemPriceOperationMock.Object));
+        Assert.That(committedBatch.Operations, Contains.Item(productWriteOperationMock.Object));
+        TransactionStoreMock.Verify(
+            store => store.CommitAsync(committedBatch, cts.Token),
+            Times.Once);
+        ProductCreationWritePortMock.Verify(
+            port => port.CreateProductInGatewayAsync(
+                It.Is<ProductEntity>(entity => entity.ID == product.ID),
+                It.Is<SellableItemPriceEntity>(price => price.Amount == new Money(20m, CurrencyIsoCode.EUR)),
+                cts.Token),
+            Times.Once);
         ProductCreationWritePortMock.Verify(
             port => port.DeleteProductInGatewayAsync(
                 It.Is<ProductGatewayCreatedResponseModel>(model =>
@@ -177,5 +239,22 @@ public sealed class RegisterAsyncTest : GenericSellableItemRegistrationServiceTe
                     model.ProductGatewayPriceID == "gateway-price-001"),
                 CancellationToken.None),
             Times.Once);
+        SellableItemWritePortMock.Verify(
+            port => port.CreateSellableItem(It.Is<SellableItemEntity>(item =>
+                item.ReferenceID == "reference-compensation-001" &&
+                item.ProductType == ProductType.Bundle)),
+            Times.Once);
+        SellableItemPriceWritePortMock.Verify(
+            port => port.CreateSellableItemPrice(It.Is<SellableItemPriceEntity>(price =>
+                price.Amount == new Money(20m, CurrencyIsoCode.EUR) &&
+                price.Kind == PriceKind.OneTime)),
+            Times.Once);
+        TransactionStoreMock.VerifyNoOtherCalls();
+        ProductCreationWritePortMock.VerifyNoOtherCalls();
+        SellableItemWritePortMock.VerifyNoOtherCalls();
+        SellableItemPriceWritePortMock.VerifyNoOtherCalls();
+        TransactionOperationMock.VerifyNoOtherCalls();
+        SellableItemPriceOperationMock.VerifyNoOtherCalls();
+        productWriteOperationMock.VerifyNoOtherCalls();
     }
 }

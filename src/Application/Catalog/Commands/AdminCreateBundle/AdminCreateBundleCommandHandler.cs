@@ -8,6 +8,7 @@ using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
 using VibraHeka.Domain.Catalog.Ports.Out;
 using VibraHeka.Domain.Common.Interfaces;
+using VibraHeka.Domain.Catalog.Models;
 
 namespace VibraHeka.Application.Catalog.Commands.AdminCreateBundle;
 
@@ -23,23 +24,26 @@ public sealed class AdminCreateBundleCommandHandler(
 {
     public async Task<Result<string>> Handle(AdminCreateBundleCommand request, CancellationToken cancellationToken)
     {
-        string[] distinctReferenceIds = request.Components
-            .Select(component => component.ReferenceId)
-            .Distinct(StringComparer.Ordinal)
+        ProductReference[] distinctProductReferences = request.Components
+            .Select(component => new ProductReference(component.ProductType, component.ReferenceId))
+            .Distinct()
             .ToArray();
 
         Result<IReadOnlyCollection<SellableItemEntity>> sellablesResult =
-            await sellableItemPort.GetSellableItemsByReferencesAsync(distinctReferenceIds, cancellationToken);
+            await sellableItemPort.GetSellableItemsByProductReferencesAsync(
+                distinctProductReferences, cancellationToken);
         if (sellablesResult.IsFailure)
         {
             return Result.Failure<string>(sellablesResult.Error);
         }
 
-        HashSet<string> activeReferenceIds = sellablesResult.Value
-            .Where(item => item.IsActive)
-            .Select(item => item.ReferenceID)
-            .ToHashSet(StringComparer.Ordinal);
-        if (distinctReferenceIds.Any(referenceId => !activeReferenceIds.Contains(referenceId)))
+        HashSet<ProductReference> activeReferences = distinctProductReferences
+            .Where(reference => sellablesResult.Value.Any(item =>
+                item.IsActive &&
+                item.ProductType == reference.ProductType &&
+                item.ReferenceID == reference.ReferenceId))
+            .ToHashSet();
+        if (distinctProductReferences.Any(reference => !activeReferences.Contains(reference)))
         {
             return Result.Failure<string>(CatalogErrors.SellableItemNotFound);
         }
@@ -50,6 +54,7 @@ public sealed class AdminCreateBundleCommandHandler(
         {
             BundleID = bundleId,
             Name = request.Name,
+            Description = request.Name,
             IsActive = true,
             Created = now,
             CreatedBy = currentUserService.UserId,
@@ -69,24 +74,13 @@ public sealed class AdminCreateBundleCommandHandler(
             }).ToList()
         };
 
-        ProductEntity gatewayProduct = new()
-        {
-            ID = bundleId,
-            Name = request.Name,
-            Description = request.Name,
-            IsActive = true,
-            Created = now,
-            CreatedBy = currentUserService.UserId,
-            LastModified = now,
-            LastModifiedBy = currentUserService.UserId
-        };
-
         SellableItemRegistrationRequest registrationRequest = new()
         {
-            GatewayProduct = gatewayProduct,
+            GatewayProduct = bundle,
             ReferenceId = bundleId,
             Name = request.Name,
             Type = SellableItemType.Bundle,
+            ProductType = ProductType.Bundle,
             Price = new Money(request.Price, request.Currency),
             Kind = PriceKind.OneTime,
             AdditionalWriteOperations = [bundleWritePort.CreateBundle(bundle)]

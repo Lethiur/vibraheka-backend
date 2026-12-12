@@ -22,4 +22,12 @@ public class BundleWriteAdapter(
         transaction.AddSaveItem(model);
         return new DynamoTransactionalWriteOperation(transaction);
     }
+
+    public ITransactionalWriteOperation UpdateBundle(BundleEntity bundle)
+    {
+        BundleDBModel model = mapper.FromDomain(bundle);
+        ITransactWrite<BundleDBModel> transaction = context.CreateTransactWrite<BundleDBModel>();
+        transaction.AddSaveItem(model);
+        return new DynamoTransactionalWriteOperation(transaction);
+    }
 }

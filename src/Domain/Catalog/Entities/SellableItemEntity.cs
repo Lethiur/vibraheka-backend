@@ -8,8 +8,9 @@ public class SellableItemEntity : BaseAuditableEntity
 
     public SellableItemType Type { get; set; }
 
+    public ProductType? ProductType { get; set; }
+
     public string ReferenceID { get; set; } = string.Empty;
-    // ProductId, BundleId o SubscriptionPlanId
 
     public string Name { get; set; } = string.Empty;
 

@@ -10,6 +10,7 @@ using VibraHeka.Application.Catalog.Ports.Out;
 using VibraHeka.Application.Catalog.Services;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
+using VibraHeka.Domain.Catalog.Models;
 using VibraHeka.Domain.Catalog.Ports.Out;
 using VibraHeka.Domain.Common.Interfaces;
 
@@ -62,8 +63,8 @@ public abstract class GenericAdminCreateBundleTest
     protected void ConfigureSuccessfulPersistence()
     {
         SellableItemPortMock
-            .Setup(port => port.GetSellableItemsByReferencesAsync(
-                It.IsAny<IReadOnlyCollection<string>>(),
+            .Setup(port => port.GetSellableItemsByProductReferencesAsync(
+                It.IsAny<IReadOnlyCollection<ProductReference>>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<IReadOnlyCollection<SellableItemEntity>>(
             [
@@ -71,6 +72,7 @@ public abstract class GenericAdminCreateBundleTest
                 {
                     SellableItemID = "sellable-recording-001",
                     ReferenceID = "recording-001",
+                    ProductType = ProductType.DigitalRecording,
                     Name = "Recording 001",
                     IsActive = true
                 },
@@ -78,6 +80,7 @@ public abstract class GenericAdminCreateBundleTest
                 {
                     SellableItemID = "sellable-event-001",
                     ReferenceID = "event-001",
+                    ProductType = ProductType.Event,
                     Name = "Event 001",
                     IsActive = true
                 }

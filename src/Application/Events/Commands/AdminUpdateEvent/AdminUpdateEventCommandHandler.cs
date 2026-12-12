@@ -1,9 +1,11 @@
 using CSharpFunctionalExtensions;
 using Microsoft.Extensions.Logging;
-using VibraHeka.Application.Catalog.Ports.Out;
+using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Application.Catalog.Services;
+using VibraHeka.Application.Events.Ports.Out;
 using VibraHeka.Domain.Catalog.Entities;
-using VibraHeka.Domain.Catalog.Ports.Out;
+using VibraHeka.Domain.Catalog.Enums;
+using VibraHeka.Domain.Catalog.Models;
 using VibraHeka.Domain.Common.Interfaces;
 using VibraHeka.Domain.Events.Entities;
 using VibraHeka.Domain.Events.Errors;
@@ -15,8 +17,8 @@ namespace VibraHeka.Application.Events.Commands.AdminUpdateEvent;
 public sealed class AdminUpdateEventCommandHandler(
     IEventRepositoryPort repositoryPort,
     IEventMeetingPort meetingPort,
-    ISellableItemPort sellableItemPort,
-    IProductUpdateWritePort productUpdateWritePort,
+    IEventWritePort eventWritePort,
+    ICatalogProductSyncService catalogProductSyncService,
     ICurrentUserService currentUserService,
     ILogger<AdminUpdateEventCommandHandler> logger)
     : IRequestHandler<AdminUpdateEventCommand, Result<Unit>>
@@ -29,7 +31,6 @@ public sealed class AdminUpdateEventCommandHandler(
 
         Result<EventEntity> existingResult =
             await repositoryPort.GetEventByIdAsync(request.EventId, cancellationToken);
-
         if (existingResult.IsFailure)
         {
             logger.LogWarning("Event {EventId} not found: {Error}", request.EventId, existingResult.Error);
@@ -37,30 +38,17 @@ public sealed class AdminUpdateEventCommandHandler(
         }
 
         EventEntity existing = existingResult.Value;
+        ProductEntity currentProduct = new()
+        {
+            ID = existing.ID,
+            Name = existing.Name,
+            Description = existing.Description
+        };
         string trimmedName = request.EventName.Trim();
         string trimmedDescription = request.EventDescription.Trim();
         string trimmedTimezone = request.EventTimezone.Trim();
 
-        bool nameChanged = !string.Equals(existing.Name, trimmedName, StringComparison.Ordinal);
-        bool descriptionChanged = !string.Equals(existing.Description, trimmedDescription, StringComparison.Ordinal);
-
-        Result<SellableItemEntity?> gatewaySyncResult =
-            await CatalogProductSyncHelper.ResolveAndSyncGatewayProductAsync(
-                sellableItemPort,
-                productUpdateWritePort,
-                request.EventId,
-                nameChanged,
-                descriptionChanged,
-                trimmedName,
-                trimmedDescription,
-                logger,
-                cancellationToken);
-
-        if (gatewaySyncResult.IsFailure)
-        {
-            return Result.Failure<Unit>(gatewaySyncResult.Error);
-        }
-
+        UpdateEventMeetingModel? previousMeeting = null;
         if (!string.IsNullOrWhiteSpace(existing.ExternalMeetingId))
         {
             if (!long.TryParse(existing.ExternalMeetingId, out long meetingId))
@@ -70,7 +58,16 @@ public sealed class AdminUpdateEventCommandHandler(
                 return Result.Failure<Unit>(EventErrors.FailedToUpdateEventMeeting);
             }
 
-            UpdateEventMeetingModel meetingModel = new()
+            previousMeeting = new UpdateEventMeetingModel
+            {
+                MeetingId = meetingId,
+                Name = existing.Name,
+                Description = existing.Description,
+                StartDate = existing.EventDateUtc,
+                Duration = existing.Duration,
+                EventTimezone = existing.EventTimezone
+            };
+            UpdateEventMeetingModel updatedMeeting = new()
             {
                 MeetingId = meetingId,
                 Name = trimmedName,
@@ -80,7 +77,7 @@ public sealed class AdminUpdateEventCommandHandler(
                 EventTimezone = trimmedTimezone
             };
 
-            Result<Unit> zoomUpdateResult = await meetingPort.UpdateMeetingAsync(meetingModel, cancellationToken);
+            Result<Unit> zoomUpdateResult = await meetingPort.UpdateMeetingAsync(updatedMeeting, cancellationToken);
             if (zoomUpdateResult.IsFailure)
             {
                 logger.LogError("Failed to update Zoom meeting {MeetingId} for event {EventId}: {Error}",
@@ -90,7 +87,6 @@ public sealed class AdminUpdateEventCommandHandler(
         }
 
         string modifiedBy = currentUserService.UserId ?? string.Empty;
-
         existing.Name = trimmedName;
         existing.Description = trimmedDescription;
         existing.EventDateUtc = request.EventDate;
@@ -99,20 +95,51 @@ public sealed class AdminUpdateEventCommandHandler(
         existing.LastModified = DateTimeOffset.UtcNow;
         existing.LastModifiedBy = modifiedBy;
 
-        Result<Unit> updateResult = await repositoryPort.UpdateEventAsync(existing, cancellationToken);
-        if (updateResult.IsFailure)
+        Result<Unit> updateResult;
+        try
         {
-            logger.LogWarning("Failed to update event {EventId}: {Error}", request.EventId, updateResult.Error);
-            return Result.Failure<Unit>(updateResult.Error);
+            updateResult = await catalogProductSyncService.UpdateAsync(
+                new CatalogProductUpdateRequest
+                {
+                    ProductReference = new ProductReference(ProductType.Event, request.EventId),
+                    CurrentProduct = currentProduct,
+                    UpdatedProduct = existing,
+                    ProductWriteOperation = eventWritePort.UpdateEvent(existing),
+                    PersistenceFailureError = EventErrors.FailedToUpdateEvent
+                },
+                cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            if (previousMeeting is not null)
+            {
+                await RestoreMeetingAsync(previousMeeting);
+            }
+            throw;
         }
 
-        return await CatalogProductSyncHelper.SyncSellableItemNameAsync(
-            sellableItemPort,
-            gatewaySyncResult.Value,
-            nameChanged,
-            trimmedName,
-            modifiedBy,
-            logger,
-            cancellationToken);
+        if (updateResult.IsFailure)
+        {
+            if (previousMeeting is not null)
+            {
+                await RestoreMeetingAsync(previousMeeting);
+            }
+
+            logger.LogWarning("Failed to update event {EventId}: {Error}", request.EventId, updateResult.Error);
+        }
+
+        return updateResult;
+    }
+
+    private async Task RestoreMeetingAsync(UpdateEventMeetingModel previousMeeting)
+    {
+        Result<Unit> restoreResult = await meetingPort.UpdateMeetingAsync(previousMeeting, CancellationToken.None);
+        if (restoreResult.IsFailure)
+        {
+            logger.LogError(
+                "Failed to restore Zoom meeting {MeetingId} after catalog update failure: {Error}",
+                previousMeeting.MeetingId,
+                restoreResult.Error);
+        }
     }
 }

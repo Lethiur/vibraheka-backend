@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssemblyContaining<RegisterUserCommand>();
         services.AddTransient<ISellableItemPriceService, SellableItemPriceService>();
         services.AddSingleton<ISellableItemRegistrationService, SellableItemRegistrationService>();
+        services.AddSingleton<ICatalogProductSyncService, CatalogProductSyncService>();
         services.AddSingleton<IRegisterSellableItemPort, RegisterSellableProductUseCase>();
         return services;
     }

@@ -76,6 +76,7 @@ public sealed class AdminCreateEventCommandHandlerTest
         _sellableItemPortMock
             .Setup(x => x.RegisterSellableItemAsync(
                 It.IsAny<ProductEntity>(),
+                ProductType.Event,
                 It.IsAny<Money>(),
                 PriceKind.OneTime,
                 null,

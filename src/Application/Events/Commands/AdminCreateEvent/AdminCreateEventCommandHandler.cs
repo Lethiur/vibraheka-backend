@@ -66,7 +66,7 @@ public class AdminCreateEventCommandHandler(
         };
 
         (bool _, bool sellableItemRegistrationFailure) = await sellableItemPort.RegisterSellableItemAsync(entity,
-            new Money(request.Price, request.CurrencyCode), PriceKind.OneTime, null, cancellationToken);
+            ProductType.Event, new Money(request.Price, request.CurrencyCode), PriceKind.OneTime, null, cancellationToken);
 
         if (sellableItemRegistrationFailure)
         {
@@ -74,6 +74,6 @@ public class AdminCreateEventCommandHandler(
         }
 
         return await repositoryPort.SaveEventAsync(entity, cancellationToken).Map(savedEntity => savedEntity.EventID);
-        
+
     }
 }

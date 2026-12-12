@@ -1,6 +1,7 @@
 using CSharpFunctionalExtensions;
 using MediatR;
 using VibraHeka.Domain.Catalog.Entities;
+using VibraHeka.Domain.Catalog.Models;
 
 namespace VibraHeka.Domain.Catalog.Ports.Out;
 
@@ -15,6 +16,12 @@ public interface ISellableItemPort
     /// </summary>
     public Task<Result<IReadOnlyCollection<SellableItemEntity>>> GetSellableItemsByReferencesAsync(
         IReadOnlyCollection<string> referenceIDs, CancellationToken cancellationToken);
+
+    public Task<Result<SellableItemEntity>> GetSellableItemByProductReferenceAsync(
+        ProductReference productReference, CancellationToken cancellationToken);
+
+    public Task<Result<IReadOnlyCollection<SellableItemEntity>>> GetSellableItemsByProductReferencesAsync(
+        IReadOnlyCollection<ProductReference> productReferences, CancellationToken cancellationToken);
 
     public Task<Result<Unit>> DeactivateSellableItemAsync(string referenceID, CancellationToken cancellationToken);
 

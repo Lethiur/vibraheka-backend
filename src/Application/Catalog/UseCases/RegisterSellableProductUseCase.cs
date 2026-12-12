@@ -18,7 +18,8 @@ namespace VibraHeka.Application.Catalog.UseCases;
 public class RegisterSellableProductUseCase(
     ISellableItemRegistrationService registrationService) : IRegisterSellableItemPort
 {
-    public async Task<Result<Unit>> RegisterSellableItemAsync(ProductEntity entity, Money price, PriceKind kind, BillingInterval? interval,
+    public async Task<Result<Unit>> RegisterSellableItemAsync(ProductEntity entity, ProductType productType,
+        Money price, PriceKind kind, BillingInterval? interval,
         CancellationToken cancellationToken)
     {
         SellableItemType type = kind == PriceKind.Recurring
@@ -30,6 +31,7 @@ public class RegisterSellableProductUseCase(
             ReferenceId = entity.ID,
             Name = entity.Name,
             Type = type,
+            ProductType = productType,
             Price = price,
             Kind = kind,
             Interval = interval

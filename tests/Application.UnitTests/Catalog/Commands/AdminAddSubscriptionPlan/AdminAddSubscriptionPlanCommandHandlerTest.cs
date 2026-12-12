@@ -5,6 +5,7 @@ using Moq;
 using NMoneys;
 using NUnit.Framework;
 using VibraHeka.Application.Catalog.Commands.AdminAddSubscriptionPlan;
+using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
@@ -16,161 +17,112 @@ namespace VibraHeka.Application.UnitTests.Catalog.Commands.AdminAddSubscriptionP
 public sealed class AdminAddSubscriptionPlanCommandHandlerTest : GenericAdminAddSubscriptionPlanTest
 {
     [Test]
-    [DisplayName("Should return success with SubscriptionPlanID when sellable item registration and persistence succeed")]
-    public async Task ShouldReturnSuccessWithSubscriptionPlanIdWhenBothPortsSucceed()
+    [DisplayName("Should register subscription plan and recurring price in the common transaction")]
+    public async Task ShouldRegisterSubscriptionPlanWithRecurringPriceAtomically()
     {
-        // Given
+        // Given: the common registration service accepts the subscription plan and its price.
         AdminAddSubscriptionPlanCommand command = BuildValidCommand();
-        SubscriptionPlanEntity? capturedRegisteredEntity = null;
-        SubscriptionPlanEntity? capturedSavedEntity = null;
-
-        RegisterSellableItemPortMock
-            .Setup(x => x.RegisterSellableItemAsync(
-                It.IsAny<ProductEntity>(),
-                It.IsAny<Money>(),
-                It.IsAny<PriceKind>(),
-                It.IsAny<BillingInterval?>(),
+        SellableItemRegistrationRequest? capturedRequest = null;
+        RegistrationServiceMock
+            .Setup(service => service.RegisterAsync(
+                It.IsAny<SellableItemRegistrationRequest>(),
                 It.IsAny<CancellationToken>()))
-            .Callback<ProductEntity, Money, PriceKind, BillingInterval?, CancellationToken>((e, _, _, _, _) =>
-                capturedRegisteredEntity = e as SubscriptionPlanEntity)
+            .Callback<SellableItemRegistrationRequest, CancellationToken>((request, _) => capturedRequest = request)
             .ReturnsAsync(Result.Success(Unit.Value));
 
-        SubscriptionPlanPortMock
-            .Setup(x => x.SaveSubscriptionPlanAsync(It.IsAny<SubscriptionPlanEntity>(), It.IsAny<CancellationToken>()))
-            .Callback<SubscriptionPlanEntity, CancellationToken>((e, _) => capturedSavedEntity = e)
-            .ReturnsAsync((SubscriptionPlanEntity e, CancellationToken _) => Result.Success(e));
-
-        // When
+        // When: the handler processes the command.
         Result<string> result = await Handler.Handle(command, CancellationToken.None);
 
-        // Then
+        // Then: one registration request carries the domain entity, typed sellable, recurring price and interval.
         Assert.That(result.IsSuccess, Is.True,
-            $"Expected success but got failure with error: '{(result.IsSuccess ? "N/A" : result.Error)}'");
+            $"Expected success but got failure with error '{(result.IsSuccess ? "N/A" : result.Error)}'");
         Assert.That(Guid.TryParse(result.Value, out _), Is.True,
-            $"Expected a valid GUID SubscriptionPlanID but got '{result.Value}'");
-        Assert.That(capturedRegisteredEntity, Is.Not.Null);
-        Assert.That(capturedSavedEntity, Is.Not.Null);
-        Assert.That(capturedSavedEntity!.SubscriptionPlanID, Is.EqualTo(result.Value));
-        Assert.That(capturedRegisteredEntity!.SubscriptionPlanID, Is.EqualTo(capturedSavedEntity.SubscriptionPlanID));
-        Assert.That(capturedSavedEntity.IsActive, Is.True);
-        Assert.That(capturedSavedEntity.IncludesFullCatalog, Is.EqualTo(command.IncludesFullCatalog));
-        Assert.That(capturedSavedEntity.CreatedBy, Is.EqualTo("admin-user-id"));
-        Assert.That(capturedSavedEntity.LastModifiedBy, Is.EqualTo("admin-user-id"));
+            $"Expected a valid plan ID but got '{result.Value}'");
+        Assert.That(capturedRequest, Is.Not.Null, "Expected the common registration request to be captured");
+        Assert.That(capturedRequest!.GatewayProduct, Is.TypeOf<SubscriptionPlanEntity>());
+        SubscriptionPlanEntity capturedPlan = (SubscriptionPlanEntity)capturedRequest.GatewayProduct;
+        Assert.That(capturedPlan.SubscriptionPlanID, Is.EqualTo(result.Value));
+        Assert.That(capturedPlan.IncludesFullCatalog, Is.EqualTo(command.IncludesFullCatalog));
+        Assert.That(capturedPlan.CreatedBy, Is.EqualTo("admin-user-id"));
+        Assert.That(capturedPlan.LastModifiedBy, Is.EqualTo("admin-user-id"));
+        Assert.That(capturedRequest.ReferenceId, Is.EqualTo(result.Value));
+        Assert.That(capturedRequest.ProductType, Is.EqualTo(ProductType.SubscriptionPlan));
+        Assert.That(capturedRequest.Type, Is.EqualTo(SellableItemType.SubscriptionPlan));
+        Assert.That(capturedRequest.Kind, Is.EqualTo(PriceKind.Recurring));
+        Assert.That(capturedRequest.Price, Is.EqualTo(new Money(command.Price, command.CurrencyCode)));
+        Assert.That(capturedRequest.Interval, Is.EqualTo(command.Interval));
+        Assert.That(capturedRequest.AdditionalWriteOperations, Has.Count.EqualTo(1));
+        Assert.That(capturedRequest.AdditionalWriteOperations,
+            Contains.Item(SubscriptionPlanWriteOperationMock.Object));
 
-        RegisterSellableItemPortMock.Verify(
-            x => x.RegisterSellableItemAsync(
-                It.Is<ProductEntity>(e =>
-                    e.Name == command.Name &&
-                    e.Description == command.Description &&
-                    e.IsActive &&
-                    e.ID == result.Value),
-                It.Is<Money>(m => m.Amount == command.Price && m.CurrencyCode == command.CurrencyCode),
-                It.Is<PriceKind>(k => k == PriceKind.Recurring),
-                It.Is<BillingInterval?>(i => i == command.Interval),
-                It.Is<CancellationToken>(ct => ct == CancellationToken.None)),
+        SubscriptionPlanWritePortMock.Verify(
+            port => port.CreateSubscriptionPlan(
+                It.Is<SubscriptionPlanEntity>(plan =>
+                    plan.SubscriptionPlanID == result.Value &&
+                    plan.Name == command.Name &&
+                    plan.Description == command.Description &&
+                    plan.IncludesFullCatalog == command.IncludesFullCatalog &&
+                    plan.IsActive &&
+                    plan.CreatedBy == "admin-user-id")),
+            Times.Once);
+        RegistrationServiceMock.Verify(
+            service => service.RegisterAsync(
+                It.Is<SellableItemRegistrationRequest>(request =>
+                    request.GatewayProduct.ID == result.Value &&
+                    request.ReferenceId == result.Value &&
+                    request.ProductType == ProductType.SubscriptionPlan &&
+                    request.Kind == PriceKind.Recurring &&
+                    request.Interval == command.Interval &&
+                    request.Price.Amount == command.Price &&
+                    request.Price.CurrencyCode == command.CurrencyCode &&
+                    request.AdditionalWriteOperations != null &&
+                    request.AdditionalWriteOperations.Contains(SubscriptionPlanWriteOperationMock.Object)),
+                It.Is<CancellationToken>(token => token == CancellationToken.None)),
             Times.Once);
 
-        SubscriptionPlanPortMock.Verify(
-            x => x.SaveSubscriptionPlanAsync(
-                It.Is<SubscriptionPlanEntity>(e =>
-                    e.SubscriptionPlanID == result.Value &&
-                    e.Name == command.Name &&
-                    e.Description == command.Description &&
-                    e.IncludesFullCatalog == command.IncludesFullCatalog &&
-                    e.IsActive &&
-                    e.CreatedBy == "admin-user-id"),
-                It.Is<CancellationToken>(ct => ct == CancellationToken.None)),
-            Times.Once);
-
-        RegisterSellableItemPortMock.VerifyNoOtherCalls();
-        SubscriptionPlanPortMock.VerifyNoOtherCalls();
+        SubscriptionPlanWritePortMock.VerifyNoOtherCalls();
+        RegistrationServiceMock.VerifyNoOtherCalls();
+        SubscriptionPlanWriteOperationMock.VerifyNoOtherCalls();
     }
 
     [Test]
-    [DisplayName("Should return failure and not persist subscription plan when SellableItemPort fails")]
-    public async Task ShouldReturnFailureAndNotPersistWhenSellableItemRegistrationFails()
+    [DisplayName("Should return registration failure without persisting a separate subscription plan")]
+    public async Task ShouldReturnFailureWhenAtomicRegistrationFails()
     {
-        // Given
+        // Given: registration fails while persisting the gateway and local catalog writes.
         AdminAddSubscriptionPlanCommand command = BuildValidCommand();
         string expectedError = CatalogErrors.FailedToCreateProduct;
-
-        RegisterSellableItemPortMock
-            .Setup(x => x.RegisterSellableItemAsync(
-                It.IsAny<ProductEntity>(),
-                It.IsAny<Money>(),
-                It.IsAny<PriceKind>(),
-                It.IsAny<BillingInterval?>(),
+        RegistrationServiceMock
+            .Setup(service => service.RegisterAsync(
+                It.IsAny<SellableItemRegistrationRequest>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<Unit>(expectedError));
 
-        // When
+        // When: the handler processes the command.
         Result<string> result = await Handler.Handle(command, CancellationToken.None);
 
-        // Then
-        Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(expectedError));
-
-        RegisterSellableItemPortMock.Verify(
-            x => x.RegisterSellableItemAsync(
-                It.Is<ProductEntity>(e => e.Name == command.Name && e.Description == command.Description),
-                It.Is<Money>(m => m.Amount == command.Price && m.CurrencyCode == command.CurrencyCode),
-                PriceKind.Recurring,
-                command.Interval,
-                CancellationToken.None),
+        // Then: the transaction failure is returned and no separate repository save is attempted.
+        Assert.That(result.IsFailure, Is.True,
+            $"Expected failure but got success with plan ID '{(result.IsSuccess ? result.Value : "N/A")}'");
+        Assert.That(result.Error, Is.EqualTo(expectedError),
+            $"Expected error '{expectedError}' but got '{result.Error}'");
+        SubscriptionPlanWritePortMock.Verify(
+            port => port.CreateSubscriptionPlan(
+                It.Is<SubscriptionPlanEntity>(plan => plan.Name == command.Name)),
+            Times.Once);
+        RegistrationServiceMock.Verify(
+            service => service.RegisterAsync(
+                It.Is<SellableItemRegistrationRequest>(request =>
+                    request.ProductType == ProductType.SubscriptionPlan &&
+                    request.Kind == PriceKind.Recurring &&
+                    request.Interval == command.Interval &&
+                    request.AdditionalWriteOperations != null &&
+                    request.AdditionalWriteOperations.Contains(SubscriptionPlanWriteOperationMock.Object)),
+                It.Is<CancellationToken>(token => token == CancellationToken.None)),
             Times.Once);
 
-        SubscriptionPlanPortMock.Verify(
-            x => x.SaveSubscriptionPlanAsync(It.IsAny<SubscriptionPlanEntity>(), It.IsAny<CancellationToken>()),
-            Times.Never);
-
-        RegisterSellableItemPortMock.VerifyNoOtherCalls();
-        SubscriptionPlanPortMock.VerifyNoOtherCalls();
-    }
-
-    [Test]
-    [DisplayName("Should return failure when persistence fails after sellable item registration succeeds")]
-    public async Task ShouldReturnFailureWhenSubscriptionPlanPersistenceFails()
-    {
-        // Given
-        AdminAddSubscriptionPlanCommand command = BuildValidCommand();
-        string expectedError = CatalogErrors.FailedToCreateProduct;
-
-        RegisterSellableItemPortMock
-            .Setup(x => x.RegisterSellableItemAsync(
-                It.IsAny<ProductEntity>(),
-                It.IsAny<Money>(),
-                It.IsAny<PriceKind>(),
-                It.IsAny<BillingInterval?>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success(Unit.Value));
-
-        SubscriptionPlanPortMock
-            .Setup(x => x.SaveSubscriptionPlanAsync(It.IsAny<SubscriptionPlanEntity>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<SubscriptionPlanEntity>(expectedError));
-
-        // When
-        Result<string> result = await Handler.Handle(command, CancellationToken.None);
-
-        // Then
-        Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(expectedError));
-
-        RegisterSellableItemPortMock.Verify(
-            x => x.RegisterSellableItemAsync(
-                It.Is<ProductEntity>(e => e.Name == command.Name),
-                It.Is<Money>(m => m.Amount == command.Price && m.CurrencyCode == command.CurrencyCode),
-                PriceKind.Recurring,
-                command.Interval,
-                CancellationToken.None),
-            Times.Once);
-
-        SubscriptionPlanPortMock.Verify(
-            x => x.SaveSubscriptionPlanAsync(
-                It.Is<SubscriptionPlanEntity>(e => e.Name == command.Name),
-                CancellationToken.None),
-            Times.Once);
-
-        RegisterSellableItemPortMock.VerifyNoOtherCalls();
-        SubscriptionPlanPortMock.VerifyNoOtherCalls();
+        SubscriptionPlanWritePortMock.VerifyNoOtherCalls();
+        RegistrationServiceMock.VerifyNoOtherCalls();
+        SubscriptionPlanWriteOperationMock.VerifyNoOtherCalls();
     }
 }

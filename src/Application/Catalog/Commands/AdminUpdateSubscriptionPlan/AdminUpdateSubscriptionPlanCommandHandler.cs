@@ -1,8 +1,12 @@
 using CSharpFunctionalExtensions;
 using Microsoft.Extensions.Logging;
+using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Application.Catalog.Ports.Out;
 using VibraHeka.Application.Catalog.Services;
 using VibraHeka.Domain.Catalog.Entities;
+using VibraHeka.Domain.Catalog.Enums;
+using VibraHeka.Domain.Catalog.Errors;
+using VibraHeka.Domain.Catalog.Models;
 using VibraHeka.Domain.Catalog.Ports.Out;
 using VibraHeka.Domain.Common.Interfaces;
 
@@ -10,8 +14,8 @@ namespace VibraHeka.Application.Catalog.Commands.AdminUpdateSubscriptionPlan;
 
 public sealed class AdminUpdateSubscriptionPlanCommandHandler(
     ISubscriptionPlanPort subscriptionPlanPort,
-    ISellableItemPort sellableItemPort,
-    IProductUpdateWritePort productUpdateWritePort,
+    ISubscriptionPlanWritePort subscriptionPlanWritePort,
+    ICatalogProductSyncService catalogProductSyncService,
     ICurrentUserService currentUserService,
     ILogger<AdminUpdateSubscriptionPlanCommandHandler> logger)
     : IRequestHandler<AdminUpdateSubscriptionPlanCommand, Result<Unit>>
@@ -33,54 +37,39 @@ public sealed class AdminUpdateSubscriptionPlanCommandHandler(
         }
 
         SubscriptionPlanEntity existing = existingResult.Value;
+        ProductEntity currentProduct = new()
+        {
+            ID = existing.ID,
+            Name = existing.Name,
+            Description = existing.Description
+        };
         string trimmedName = request.Name.Trim();
         string trimmedDescription = request.Description.Trim();
-
-        bool nameChanged = !string.Equals(existing.Name, trimmedName, StringComparison.Ordinal);
-        bool descriptionChanged = !string.Equals(existing.Description, trimmedDescription, StringComparison.Ordinal);
-
-        Result<SellableItemEntity?> gatewaySyncResult =
-            await CatalogProductSyncHelper.ResolveAndSyncGatewayProductAsync(
-                sellableItemPort,
-                productUpdateWritePort,
-                request.SubscriptionPlanId,
-                nameChanged,
-                descriptionChanged,
-                trimmedName,
-                trimmedDescription,
-                logger,
-                cancellationToken);
-
-        if (gatewaySyncResult.IsFailure)
-        {
-            return Result.Failure<Unit>(gatewaySyncResult.Error);
-        }
-
         string modifiedBy = currentUserService.UserId ?? string.Empty;
+        DateTimeOffset modifiedAt = DateTimeOffset.UtcNow;
 
         existing.Name = trimmedName;
         existing.Description = trimmedDescription;
         existing.IncludesFullCatalog = request.IncludesFullCatalog;
-        existing.LastModified = DateTimeOffset.UtcNow;
+        existing.LastModified = modifiedAt;
         existing.LastModifiedBy = modifiedBy;
 
-        Result<Unit> updateResult =
-            await subscriptionPlanPort.UpdateSubscriptionPlanAsync(existing, cancellationToken);
-
+        Result<Unit> updateResult = await catalogProductSyncService.UpdateAsync(
+            new CatalogProductUpdateRequest
+            {
+                ProductReference = new ProductReference(ProductType.SubscriptionPlan, request.SubscriptionPlanId),
+                CurrentProduct = currentProduct,
+                UpdatedProduct = existing,
+                ProductWriteOperation = subscriptionPlanWritePort.UpdateSubscriptionPlan(existing),
+                PersistenceFailureError = CatalogErrors.FailedToUpdateProduct
+            },
+            cancellationToken);
         if (updateResult.IsFailure)
         {
             logger.LogWarning("Failed to update subscription plan {SubscriptionPlanId}: {Error}",
                 request.SubscriptionPlanId, updateResult.Error);
-            return Result.Failure<Unit>(updateResult.Error);
         }
 
-        return await CatalogProductSyncHelper.SyncSellableItemNameAsync(
-            sellableItemPort,
-            gatewaySyncResult.Value,
-            nameChanged,
-            trimmedName,
-            modifiedBy,
-            logger,
-            cancellationToken);
+        return updateResult;
     }
 }
