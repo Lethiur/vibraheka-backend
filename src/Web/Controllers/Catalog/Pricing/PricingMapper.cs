@@ -22,7 +22,6 @@ public partial class PricingMapper
     
     [MapProperty(nameof(SellableItemEntity.SellableItemID), nameof(ProductDTO.Id))]
     [MapProperty(nameof(SellableItemEntity.Type), nameof(ProductDTO.ProductType))]
-    [MapperIgnoreSource(nameof(SellableItemEntity.ProductType))]
     [MapperIgnoreSource(nameof(SellableItemEntity.ExternalProductID))]
     [MapperIgnoreSource(nameof(SellableItemEntity.Created))]
     [MapperIgnoreSource(nameof(SellableItemEntity.CreatedBy))]
