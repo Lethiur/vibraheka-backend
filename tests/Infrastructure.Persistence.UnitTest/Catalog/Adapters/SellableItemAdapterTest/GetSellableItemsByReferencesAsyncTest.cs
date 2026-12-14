@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using CSharpFunctionalExtensions;
+using Microsoft.Extensions.Logging;
 using Moq;
 using NUnit.Framework;
 using VibraHeka.Domain.Catalog.Entities;
@@ -151,5 +152,13 @@ public sealed class GetSellableItemsByReferencesAsyncTest : GenericSellableItemA
             "Expected one lookup for the requested references");
         PriceRepositoryMock.VerifyNoOtherCalls();
         RepositoryMock.VerifyNoOtherCalls();
+        LoggerMock.Verify(
+            x => x.Log(
+                LogLevel.Warning,
+                It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((v, _) => v.ToString()!.Contains("bundle-missing")),
+                null,
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Once);
     }
 }

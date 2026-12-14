@@ -4,8 +4,6 @@ using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Application.Catalog.UseCases;
 using VibraHeka.Application.Events.Ports.Out;
 using VibraHeka.Domain.Catalog.Entities;
-using VibraHeka.Domain.Catalog.Enums;
-using VibraHeka.Domain.Catalog.Models;
 using VibraHeka.Domain.Common.Interfaces;
 using VibraHeka.Domain.Events.Entities;
 using VibraHeka.Domain.Events.Errors;
@@ -101,7 +99,7 @@ public sealed class AdminUpdateEventCommandHandler(
             updateResult = await syncCatalogProductUpdateUseCase.UpdateAsync(
                 new CatalogProductUpdateRequest
                 {
-                    ProductReference = new ProductReference(ProductType.Event, request.EventId),
+                    ReferenceId = request.EventId,
                     CurrentProduct = currentProduct,
                     UpdatedProduct = existing,
                     ProductWriteOperation = eventWritePort.UpdateEvent(existing),

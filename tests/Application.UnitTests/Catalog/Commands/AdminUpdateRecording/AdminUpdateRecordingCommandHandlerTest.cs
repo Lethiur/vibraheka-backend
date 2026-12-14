@@ -10,7 +10,6 @@ using VibraHeka.Application.Catalog.UseCases;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
-using VibraHeka.Domain.Catalog.Models;
 using VibraHeka.Domain.Catalog.Ports.Out;
 using VibraHeka.Domain.Common.Interfaces;
 using DisplayNameAttribute = System.ComponentModel.DisplayNameAttribute;
@@ -88,7 +87,7 @@ public sealed class AdminUpdateRecordingCommandHandlerTest
             Times.Once);
         SyncCatalogProductUpdateUseCaseMock.Verify(service => service.UpdateAsync(
             It.Is<CatalogProductUpdateRequest>(request =>
-                request.ProductReference == new ProductReference(ProductType.DigitalRecording, recordingId) &&
+                request.ReferenceId == recordingId &&
                 request.CurrentProduct.Name == "Old name" &&
                 request.CurrentProduct.Description == "Old description" &&
                 request.UpdatedProduct.Name == "New name" &&

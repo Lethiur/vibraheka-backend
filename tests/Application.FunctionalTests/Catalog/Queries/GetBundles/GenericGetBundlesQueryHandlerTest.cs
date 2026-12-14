@@ -50,7 +50,6 @@ public abstract class GenericGetBundlesQueryHandlerTest
         {
             SellableItemID = $"sellable-{bundleId}",
             ReferenceID = bundleId,
-            ProductType = ProductType.Bundle,
             Type = SellableItemType.Bundle,
             Name = bundleId,
             IsActive = true,

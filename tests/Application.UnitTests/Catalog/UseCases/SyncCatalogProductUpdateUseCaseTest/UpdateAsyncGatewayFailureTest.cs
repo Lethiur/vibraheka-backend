@@ -37,8 +37,8 @@ public sealed class UpdateAsyncGatewayFailureTest : GenericSyncCatalogProductUpd
                 item.LastModifiedBy == "admin-user-001")), Times.Once);
         TransactionStoreMock.VerifyNoOtherCalls();
         SellableItemWritePortMock.VerifyNoOtherCalls();
-        SellableItemPortMock.Verify(port => port.GetSellableItemByProductReferenceAsync(
-            Request.ProductReference, CancellationToken.None), Times.Once);
+        SellableItemPortMock.Verify(port => port.GetSellableItemByReferenceAsync(
+            Request.ReferenceId, CancellationToken.None), Times.Once);
         SellableItemPortMock.VerifyNoOtherCalls();
         ProductUpdateWritePortMock.VerifyNoOtherCalls();
         ProductWriteOperationMock.VerifyNoOtherCalls();

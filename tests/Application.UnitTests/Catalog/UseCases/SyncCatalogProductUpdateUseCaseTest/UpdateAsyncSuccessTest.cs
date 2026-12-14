@@ -48,8 +48,8 @@ public sealed class UpdateAsyncSuccessTest : GenericSyncCatalogProductUpdateUseC
                 item.Name == "New name" &&
                 item.LastModifiedBy == "admin-user-001")), Times.Once);
         TransactionStoreMock.Verify(store => store.CommitAsync(committedBatch, CancellationToken.None), Times.Once);
-        SellableItemPortMock.Verify(port => port.GetSellableItemByProductReferenceAsync(
-            Request.ProductReference, CancellationToken.None), Times.Once);
+        SellableItemPortMock.Verify(port => port.GetSellableItemByReferenceAsync(
+            Request.ReferenceId, CancellationToken.None), Times.Once);
         SellableItemPortMock.VerifyNoOtherCalls();
         SellableItemWritePortMock.VerifyNoOtherCalls();
         ProductUpdateWritePortMock.VerifyNoOtherCalls();

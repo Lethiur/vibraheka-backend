@@ -9,8 +9,6 @@ using VibraHeka.Application.Catalog.UseCases;
 using VibraHeka.Application.Events.Commands.AdminUpdateEvent;
 using VibraHeka.Application.Events.Ports.Out;
 using VibraHeka.Domain.Catalog.Entities;
-using VibraHeka.Domain.Catalog.Enums;
-using VibraHeka.Domain.Catalog.Models;
 using VibraHeka.Domain.Common.Interfaces;
 using VibraHeka.Domain.Events.Entities;
 using VibraHeka.Domain.Events.Errors;
@@ -92,7 +90,7 @@ public sealed class AdminUpdateEventCommandHandlerTest
         EventWritePortMock.Verify(port => port.UpdateEvent(existing), Times.Once);
         SyncCatalogProductUpdateUseCaseMock.Verify(service => service.UpdateAsync(
             It.Is<CatalogProductUpdateRequest>(request =>
-                request.ProductReference == new ProductReference(ProductType.Event, eventId) &&
+                request.ReferenceId == eventId &&
                 request.CurrentProduct.Name == "Old event" &&
                 request.CurrentProduct.Description == "Old description" &&
                 request.UpdatedProduct.Name == "New event" &&
@@ -177,7 +175,7 @@ public sealed class AdminUpdateEventCommandHandlerTest
             CancellationToken.None), Times.Once);
         SyncCatalogProductUpdateUseCaseMock.Verify(service => service.UpdateAsync(
             It.Is<CatalogProductUpdateRequest>(request =>
-                request.ProductReference == new ProductReference(ProductType.Event, eventId) &&
+                request.ReferenceId == eventId &&
                 request.CurrentProduct.Name == "Old event" &&
                 request.CurrentProduct.Description == "Old description" &&
                 request.UpdatedProduct.Name == "New event" &&

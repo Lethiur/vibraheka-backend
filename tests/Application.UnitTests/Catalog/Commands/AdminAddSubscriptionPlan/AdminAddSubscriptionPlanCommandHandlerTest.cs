@@ -46,7 +46,6 @@ public sealed class AdminAddSubscriptionPlanCommandHandlerTest : GenericAdminAdd
         Assert.That(capturedPlan.CreatedBy, Is.EqualTo("admin-user-id"));
         Assert.That(capturedPlan.LastModifiedBy, Is.EqualTo("admin-user-id"));
         Assert.That(capturedRequest.ReferenceId, Is.EqualTo(result.Value));
-        Assert.That(capturedRequest.ProductType, Is.EqualTo(ProductType.SubscriptionPlan));
         Assert.That(capturedRequest.Type, Is.EqualTo(SellableItemType.SubscriptionPlan));
         Assert.That(capturedRequest.Kind, Is.EqualTo(PriceKind.Recurring));
         Assert.That(capturedRequest.Price, Is.EqualTo(new Money(command.Price, command.CurrencyCode)));
@@ -70,7 +69,7 @@ public sealed class AdminAddSubscriptionPlanCommandHandlerTest : GenericAdminAdd
                 It.Is<SellableItemRegistrationRequest>(request =>
                     request.GatewayProduct.ID == result.Value &&
                     request.ReferenceId == result.Value &&
-                    request.ProductType == ProductType.SubscriptionPlan &&
+                    request.Type == SellableItemType.SubscriptionPlan &&
                     request.Kind == PriceKind.Recurring &&
                     request.Interval == command.Interval &&
                     request.Price.Amount == command.Price &&
@@ -113,7 +112,7 @@ public sealed class AdminAddSubscriptionPlanCommandHandlerTest : GenericAdminAdd
         RegistrationServiceMock.Verify(
             service => service.RegisterAsync(
                 It.Is<SellableItemRegistrationRequest>(request =>
-                    request.ProductType == ProductType.SubscriptionPlan &&
+                    request.Type == SellableItemType.SubscriptionPlan &&
                     request.Kind == PriceKind.Recurring &&
                     request.Interval == command.Interval &&
                     request.AdditionalWriteOperations != null &&

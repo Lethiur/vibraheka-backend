@@ -42,7 +42,6 @@ public sealed class AdminCreateBundleCommandHandler(
                     ReferenceId = bundleId,
                     Name = bundle.Name,
                     Type = SellableItemType.Bundle,
-                    ProductType = ProductType.Bundle,
                     Price = new Money(request.Price, request.Currency),
                     Kind = PriceKind.OneTime,
                     AdditionalWriteOperations = [bundleWritePort.CreateBundle(bundle)]

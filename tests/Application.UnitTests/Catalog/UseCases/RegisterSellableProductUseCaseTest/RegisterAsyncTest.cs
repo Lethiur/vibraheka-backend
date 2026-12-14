@@ -40,7 +40,6 @@ public sealed class RegisterAsyncTest : GenericRegisterSellableProductUseCaseTes
             new SellableItemRegistrationRequest
             {
                 GatewayProduct = product,
-                ProductType = ProductType.DigitalRecording,
                 ReferenceId = "reference-registration-001",
                 Name = "Registration product",
                 Type = SellableItemType.Product,
@@ -75,8 +74,7 @@ public sealed class RegisterAsyncTest : GenericRegisterSellableProductUseCaseTes
             port => port.CreateSellableItem(
                 It.Is<SellableItemEntity>(entity =>
                     entity.IsActive &&
-                    entity.ReferenceID == "reference-registration-001" &&
-                    entity.ProductType == ProductType.DigitalRecording)),
+                    entity.ReferenceID == "reference-registration-001")),
             Times.Once,
             "Expected persistence to receive an active sellable item");
         TransactionStoreMock.Verify(
@@ -120,7 +118,6 @@ public sealed class RegisterAsyncTest : GenericRegisterSellableProductUseCaseTes
             new SellableItemRegistrationRequest
             {
                 GatewayProduct = product,
-                ProductType = ProductType.SubscriptionPlan,
                 ReferenceId = "subscription-registration-001",
                 Name = "Registration subscription",
                 Type = SellableItemType.SubscriptionPlan,
@@ -143,7 +140,6 @@ public sealed class RegisterAsyncTest : GenericRegisterSellableProductUseCaseTes
             port => port.CreateSellableItem(
                 It.Is<SellableItemEntity>(item =>
                     item.ReferenceID == product.ID &&
-                    item.ProductType == ProductType.SubscriptionPlan &&
                     item.Type == SellableItemType.SubscriptionPlan)),
             Times.Once);
         SellableItemPriceWritePortMock.Verify(
@@ -204,7 +200,6 @@ public sealed class RegisterAsyncTest : GenericRegisterSellableProductUseCaseTes
             new SellableItemRegistrationRequest
             {
                 GatewayProduct = product,
-                ProductType = ProductType.Bundle,
                 ReferenceId = "reference-compensation-001",
                 Name = "Compensation product",
                 Type = SellableItemType.Bundle,
@@ -242,8 +237,7 @@ public sealed class RegisterAsyncTest : GenericRegisterSellableProductUseCaseTes
             Times.Once);
         SellableItemWritePortMock.Verify(
             port => port.CreateSellableItem(It.Is<SellableItemEntity>(item =>
-                item.ReferenceID == "reference-compensation-001" &&
-                item.ProductType == ProductType.Bundle)),
+                item.ReferenceID == "reference-compensation-001")),
             Times.Once);
         SellableItemPriceWritePortMock.Verify(
             port => port.CreateSellableItemPrice(It.Is<SellableItemPriceEntity>(price =>
@@ -274,7 +268,6 @@ public sealed class RegisterAsyncTest : GenericRegisterSellableProductUseCaseTes
 
         Result<Unit> result = await port.RegisterSellableItemAsync(
             eventEntity,
-            ProductType.Event,
             price,
             PriceKind.OneTime,
             interval: null,
@@ -285,7 +278,6 @@ public sealed class RegisterAsyncTest : GenericRegisterSellableProductUseCaseTes
             writePort => writePort.CreateSellableItem(It.Is<SellableItemEntity>(item =>
                 item.ReferenceID == eventEntity.ID &&
                 item.Name == eventEntity.Name &&
-                item.ProductType == ProductType.Event &&
                 item.Type == SellableItemType.Product)),
             Times.Once);
         SellableItemPriceWritePortMock.Verify(

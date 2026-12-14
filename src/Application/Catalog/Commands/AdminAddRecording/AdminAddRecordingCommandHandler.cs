@@ -45,7 +45,6 @@ public sealed class AdminAddRecordingCommandHandler(
             ReferenceId = recordingId,
             Name = entity.Name,
             Type = SellableItemType.Product,
-            ProductType = ProductType.DigitalRecording,
             Price = new Money(request.Price, request.CurrencyCode),
             Kind = PriceKind.OneTime,
             AdditionalWriteOperations = [RecordingWritePort.CreateRecording(entity)]

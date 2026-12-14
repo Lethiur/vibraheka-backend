@@ -3,7 +3,6 @@ using Moq;
 using NUnit.Framework;
 using VibraHeka.Application.Catalog.Queries.GetBundles;
 using VibraHeka.Domain.Catalog.Entities;
-using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Models;
 using DisplayNameAttribute = System.ComponentModel.DisplayNameAttribute;
 
@@ -24,11 +23,11 @@ public sealed class HandleTest : GenericGetBundlesQueryHandlerTest
             .Setup(port => port.GetAllAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<IEnumerable<BundleEntity>>([first, second]));
         SellableItemPortMock
-            .Setup(port => port.GetSellableItemsByProductReferencesAsync(
-                It.Is<IReadOnlyCollection<ProductReference>>(ids =>
+            .Setup(port => port.GetSellableItemsByReferencesAsync(
+                It.Is<IReadOnlyCollection<string>>(ids =>
                     ids.Count == 2 &&
-                    ids.First() == new ProductReference(ProductType.Bundle, first.BundleID) &&
-                    ids.Last() == new ProductReference(ProductType.Bundle, second.BundleID)),
+                    ids.First() == first.BundleID &&
+                    ids.Last() == second.BundleID),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<IReadOnlyCollection<SellableItemEntity>>(
                 [BuildSellable(second.BundleID), BuildSellable(first.BundleID)]));
@@ -52,11 +51,11 @@ public sealed class HandleTest : GenericGetBundlesQueryHandlerTest
             Times.Once,
             "Expected GetAllAsync to be called once without cancellation");
         SellableItemPortMock.Verify(
-            port => port.GetSellableItemsByProductReferencesAsync(
-                It.Is<IReadOnlyCollection<ProductReference>>(ids =>
+            port => port.GetSellableItemsByReferencesAsync(
+                It.Is<IReadOnlyCollection<string>>(ids =>
                     ids.Count == 2 &&
-                    ids.ElementAt(0) == new ProductReference(ProductType.Bundle, "bundle-functional-first") &&
-                    ids.ElementAt(1) == new ProductReference(ProductType.Bundle, "bundle-functional-second")),
+                    ids.ElementAt(0) == "bundle-functional-first" &&
+                    ids.ElementAt(1) == "bundle-functional-second"),
                 CancellationToken.None),
             Times.Once,
             "Expected bulk sellables lookup once with the registry order");

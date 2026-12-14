@@ -10,7 +10,6 @@ using VibraHeka.Application.Commerce.Models;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
-using VibraHeka.Domain.Catalog.Models;
 using VibraHeka.Domain.Commerce.Entities;
 using VibraHeka.Domain.Commerce.Errors;
 using VibraHeka.Domain.Payments.Entities;
@@ -170,7 +169,7 @@ public sealed class HandleTest : GenericCreateOrderFunctionalTest
         // Given: a bundle sellable with one component type and a quantity of two.
         OrderLineEntity? capturedLine = null;
         CurrencyIsoCode expectedCurrency = CurrencyIsoCode.USD;
-        ProductReference[] expectedReferences = [new(ProductType.Event, "event-001")];
+        string[] expectedReferences = ["event-001"];
         SellableItemEntity bundleSellable = BuildSellableItemEntityFor(FakeSellableItemIdA);
         bundleSellable.Type = SellableItemType.Bundle;
         bundleSellable.ReferenceID = FakeSellableItemIdA;
@@ -185,8 +184,8 @@ public sealed class HandleTest : GenericCreateOrderFunctionalTest
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(BuildBundleEntity()));
         SellableItemPortMock
-            .Setup(x => x.GetSellableItemsByProductReferencesAsync(
-                It.Is<IReadOnlyCollection<ProductReference>>(references =>
+            .Setup(x => x.GetSellableItemsByReferencesAsync(
+                It.Is<IReadOnlyCollection<string>>(references =>
                     references.SequenceEqual(expectedReferences)),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<IReadOnlyCollection<SellableItemEntity>>(
@@ -195,7 +194,6 @@ public sealed class HandleTest : GenericCreateOrderFunctionalTest
                 {
                     SellableItemID = "event-001",
                     ReferenceID = "event-001",
-                    ProductType = ProductType.Event,
                     Name = "Bundle component",
                     IsActive = true
                 }
@@ -229,8 +227,8 @@ public sealed class HandleTest : GenericCreateOrderFunctionalTest
             $"Expected allocated amount currency '{expectedCurrency}' but got " +
             $"'{capturedLine.Components.Single().AllocatedAmount.CurrencyCode}'");
         SellableItemPortMock.Verify(
-            x => x.GetSellableItemsByProductReferencesAsync(
-                It.Is<IReadOnlyCollection<ProductReference>>(references =>
+            x => x.GetSellableItemsByReferencesAsync(
+                It.Is<IReadOnlyCollection<string>>(references =>
                     references.SequenceEqual(expectedReferences)),
                 CancellationToken.None),
             Times.Once,

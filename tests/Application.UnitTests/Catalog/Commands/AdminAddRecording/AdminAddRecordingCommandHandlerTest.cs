@@ -54,7 +54,6 @@ public sealed class AdminAddRecordingCommandHandlerTest : GenericAdminAddRecordi
         Assert.That(capturedRequest, Is.Not.Null, "Expected the common registration service to receive a request");
         Assert.That(capturedRequest!.GatewayProduct, Is.SameAs(capturedRecording));
         Assert.That(capturedRequest.ReferenceId, Is.EqualTo(result.Value.RecordingId));
-        Assert.That(capturedRequest.ProductType, Is.EqualTo(ProductType.DigitalRecording));
         Assert.That(capturedRequest.Type, Is.EqualTo(SellableItemType.Product));
         Assert.That(capturedRequest.Kind, Is.EqualTo(PriceKind.OneTime));
         Assert.That(capturedRequest.Price, Is.EqualTo(new Money(command.Price, command.CurrencyCode)));
@@ -77,7 +76,6 @@ public sealed class AdminAddRecordingCommandHandlerTest : GenericAdminAddRecordi
                 It.Is<SellableItemRegistrationRequest>(request =>
                     request.GatewayProduct.ID == result.Value.RecordingId &&
                     request.ReferenceId == result.Value.RecordingId &&
-                    request.ProductType == ProductType.DigitalRecording &&
                     request.Kind == PriceKind.OneTime &&
                     request.AdditionalWriteOperations != null &&
                     request.AdditionalWriteOperations.Contains(RecordingWriteOperationMock.Object)),
@@ -119,7 +117,7 @@ public sealed class AdminAddRecordingCommandHandlerTest : GenericAdminAddRecordi
         RegistrationServiceMock.Verify(
             service => service.RegisterAsync(
                 It.Is<SellableItemRegistrationRequest>(request =>
-                    request.ProductType == ProductType.DigitalRecording &&
+                    request.Type == SellableItemType.Product &&
                     request.AdditionalWriteOperations != null &&
                     request.AdditionalWriteOperations.Contains(RecordingWriteOperationMock.Object)),
                 It.Is<CancellationToken>(token => token == CancellationToken.None)),
@@ -167,7 +165,7 @@ public sealed class AdminAddRecordingCommandHandlerTest : GenericAdminAddRecordi
             service => service.RegisterAsync(
                 It.Is<SellableItemRegistrationRequest>(request =>
                     request.Kind == PriceKind.OneTime &&
-                    request.ProductType == ProductType.DigitalRecording),
+                    request.Type == SellableItemType.Product),
                 It.Is<CancellationToken>(token => token == CancellationToken.None)),
             Times.Once);
         StoragePortMock.Verify(

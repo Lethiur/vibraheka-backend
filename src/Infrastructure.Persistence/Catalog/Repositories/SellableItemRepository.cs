@@ -9,7 +9,6 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Errors;
-using VibraHeka.Domain.Catalog.Models;
 using VibraHeka.Infrastructure;
 using VibraHeka.Infrastructure.Exceptions;
 using VibraHeka.Infrastructure.Persistence.Repository;
@@ -85,44 +84,6 @@ public class SellableItemRepository(
 
         return Result.Success<IReadOnlyCollection<SellableItemEntity>>(
             models.ConvertAll(mapper.ToDomain));
-    }
-
-    public Task<Result<IReadOnlyCollection<SellableItemEntity>>> GetByProductReferencesAsync(
-        IReadOnlyCollection<ProductReference> productReferences, CancellationToken ct)
-    {
-        if (productReferences.Count == 0)
-        {
-            return Task.FromResult(Result.Success<IReadOnlyCollection<SellableItemEntity>>([]));
-        }
-
-        HashSet<ProductReference> requestedReferences = productReferences.ToHashSet();
-        return GetByReferenceIdsAsync(
-                productReferences.Select(reference => reference.ReferenceId).Distinct(StringComparer.Ordinal).ToArray(),
-                ct)
-            .Map(candidates =>
-            {
-                List<SellableItemEntity> matched = [];
-                foreach (SellableItemEntity item in candidates)
-                {
-                    if (item.ProductType.HasValue &&
-                        requestedReferences.Contains(new ProductReference(item.ProductType.Value, item.ReferenceID)))
-                    {
-                        matched.Add(item);
-                    }
-                    else
-                    {
-                        logger.LogWarning(
-                            "SellableItem {SellableItemId} for ReferenceId {ReferenceId} did not match requested ProductType (ActualProductType={ActualProductType}, SellableItemType={SellableItemType}, IsActive={IsActive})",
-                            item.SellableItemID,
-                            item.ReferenceID,
-                            item.ProductType?.ToString() ?? "null",
-                            item.Type,
-                            item.IsActive);
-                    }
-                }
-
-                return (IReadOnlyCollection<SellableItemEntity>)matched.ToArray();
-            });
     }
 
     public Task<Result<SellableItemEntity>> FindByIDAsync(string sellableItemId,

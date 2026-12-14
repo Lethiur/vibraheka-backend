@@ -31,8 +31,7 @@ public class SellableItemService(ISellableItemPort sellableItemPort, ISellableIt
     public Task<Result<SellableInformationModel>> GetSellableItemPriceByProductReferenceAndPriceKindAsync(
         string referenceID, PriceKind priceKind, CancellationToken cancellationToken)
     {
-        return sellableItemPort.GetSellableItemByProductReferenceAsync(
-                new ProductReference(ProductType.SubscriptionPlan, referenceID), cancellationToken)
+        return sellableItemPort.GetSellableItemByReferenceAsync(referenceID, cancellationToken)
             .Map(sellableItem => new SellableInformationModel { Item = sellableItem })
             .BindTry(sellableInformation => sellableItemPricePort.GetSellableItemPriceAndKindAsync(
                     sellableInformation.Item.SellableItemID, priceKind, cancellationToken)

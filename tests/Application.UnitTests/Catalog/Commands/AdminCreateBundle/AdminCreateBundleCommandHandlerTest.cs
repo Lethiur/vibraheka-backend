@@ -57,7 +57,6 @@ public sealed class AdminCreateBundleCommandHandlerTest : GenericAdminCreateBund
                 It.Is<SellableItemRegistrationRequest>(req =>
                     req.GatewayProduct.ID == result.Value &&
                     req.GatewayProduct.Description == command.Description &&
-                    req.ProductType == ProductType.Bundle &&
                     req.ReferenceId == result.Value &&
                     req.Name == command.Name &&
                     req.Type == SellableItemType.Bundle &&

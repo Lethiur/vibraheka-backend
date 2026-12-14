@@ -1,6 +1,5 @@
 using VibraHeka.Application.Abstractions.Transactions;
 using VibraHeka.Domain.Catalog.Entities;
-using VibraHeka.Domain.Catalog.Models;
 
 namespace VibraHeka.Application.Catalog.Models;
 
@@ -9,7 +8,7 @@ namespace VibraHeka.Application.Catalog.Models;
 /// </summary>
 public sealed record CatalogProductUpdateRequest
 {
-    public required ProductReference ProductReference { get; init; }
+    public required string ReferenceId { get; init; }
     public required ProductEntity CurrentProduct { get; init; }
     public required ProductEntity UpdatedProduct { get; init; }
     public required ITransactionalWriteOperation ProductWriteOperation { get; init; }

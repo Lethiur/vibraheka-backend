@@ -33,7 +33,6 @@ public sealed class RegisterSellableProductUseCase(
             Name = request.Name,
             SellableItemID = Guid.NewGuid().ToString(),
             Type = request.Type,
-            ProductType = request.ProductType,
             ReferenceID = request.ReferenceId,
             IsActive = true,
             Created = now,
@@ -95,7 +94,6 @@ public sealed class RegisterSellableProductUseCase(
 
     public Task<Result<Unit>> RegisterSellableItemAsync(
         ProductEntity entity,
-        ProductType productType,
         Money price,
         PriceKind kind,
         BillingInterval? interval,
@@ -110,7 +108,6 @@ public sealed class RegisterSellableProductUseCase(
             ReferenceId = entity.ID,
             Name = entity.Name,
             Type = type,
-            ProductType = productType,
             Price = price,
             Kind = kind,
             Interval = interval

@@ -49,7 +49,6 @@ public abstract class GenericGetBundlesTest
         {
             SellableItemID = "sellable-" + id,
             ReferenceID = id,
-            ProductType = ProductType.Bundle,
             Type = SellableItemType.Bundle,
             Name = "Starter bundle",
             IsActive = true,

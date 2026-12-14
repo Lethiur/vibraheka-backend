@@ -44,7 +44,6 @@ public class AdminAddSubscriptionPlanCommandHandler(
             ReferenceId = subscriptionPlanId,
             Name = entity.Name,
             Type = SellableItemType.SubscriptionPlan,
-            ProductType = ProductType.SubscriptionPlan,
             Price = new Money(request.Price, request.CurrencyCode),
             Kind = PriceKind.Recurring,
             Interval = request.Interval,

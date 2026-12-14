@@ -6,9 +6,7 @@ using VibraHeka.Application.Catalog.Ports.Out;
 using VibraHeka.Application.Catalog.Services;
 using VibraHeka.Application.Catalog.UseCases;
 using VibraHeka.Domain.Catalog.Entities;
-using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
-using VibraHeka.Domain.Catalog.Models;
 using VibraHeka.Domain.Catalog.Ports.Out;
 using VibraHeka.Domain.Common.Interfaces;
 
@@ -50,7 +48,7 @@ public sealed class AdminUpdateBundleCommandHandler(
                     return syncCatalogProductUpdateUseCase.UpdateAsync(
                             new CatalogProductUpdateRequest
                             {
-                                ProductReference = new ProductReference(ProductType.Bundle, request.BundleId),
+                                ReferenceId = request.BundleId,
                                 CurrentProduct = existing,
                                 UpdatedProduct = updated,
                                 ProductWriteOperation = bundleWritePort.UpdateBundle(updated),

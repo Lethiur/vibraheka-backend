@@ -40,15 +40,15 @@ public sealed class SyncCatalogProductUpdateUseCase(
         }
 
         return sellableItemPort
-            .GetSellableItemByProductReferenceAsync(request.ProductReference, cancellationToken)
+            .GetSellableItemByReferenceAsync(request.ReferenceId, cancellationToken)
             .Map(item => (SellableItemEntity?)item)
             .TapError(error =>
             {
                 if (error != CatalogErrors.SellableItemNotFound)
                 {
                     logger.LogWarning(
-                        "Failed to retrieve sellable item for product reference {ReferenceId}: {Error}",
-                        request.ProductReference.ReferenceId, error);
+                        "Failed to retrieve sellable item for reference {ReferenceId}: {Error}",
+                        request.ReferenceId, error);
                 }
             })
             .OnFailureCompensateWhen(

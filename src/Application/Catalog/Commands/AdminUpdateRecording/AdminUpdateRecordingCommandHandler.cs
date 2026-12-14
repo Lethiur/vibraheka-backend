@@ -4,9 +4,7 @@ using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Application.Catalog.Ports.Out;
 using VibraHeka.Application.Catalog.UseCases;
 using VibraHeka.Domain.Catalog.Entities;
-using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
-using VibraHeka.Domain.Catalog.Models;
 using VibraHeka.Domain.Catalog.Ports.Out;
 using VibraHeka.Domain.Common.Interfaces;
 
@@ -57,7 +55,7 @@ public sealed class AdminUpdateRecordingCommandHandler(
         Result<Unit> updateResult = await syncCatalogProductUpdateUseCase.UpdateAsync(
             new CatalogProductUpdateRequest
             {
-                ProductReference = new ProductReference(ProductType.DigitalRecording, request.RecordingId),
+                ReferenceId = request.RecordingId,
                 CurrentProduct = currentProduct,
                 UpdatedProduct = existing,
                 ProductWriteOperation = recordingWritePort.UpdateRecording(existing),

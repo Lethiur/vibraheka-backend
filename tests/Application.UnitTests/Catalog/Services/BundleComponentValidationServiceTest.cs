@@ -9,7 +9,6 @@ using VibraHeka.Application.Catalog.Services;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
-using VibraHeka.Domain.Catalog.Models;
 using VibraHeka.Domain.Catalog.Ports.Out;
 
 namespace VibraHeka.Application.UnitTests.Catalog.Services;
@@ -31,39 +30,33 @@ public sealed class BundleComponentValidationServiceTest
     }
 
     [Test]
-    [DisplayName("Should validate active typed references and deduplicate repeated component references")]
+    [DisplayName("Should validate active references and deduplicate repeated component reference IDs")]
     public async Task ShouldSucceedAndDeduplicateActiveTypedReferences()
     {
         BundleComponentInput[] components =
         [
-            new("shared-reference", ProductType.DigitalRecording, 1),
-            new("shared-reference", ProductType.DigitalRecording, 2),
-            new("shared-reference", ProductType.Event, 1)
+            new("recording-001", ProductType.DigitalRecording, 1),
+            new("recording-001", ProductType.DigitalRecording, 2),
+            new("event-001", ProductType.Event, 1)
         ];
 
         SellableItemPortMock
-            .Setup(port => port.GetSellableItemsByProductReferencesAsync(
-                It.Is<IReadOnlyCollection<ProductReference>>(refs =>
-                    refs.SequenceEqual(new[]
-                    {
-                        new ProductReference(ProductType.DigitalRecording, "shared-reference"),
-                        new ProductReference(ProductType.Event, "shared-reference")
-                    })),
+            .Setup(port => port.GetSellableItemsByReferencesAsync(
+                It.Is<IReadOnlyCollection<string>>(refs =>
+                    refs.SequenceEqual(new[] { "recording-001", "event-001" })),
                 CancellationToken.None))
             .ReturnsAsync(Result.Success<IReadOnlyCollection<SellableItemEntity>>(
             [
                 new SellableItemEntity
                 {
                     SellableItemID = "sellable-rec",
-                    ReferenceID = "shared-reference",
-                    ProductType = ProductType.DigitalRecording,
+                    ReferenceID = "recording-001",
                     IsActive = true
                 },
                 new SellableItemEntity
                 {
                     SellableItemID = "sellable-evt",
-                    ReferenceID = "shared-reference",
-                    ProductType = ProductType.Event,
+                    ReferenceID = "event-001",
                     IsActive = true
                 }
             ]));
@@ -72,8 +65,8 @@ public sealed class BundleComponentValidationServiceTest
 
         Assert.That(result.IsSuccess, Is.True);
         SellableItemPortMock.Verify(
-            port => port.GetSellableItemsByProductReferencesAsync(
-                It.Is<IReadOnlyCollection<ProductReference>>(refs => refs.Count == 2),
+            port => port.GetSellableItemsByReferencesAsync(
+                It.Is<IReadOnlyCollection<string>>(refs => refs.Count == 2),
                 CancellationToken.None),
             Times.Once);
         SellableItemPortMock.VerifyNoOtherCalls();
@@ -89,8 +82,8 @@ public sealed class BundleComponentValidationServiceTest
         ];
 
         SellableItemPortMock
-            .Setup(port => port.GetSellableItemsByProductReferencesAsync(
-                It.IsAny<IReadOnlyCollection<ProductReference>>(),
+            .Setup(port => port.GetSellableItemsByReferencesAsync(
+                It.IsAny<IReadOnlyCollection<string>>(),
                 CancellationToken.None))
             .ReturnsAsync(Result.Failure<IReadOnlyCollection<SellableItemEntity>>(
                 CatalogErrors.FailedToQuerySellableItem));
@@ -100,9 +93,9 @@ public sealed class BundleComponentValidationServiceTest
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CatalogErrors.FailedToQuerySellableItem));
         SellableItemPortMock.Verify(
-            port => port.GetSellableItemsByProductReferencesAsync(
-                It.Is<IReadOnlyCollection<ProductReference>>(refs =>
-                    refs.SequenceEqual(new[] { new ProductReference(ProductType.DigitalRecording, "recording-001") })),
+            port => port.GetSellableItemsByReferencesAsync(
+                It.Is<IReadOnlyCollection<string>>(refs =>
+                    refs.SequenceEqual(new[] { "recording-001" })),
                 CancellationToken.None),
             Times.Once);
         SellableItemPortMock.VerifyNoOtherCalls();
@@ -119,8 +112,8 @@ public sealed class BundleComponentValidationServiceTest
         ];
 
         SellableItemPortMock
-            .Setup(port => port.GetSellableItemsByProductReferencesAsync(
-                It.IsAny<IReadOnlyCollection<ProductReference>>(),
+            .Setup(port => port.GetSellableItemsByReferencesAsync(
+                It.IsAny<IReadOnlyCollection<string>>(),
                 CancellationToken.None))
             .ReturnsAsync(Result.Success<IReadOnlyCollection<SellableItemEntity>>(
             [
@@ -128,7 +121,6 @@ public sealed class BundleComponentValidationServiceTest
                 {
                     SellableItemID = "sellable-rec",
                     ReferenceID = "recording-001",
-                    ProductType = ProductType.DigitalRecording,
                     IsActive = true
                 }
             ]));
@@ -158,8 +150,8 @@ public sealed class BundleComponentValidationServiceTest
         ];
 
         SellableItemPortMock
-            .Setup(port => port.GetSellableItemsByProductReferencesAsync(
-                It.IsAny<IReadOnlyCollection<ProductReference>>(),
+            .Setup(port => port.GetSellableItemsByReferencesAsync(
+                It.IsAny<IReadOnlyCollection<string>>(),
                 CancellationToken.None))
             .ReturnsAsync(Result.Success<IReadOnlyCollection<SellableItemEntity>>(
             [
@@ -167,14 +159,12 @@ public sealed class BundleComponentValidationServiceTest
                 {
                     SellableItemID = "sellable-rec",
                     ReferenceID = "recording-001",
-                    ProductType = ProductType.DigitalRecording,
                     IsActive = true
                 },
                 new SellableItemEntity
                 {
                     SellableItemID = "sellable-evt",
                     ReferenceID = "event-001",
-                    ProductType = ProductType.Event,
                     IsActive = false
                 }
             ]));

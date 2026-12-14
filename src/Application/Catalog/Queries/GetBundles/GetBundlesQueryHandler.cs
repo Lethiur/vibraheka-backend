@@ -1,6 +1,5 @@
 using CSharpFunctionalExtensions;
 using VibraHeka.Domain.Catalog.Entities;
-using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
 using VibraHeka.Domain.Catalog.Models;
 using VibraHeka.Domain.Catalog.Ports.Out;
@@ -26,12 +25,12 @@ public sealed class GetBundlesQueryHandler(
         IReadOnlyCollection<BundleEntity> activeBundles,
         CancellationToken cancellationToken)
     {
-        ProductReference[] references = activeBundles
-            .Select(bundle => new ProductReference(ProductType.Bundle, bundle.BundleID))
+        string[] bundleIds = activeBundles
+            .Select(bundle => bundle.BundleID)
             .ToArray();
 
         return sellableItemPort
-            .GetSellableItemsByProductReferencesAsync(references, cancellationToken)
+            .GetSellableItemsByReferencesAsync(bundleIds, cancellationToken)
             .Bind(sellables => PairBundlesWithSellables(activeBundles, sellables));
     }
 
@@ -39,16 +38,13 @@ public sealed class GetBundlesQueryHandler(
         IReadOnlyCollection<BundleEntity> activeBundles,
         IReadOnlyCollection<SellableItemEntity> sellables)
     {
-        Dictionary<ProductReference, SellableItemEntity> sellablesByReference = sellables
-            .Where(sellable => sellable.ProductType == ProductType.Bundle)
-            .ToDictionary(sellable => new ProductReference(ProductType.Bundle, sellable.ReferenceID));
+        Dictionary<string, SellableItemEntity> sellablesByReference = sellables
+            .ToDictionary(sellable => sellable.ReferenceID, StringComparer.Ordinal);
 
         List<CatalogBundle> response = new(activeBundles.Count);
         foreach (BundleEntity bundle in activeBundles)
         {
-            if (!sellablesByReference.TryGetValue(
-                    new ProductReference(ProductType.Bundle, bundle.BundleID),
-                    out SellableItemEntity? sellable))
+            if (!sellablesByReference.TryGetValue(bundle.BundleID, out SellableItemEntity? sellable))
             {
                 return Result.Failure<IReadOnlyCollection<CatalogBundle>>(CatalogErrors.SellableItemNotFound);
             }
@@ -64,7 +60,6 @@ public sealed class GetBundlesQueryHandler(
         {
             SellableItemID = sellable.SellableItemID,
             Type = sellable.Type,
-            ProductType = sellable.ProductType,
             ReferenceID = sellable.ReferenceID,
             Name = sellable.Name,
             IsActive = sellable.IsActive,

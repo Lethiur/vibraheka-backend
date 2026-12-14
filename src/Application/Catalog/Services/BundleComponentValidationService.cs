@@ -3,13 +3,12 @@ using Microsoft.Extensions.Logging;
 using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Errors;
-using VibraHeka.Domain.Catalog.Models;
 using VibraHeka.Domain.Catalog.Ports.Out;
 
 namespace VibraHeka.Application.Catalog.Services;
 
 /// <summary>
-/// Resolves typed bundle component references and ensures every referenced sellable item is active.
+/// Resolves bundle component references and ensures every referenced sellable item is active.
 /// </summary>
 public sealed class BundleComponentValidationService(
     ISellableItemPort sellableItemPort,
@@ -19,40 +18,37 @@ public sealed class BundleComponentValidationService(
         IReadOnlyCollection<BundleComponentInput> components,
         CancellationToken cancellationToken)
     {
-        ProductReference[] distinctProductReferences = components
-            .Select(component => new ProductReference(component.ProductType, component.ReferenceId))
-            .Distinct()
+        string[] distinctReferenceIds = components
+            .Select(component => component.ReferenceId)
+            .Distinct(StringComparer.Ordinal)
             .ToArray();
 
         return sellableItemPort
-            .GetSellableItemsByProductReferencesAsync(distinctProductReferences, cancellationToken)
+            .GetSellableItemsByReferencesAsync(distinctReferenceIds, cancellationToken)
             .Ensure(
-                sellables => AreAllComponentsActive(distinctProductReferences, sellables),
+                sellables => AreAllComponentsActive(distinctReferenceIds, sellables),
                 CatalogErrors.SellableItemNotFound)
             .Map(_ => Unit.Value);
     }
 
     private bool AreAllComponentsActive(
-        ProductReference[] distinctProductReferences,
+        string[] distinctReferenceIds,
         IReadOnlyCollection<SellableItemEntity> sellables)
     {
         bool allActive = true;
 
-        foreach (ProductReference reference in distinctProductReferences)
+        foreach (string referenceId in distinctReferenceIds)
         {
             SellableItemEntity[] matches = sellables
-                .Where(item =>
-                    item.ProductType == reference.ProductType &&
-                    item.ReferenceID == reference.ReferenceId)
+                .Where(item => item.ReferenceID == referenceId)
                 .ToArray();
 
             if (matches.Length == 0)
             {
                 allActive = false;
                 logger.LogWarning(
-                    "Bundle component SellableItem not found for ReferenceId {ReferenceId} and ProductType {ProductType}",
-                    reference.ReferenceId,
-                    reference.ProductType);
+                    "Bundle component SellableItem not found for ReferenceId {ReferenceId}",
+                    referenceId);
                 continue;
             }
 
@@ -62,10 +58,9 @@ public sealed class BundleComponentValidationService(
                 foreach (SellableItemEntity inactive in matches)
                 {
                     logger.LogWarning(
-                        "Bundle component SellableItem {SellableItemId} for ReferenceId {ReferenceId} and ProductType {ProductType} is inactive (IsActive={IsActive})",
+                        "Bundle component SellableItem {SellableItemId} for ReferenceId {ReferenceId} is inactive (IsActive={IsActive})",
                         inactive.SellableItemID,
-                        reference.ReferenceId,
-                        reference.ProductType,
+                        referenceId,
                         inactive.IsActive);
                 }
             }

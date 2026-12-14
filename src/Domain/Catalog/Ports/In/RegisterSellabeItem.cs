@@ -18,7 +18,6 @@ public interface IRegisterSellableItemPort
     ///     The product entity representing the item to be registered. Must include
     ///     information such as ProductID, Name, Description, and Type.
     /// </param>
-    /// <param name="productType">The concrete catalog type used with the product reference ID.</param>
     /// <param name="price">
     ///     The price of the item, represented as a Money object.
     /// </param>
@@ -32,6 +31,6 @@ public interface IRegisterSellableItemPort
     /// <returns>
     /// A Result object containing Unit on success or an error in case of failure.
     /// </returns>
-    public Task<Result<Unit>> RegisterSellableItemAsync(ProductEntity entity, ProductType productType, Money price,
+    public Task<Result<Unit>> RegisterSellableItemAsync(ProductEntity entity, Money price,
         PriceKind kind, BillingInterval? interval, CancellationToken cancellationToken);
 }

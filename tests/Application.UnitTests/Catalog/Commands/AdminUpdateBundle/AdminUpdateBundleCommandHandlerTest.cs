@@ -12,7 +12,6 @@ using VibraHeka.Application.Catalog.UseCases;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
-using VibraHeka.Domain.Catalog.Models;
 using VibraHeka.Domain.Catalog.Ports.Out;
 using VibraHeka.Domain.Common.Interfaces;
 using DisplayNameAttribute = System.ComponentModel.DisplayNameAttribute;
@@ -61,10 +60,10 @@ public sealed class AdminUpdateBundleCommandHandlerTest
             Name = "Old bundle",
             Description = "Previous description"
         };
-        ProductReference[] componentReferences =
+        (ProductType, string)[] expectedComponents =
         [
-            new(ProductType.DigitalRecording, "shared-id"),
-            new(ProductType.Event, "shared-id")
+            (ProductType.DigitalRecording, "shared-id"),
+            (ProductType.Event, "shared-id")
         ];
         BundleComponentInput[] componentInputs =
         [
@@ -106,8 +105,8 @@ public sealed class AdminUpdateBundleCommandHandlerTest
             $"Expected trimmed name but got '{updatedBundle.Name}'");
         Assert.That(updatedBundle.Description, Is.EqualTo("Updated bundle description"),
             $"Expected trimmed bundle description but got '{updatedBundle.Description}'");
-        Assert.That(updatedBundle.Items.Select(item => new ProductReference(item.ProductType, item.ReferenceID)),
-            Is.EquivalentTo(componentReferences),
+        Assert.That(updatedBundle.Items.Select(item => (item.ProductType, item.ReferenceID)),
+            Is.EquivalentTo(expectedComponents),
             "Expected both typed component references to be persisted");
         Assert.That(existing.Name, Is.EqualTo("Old bundle"));
         Assert.That(existing.Description, Is.EqualTo("Previous description"));
@@ -117,7 +116,7 @@ public sealed class AdminUpdateBundleCommandHandlerTest
             Times.Once);
         SyncCatalogProductUpdateUseCaseMock.Verify(service => service.UpdateAsync(
             It.Is<CatalogProductUpdateRequest>(request =>
-                request.ProductReference == new ProductReference(ProductType.Bundle, bundleId) &&
+                request.ReferenceId == bundleId &&
                 ReferenceEquals(request.CurrentProduct, existing) &&
                 ReferenceEquals(request.UpdatedProduct, updatedBundle) &&
                 ReferenceEquals(request.ProductWriteOperation, writeOperationMock.Object)),

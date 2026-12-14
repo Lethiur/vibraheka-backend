@@ -10,7 +10,6 @@ using VibraHeka.Application.Commerce.Models;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
-using VibraHeka.Domain.Catalog.Models;
 using VibraHeka.Domain.Commerce.Entities;
 using VibraHeka.Domain.Commerce.Errors;
 using VibraHeka.Domain.Common.Errors;
@@ -175,11 +174,7 @@ public sealed class CreateOrderCommandHandlerTest : GenericCreateOrderTest
         // Given: the selected sellable item is a bundle containing heterogeneous components.
         OrderLineEntity? capturedLine = null;
         CurrencyIsoCode expectedCurrency = CurrencyIsoCode.USD;
-        ProductReference[] expectedReferences =
-        [
-            new(ProductType.DigitalRecording, "shared-component-001"),
-            new(ProductType.Therapy, "shared-component-001")
-        ];
+        string[] expectedReferences = ["shared-component-001"];
         SellableItemEntity bundleSellable = BuildValidSellableItemEntity();
         bundleSellable.ReferenceID = FakeSellableItemId;
         bundleSellable.Type = SellableItemType.Bundle;
@@ -225,26 +220,17 @@ public sealed class CreateOrderCommandHandlerTest : GenericCreateOrderTest
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(bundle));
         SellableItemPortMock
-            .Setup(x => x.GetSellableItemsByProductReferencesAsync(
-                It.Is<IReadOnlyCollection<ProductReference>>(references =>
+            .Setup(x => x.GetSellableItemsByReferencesAsync(
+                It.Is<IReadOnlyCollection<string>>(references =>
                     references.SequenceEqual(expectedReferences)),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<IReadOnlyCollection<SellableItemEntity>>(
             [
                 new SellableItemEntity
                 {
-                    SellableItemID = "recording-sellable-001",
+                    SellableItemID = "shared-sellable-001",
                     ReferenceID = "shared-component-001",
-                    ProductType = ProductType.DigitalRecording,
-                    Name = "Test recording",
-                    IsActive = true
-                },
-                new SellableItemEntity
-                {
-                    SellableItemID = "therapy-sellable-001",
-                    ReferenceID = "shared-component-001",
-                    ProductType = ProductType.Therapy,
-                    Name = "Test therapy",
+                    Name = "Test component",
                     IsActive = true
                 }
             ]));
@@ -284,8 +270,8 @@ public sealed class CreateOrderCommandHandlerTest : GenericCreateOrderTest
             Times.Once,
             $"Expected bundle '{FakeSellableItemId}' to be loaded once");
         SellableItemPortMock.Verify(
-            x => x.GetSellableItemsByProductReferencesAsync(
-                It.Is<IReadOnlyCollection<ProductReference>>(references =>
+            x => x.GetSellableItemsByReferencesAsync(
+                It.Is<IReadOnlyCollection<string>>(references =>
                     references.SequenceEqual(expectedReferences)),
                 It.Is<CancellationToken>(token => token == CancellationToken.None)),
             Times.Once,
@@ -308,11 +294,11 @@ public sealed class CreateOrderCommandHandlerTest : GenericCreateOrderTest
                 Quantity = 2
             }
         };
-        ProductReference[] expectedReferences =
+        string[] expectedReferences =
         [
-            new(ProductType.DigitalRecording, "shared"),
-            new(ProductType.DigitalRecording, "first"),
-            new(ProductType.DigitalRecording, "second")
+            "shared",
+            "first",
+            "second"
         ];
         SellableItemPortMock
             .Setup(x => x.GetSellableItemByIdAsync(
@@ -359,15 +345,15 @@ public sealed class CreateOrderCommandHandlerTest : GenericCreateOrderTest
                 ]
             }));
         SellableItemPortMock
-            .Setup(x => x.GetSellableItemsByProductReferencesAsync(
-                It.Is<IReadOnlyCollection<ProductReference>>(references =>
+            .Setup(x => x.GetSellableItemsByReferencesAsync(
+                It.Is<IReadOnlyCollection<string>>(references =>
                     references.SequenceEqual(expectedReferences)),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<IReadOnlyCollection<SellableItemEntity>>(
             [
-                new SellableItemEntity { ReferenceID = "shared", ProductType = ProductType.DigitalRecording, Name = "Shared snapshot", IsActive = true },
-                new SellableItemEntity { ReferenceID = "first", ProductType = ProductType.DigitalRecording, Name = "First snapshot", IsActive = true },
-                new SellableItemEntity { ReferenceID = "second", ProductType = ProductType.DigitalRecording, Name = "Second snapshot", IsActive = true }
+                new SellableItemEntity { ReferenceID = "shared", Name = "Shared snapshot", IsActive = true },
+                new SellableItemEntity { ReferenceID = "first", Name = "First snapshot", IsActive = true },
+                new SellableItemEntity { ReferenceID = "second", Name = "Second snapshot", IsActive = true }
             ]));
         List<OrderLineEntity> capturedLines = [];
         OrderLineWritePortMock
@@ -394,8 +380,8 @@ public sealed class CreateOrderCommandHandlerTest : GenericCreateOrderTest
             Is.EqualTo(6),
             $"Expected second bundle shared component quantity to be 6 but got {capturedLines[1].Components[0].Quantity}");
         SellableItemPortMock.Verify(
-            x => x.GetSellableItemsByProductReferencesAsync(
-                It.Is<IReadOnlyCollection<ProductReference>>(references =>
+            x => x.GetSellableItemsByReferencesAsync(
+                It.Is<IReadOnlyCollection<string>>(references =>
                     references.SequenceEqual(expectedReferences)),
                 It.Is<CancellationToken>(token => token == CancellationToken.None)),
             Times.Once,
@@ -414,8 +400,8 @@ public sealed class CreateOrderCommandHandlerTest : GenericCreateOrderTest
         BundleRegistryPortMock.Setup(x => x.GetByIdAsync(
                 It.Is<string>(id => id == FakeSellableItemId), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(BuildBundleEntity()));
-        SellableItemPortMock.Setup(x => x.GetSellableItemsByProductReferencesAsync(
-                It.IsAny<IReadOnlyCollection<ProductReference>>(), It.IsAny<CancellationToken>()))
+        SellableItemPortMock.Setup(x => x.GetSellableItemsByReferencesAsync(
+                It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<IReadOnlyCollection<SellableItemEntity>>("BATCH-ERROR"));
 
         // When: checkout is executed.
@@ -439,8 +425,8 @@ public sealed class CreateOrderCommandHandlerTest : GenericCreateOrderTest
         BundleRegistryPortMock.Setup(x => x.GetByIdAsync(
                 It.Is<string>(id => id == FakeSellableItemId), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(BuildBundleEntity()));
-        SellableItemPortMock.Setup(x => x.GetSellableItemsByProductReferencesAsync(
-                It.IsAny<IReadOnlyCollection<ProductReference>>(), It.IsAny<CancellationToken>()))
+        SellableItemPortMock.Setup(x => x.GetSellableItemsByReferencesAsync(
+                It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<IReadOnlyCollection<SellableItemEntity>>([]));
 
         // When: checkout is executed.
@@ -524,8 +510,8 @@ public sealed class CreateOrderCommandHandlerTest : GenericCreateOrderTest
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(BuildBundleEntity()));
         SellableItemPortMock
-            .Setup(x => x.GetSellableItemsByProductReferencesAsync(
-                It.IsAny<IReadOnlyCollection<ProductReference>>(),
+            .Setup(x => x.GetSellableItemsByReferencesAsync(
+                It.IsAny<IReadOnlyCollection<string>>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<IReadOnlyCollection<SellableItemEntity>>(
             [
@@ -533,7 +519,6 @@ public sealed class CreateOrderCommandHandlerTest : GenericCreateOrderTest
                 {
                     SellableItemID = "recording-sellable-001",
                     ReferenceID = "recording-001",
-                    ProductType = ProductType.DigitalRecording,
                     Name = "Active recording",
                     IsActive = true
                 },
@@ -541,7 +526,6 @@ public sealed class CreateOrderCommandHandlerTest : GenericCreateOrderTest
                 {
                     SellableItemID = "therapy-sellable-001",
                     ReferenceID = "therapy-001",
-                    ProductType = ProductType.Therapy,
                     Name = "Inactive therapy",
                     IsActive = false
                 }
@@ -570,8 +554,8 @@ public sealed class CreateOrderCommandHandlerTest : GenericCreateOrderTest
         Assert.That(result.IsSuccess, Is.True,
             $"Expected successful checkout but got '{(result.IsSuccess ? "N/A" : result.Error)}'");
         SellableItemPortMock.Verify(
-            x => x.GetSellableItemsByProductReferencesAsync(
-                It.Is<IReadOnlyCollection<ProductReference>>(references => references.Count == 0),
+            x => x.GetSellableItemsByReferencesAsync(
+                It.Is<IReadOnlyCollection<string>>(references => references.Count == 0),
                 It.Is<CancellationToken>(token => token == CancellationToken.None)),
             Times.Never,
             "Expected no component batch request for a product-only order");

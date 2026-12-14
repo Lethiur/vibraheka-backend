@@ -35,16 +35,15 @@ public sealed class GetByReferenceIdsAsyncTest : GenericSellableItemRepositoryTe
     }
 
     [Test]
-    [DisplayName("Should query ReferenceID-Index per distinct reference, skip missing records, and preserve colliding ProductTypes")]
+    [DisplayName("Should query ReferenceID-Index per distinct reference, skip missing records, and return all matching items")]
     public async Task ShouldQueryIndexPerDistinctReferenceAndPreserveCollidingTypes()
     {
-        // Given: duplicate reference IDs, one reference with multiple ProductTypes, and one missing reference.
+        // Given: duplicate reference IDs, one reference with multiple sellables, and one missing reference.
         IReadOnlyCollection<string> references = ["shared-ref", "shared-ref", "missing-ref"];
         SellableItemDBModel recordingModel = new()
         {
             SellableItemID = "sellable-rec",
             ReferenceID = "shared-ref",
-            ProductType = ProductType.DigitalRecording,
             Type = SellableItemType.Product,
             Name = "Recording",
             IsActive = true
@@ -53,7 +52,6 @@ public sealed class GetByReferenceIdsAsyncTest : GenericSellableItemRepositoryTe
         {
             SellableItemID = "sellable-evt",
             ReferenceID = "shared-ref",
-            ProductType = ProductType.Event,
             Type = SellableItemType.Product,
             Name = "Event",
             IsActive = true
@@ -88,12 +86,8 @@ public sealed class GetByReferenceIdsAsyncTest : GenericSellableItemRepositoryTe
         Assert.That(result.IsSuccess, Is.True,
             $"Expected success but got '{(result.IsSuccess ? "N/A" : result.Error)}'");
         Assert.That(result.Value, Has.Count.EqualTo(2));
-        Assert.That(result.Value.Select(item => (item.SellableItemID, item.ProductType)),
-            Is.EquivalentTo(new[]
-            {
-                ("sellable-rec", (ProductType?)ProductType.DigitalRecording),
-                ("sellable-evt", (ProductType?)ProductType.Event)
-            }));
+        Assert.That(result.Value.Select(item => item.SellableItemID),
+            Is.EquivalentTo(new[] { "sellable-rec", "sellable-evt" }));
 
         ContextMock.Verify(
             context => context.QueryAsync<SellableItemDBModel>(

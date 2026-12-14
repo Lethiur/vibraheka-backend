@@ -5,7 +5,6 @@ using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Application.Catalog.Ports.Out;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Errors;
-using VibraHeka.Domain.Catalog.Models;
 using VibraHeka.Domain.Common.Errors;
 
 namespace VibraHeka.Application.Catalog.Services;
@@ -42,7 +41,7 @@ public sealed class SynchronousStripeProductUpdateDispatcher(
                 logger.LogWarning(
                     "Failed to update gateway product {ExternalProductId} for reference {ReferenceId}: {Error}",
                     sellableItem.ExternalProductID,
-                    request.ProductReference.ReferenceId,
+                    request.ReferenceId,
                     gatewayUpdateResult.Error);
                 return Result.Failure<Unit>(CatalogErrors.FailedToUpdateProduct);
             }
@@ -59,7 +58,7 @@ public sealed class SynchronousStripeProductUpdateDispatcher(
         {
             if (sellableItem is not null)
             {
-                await CompensateGatewayUpdateAsync(sellableItem, request.CurrentProduct, request.ProductReference);
+                await CompensateGatewayUpdateAsync(sellableItem, request.CurrentProduct, request.ReferenceId);
             }
 
             throw;
@@ -72,7 +71,7 @@ public sealed class SynchronousStripeProductUpdateDispatcher(
 
         if (gatewayProductUpdated && sellableItem is not null)
         {
-            await CompensateGatewayUpdateAsync(sellableItem, request.CurrentProduct, request.ProductReference);
+            await CompensateGatewayUpdateAsync(sellableItem, request.CurrentProduct, request.ReferenceId);
         }
 
         string persistenceError = persistenceResult.Error == DomainErrors.GenericError
@@ -84,7 +83,7 @@ public sealed class SynchronousStripeProductUpdateDispatcher(
     private async Task CompensateGatewayUpdateAsync(
         SellableItemEntity sellableItem,
         ProductEntity currentProduct,
-        ProductReference productReference)
+        string referenceId)
     {
         Result<Unit> compensationResult = await productUpdateWritePort.UpdateProductInGatewayAsync(
             sellableItem.ExternalProductID,
@@ -97,7 +96,7 @@ public sealed class SynchronousStripeProductUpdateDispatcher(
             logger.LogError(
                 "Catalog update failed and gateway compensation also failed for product {ExternalProductId}, reference {ReferenceId}: {Error}",
                 sellableItem.ExternalProductID,
-                productReference.ReferenceId,
+                referenceId,
                 compensationResult.Error);
         }
     }

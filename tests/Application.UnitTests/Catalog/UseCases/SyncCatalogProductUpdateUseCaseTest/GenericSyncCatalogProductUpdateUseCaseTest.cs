@@ -9,8 +9,6 @@ using VibraHeka.Application.Catalog.Ports.Out;
 using VibraHeka.Application.Catalog.Services;
 using VibraHeka.Application.Catalog.UseCases;
 using VibraHeka.Domain.Catalog.Entities;
-using VibraHeka.Domain.Catalog.Enums;
-using VibraHeka.Domain.Catalog.Models;
 using VibraHeka.Domain.Catalog.Ports.Out;
 
 namespace VibraHeka.Application.UnitTests.Catalog.UseCases.SyncCatalogProductUpdateUseCaseTest;
@@ -39,14 +37,13 @@ public abstract class GenericSyncCatalogProductUpdateUseCaseTest
         SellableItem = new SellableItemEntity
         {
             SellableItemID = "sellable-item-001",
-            ProductType = ProductType.DigitalRecording,
             ReferenceID = "recording-001",
             Name = "Old name",
             ExternalProductID = "gateway-product-001"
         };
         Request = new CatalogProductUpdateRequest
         {
-            ProductReference = new ProductReference(ProductType.DigitalRecording, "recording-001"),
+            ReferenceId = "recording-001",
             CurrentProduct = new ProductEntity
             {
                 ID = "recording-001",
@@ -64,8 +61,8 @@ public abstract class GenericSyncCatalogProductUpdateUseCaseTest
             PersistenceFailureError = "RECORDING-PERSISTENCE-FAILED"
         };
         SellableItemPortMock
-            .Setup(port => port.GetSellableItemByProductReferenceAsync(
-                Request.ProductReference, CancellationToken.None))
+            .Setup(port => port.GetSellableItemByReferenceAsync(
+                Request.ReferenceId, CancellationToken.None))
             .ReturnsAsync(Result.Success(SellableItem));
         SellableItemWritePortMock
             .Setup(port => port.UpdateSellableItem(It.IsAny<SellableItemEntity>()))

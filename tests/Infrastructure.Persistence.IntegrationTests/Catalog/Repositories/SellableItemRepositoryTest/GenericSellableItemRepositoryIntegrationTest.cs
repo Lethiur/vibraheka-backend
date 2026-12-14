@@ -45,13 +45,12 @@ public abstract class GenericSellableItemRepositoryIntegrationTest : TestBase
         }
     }
 
-    protected async Task<string> SeedSellableItemAsync(string referenceId, ProductType? productType = null)
+    protected async Task<string> SeedSellableItemAsync(string referenceId)
     {
         SellableItemDBModel model = new SellableItemDBModel
         {
             SellableItemID = Guid.NewGuid().ToString(),
             ReferenceID = referenceId,
-            ProductType = productType,
             Name = _faker.Commerce.ProductName(),
             IsActive = true,
             Type = SellableItemType.Product,
