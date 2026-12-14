@@ -7,14 +7,13 @@ using Infrastructure.Persistence.Catalog.Models;
 using MediatR;
 using Moq;
 using NUnit.Framework;
-using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Errors;
 
 namespace VibraHeka.Infrastructure.Persistence.UnitTest.Catalog.Repositories.BundleRepositoryTest;
 
 [TestFixture]
 [NUnit.Framework.Category("Unit")]
-public sealed class UpdateVisibilityAndUpdateBundleTest : GenericBundleRepositoryTest
+public sealed class UpdateVisibilityTest : GenericBundleRepositoryTest
 {
     private Mock<ITable> TableMock = default!;
 
@@ -77,28 +76,5 @@ public sealed class UpdateVisibilityAndUpdateBundleTest : GenericBundleRepositor
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CatalogErrors.FailedToUpdateProductVisibility));
-    }
-
-    [Test]
-    [DisplayName("Should save updated bundle and map failure to CAT-016")]
-    public async Task ShouldUpdateBundleAndMapErrors()
-    {
-        BundleEntity bundle = new() { BundleID = "bundle-update-1", Name = "Updated" };
-        ContextMock
-            .Setup(x => x.SaveAsync(
-                It.Is<BundleDBModel>(m => m.BundleID == bundle.BundleID && m.Name == "Updated"),
-                CancellationToken.None))
-            .Returns(Task.CompletedTask);
-
-        Result<Unit> successResult = await Repository.UpdateBundleAsync(bundle, CancellationToken.None);
-        Assert.That(successResult.IsSuccess, Is.True);
-
-        ContextMock
-            .Setup(x => x.SaveAsync(It.IsAny<BundleDBModel>(), CancellationToken.None))
-            .ThrowsAsync(new InvalidOperationException("save failed"));
-
-        Result<Unit> errorResult = await Repository.UpdateBundleAsync(bundle, CancellationToken.None);
-        Assert.That(errorResult.IsFailure, Is.True);
-        Assert.That(errorResult.Error, Is.EqualTo(CatalogErrors.FailedToUpdateProduct));
     }
 }

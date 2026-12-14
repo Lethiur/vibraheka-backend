@@ -1,8 +1,8 @@
 using CSharpFunctionalExtensions;
-using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Application.Common.Interfaces;
+using VibraHeka.Domain.Catalog.Entities;
 
 namespace VibraHeka.Application.Catalog.Queries.AdminGetAllBundles;
 
 public sealed record AdminGetAllBundlesQuery
-    : IRequest<Result<IReadOnlyCollection<BundleCatalogResponse>>>, IRequireAdmin;
+    : IRequest<Result<IEnumerable<BundleEntity>>>, IRequireAdmin;

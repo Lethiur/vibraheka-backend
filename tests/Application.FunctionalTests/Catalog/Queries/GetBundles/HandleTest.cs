@@ -1,7 +1,6 @@
 using CSharpFunctionalExtensions;
 using Moq;
 using NUnit.Framework;
-using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Application.Catalog.Queries.GetBundles;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
@@ -35,18 +34,18 @@ public sealed class HandleTest : GenericGetBundlesQueryHandlerTest
                 [BuildSellable(second.BundleID), BuildSellable(first.BundleID)]));
 
         // When: the functional handler path is executed.
-        Result<IReadOnlyCollection<BundleCatalogResponse>> result =
+        Result<IReadOnlyCollection<CatalogBundle>> result =
             await Handler.Handle(new GetBundlesQuery(), CancellationToken.None);
 
         // Then: the response order and price association are stable.
         Assert.That(result.IsSuccess, Is.True,
             $"Expected success but got '{(result.IsSuccess ? "N/A" : result.Error)}'");
-        Assert.That(result.Value.Select(item => item.Id),
+        Assert.That(result.Value.Select(item => item.Bundle.BundleID),
             Is.EqualTo([first.BundleID, second.BundleID]),
             "Expected the registry order to be preserved");
-        Assert.That(result.Value.All(item => item.Prices.Count == 1), Is.True,
+        Assert.That(result.Value.All(item => item.SellableItem.Prices.Count == 1), Is.True,
             "Expected each bundle to retain its associated price");
-        Assert.That(result.Value.All(item => item.IsActive), Is.True,
+        Assert.That(result.Value.All(item => item.Bundle.IsActive), Is.True,
             "Expected all public catalog bundles to be active");
         BundleRegistryPortMock.Verify(
             port => port.GetAllAsync(CancellationToken.None),

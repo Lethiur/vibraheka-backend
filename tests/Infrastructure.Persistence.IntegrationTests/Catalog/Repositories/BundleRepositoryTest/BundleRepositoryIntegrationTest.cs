@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using CSharpFunctionalExtensions;
+using Infrastructure.Persistence.Catalog.Mappers;
 using MediatR;
 using NUnit.Framework;
 using VibraHeka.Domain.Catalog.Entities;
@@ -52,10 +53,8 @@ public sealed class BundleRepositoryIntegrationTest : GenericBundleRepositoryInt
         };
         bundle.Items[0].BundleID = bundle.BundleID;
 
-        // When: the aggregate is saved and loaded back.
-        Result<BundleEntity> saveResult = await BundleRepository.SaveAsync(bundle, CancellationToken.None);
-        Assert.That(saveResult.IsSuccess, Is.True,
-            $"Expected save success but got '{(saveResult.IsSuccess ? "N/A" : saveResult.Error)}'");
+        // When: the aggregate is seeded directly via DynamoDBContext and loaded back.
+        await DynamoContext.SaveAsync(new BundleEntityMapper().FromDomain(bundle), CancellationToken.None);
         CreatedBundleIds.Add(bundle.BundleID);
         Result<BundleEntity> loadResult = await BundleRepository.GetByIdAsync(
             bundle.BundleID, CancellationToken.None);

@@ -5,7 +5,7 @@ using Infrastructure.Persistence.Catalog.Models;
 using Moq;
 using NUnit.Framework;
 using VibraHeka.Domain.Catalog.Entities;
-using VibraHeka.Infrastructure.Exceptions;
+using VibraHeka.Domain.Catalog.Errors;
 
 namespace VibraHeka.Infrastructure.Persistence.UnitTest.Catalog.Repositories.BundleRepositoryTest;
 
@@ -14,8 +14,8 @@ namespace VibraHeka.Infrastructure.Persistence.UnitTest.Catalog.Repositories.Bun
 public sealed class GetAllAsyncErrorTest : GenericBundleRepositoryTest
 {
     [Test]
-    [DisplayName("Should propagate a generic get-all persistence error")]
-    public async Task ShouldPropagateGenericGetAllPersistenceError()
+    [DisplayName("Should map get-all persistence errors to CAT-019")]
+    public async Task ShouldMapGetAllPersistenceErrorsToFailedToQueryBundles()
     {
         // Given: the DynamoDB search cannot retrieve its remaining items.
         Mock<IAsyncSearch<BundleDBModel>> searchMock = new();
@@ -28,10 +28,10 @@ public sealed class GetAllAsyncErrorTest : GenericBundleRepositoryTest
         // When: all bundles are requested.
         Result<IEnumerable<BundleEntity>> result = await Repository.GetAllAsync(CancellationToken.None);
 
-        // Then: non-not-found persistence errors are propagated unchanged.
+        // Then: persistence errors are mapped to CatalogErrors.FailedToQueryBundles.
         Assert.That(result.IsFailure, Is.True, "Expected get-all failure");
-        Assert.That(result.Error, Is.EqualTo(GenericPersistenceErrors.GeneralError),
-            $"Expected '{GenericPersistenceErrors.GeneralError}' but got '{result.Error}'");
+        Assert.That(result.Error, Is.EqualTo(CatalogErrors.FailedToQueryBundles),
+            $"Expected '{CatalogErrors.FailedToQueryBundles}' but got '{result.Error}'");
         ContextMock.Verify(
             context => context.ScanAsync<BundleDBModel>(
                 It.Is<IEnumerable<ScanCondition>>(conditions => !conditions.Any())),

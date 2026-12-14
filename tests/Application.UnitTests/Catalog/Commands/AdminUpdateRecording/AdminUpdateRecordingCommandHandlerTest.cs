@@ -6,7 +6,7 @@ using NUnit.Framework;
 using VibraHeka.Application.Catalog.Commands.AdminUpdateRecording;
 using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Application.Catalog.Ports.Out;
-using VibraHeka.Application.Catalog.Services;
+using VibraHeka.Application.Catalog.UseCases;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
@@ -23,7 +23,7 @@ public sealed class AdminUpdateRecordingCommandHandlerTest
 {
     private Mock<IRecordingRegistryPort> RegistryPortMock = default!;
     private Mock<IRecordingWritePort> RecordingWritePortMock = default!;
-    private Mock<ICatalogProductSyncService> CatalogProductSyncServiceMock = default!;
+    private Mock<ISyncCatalogProductUpdateUseCase> SyncCatalogProductUpdateUseCaseMock = default!;
     private Mock<ICurrentUserService> CurrentUserServiceMock = default!;
     private AdminUpdateRecordingCommandHandler Handler = default!;
 
@@ -32,14 +32,14 @@ public sealed class AdminUpdateRecordingCommandHandlerTest
     {
         RegistryPortMock = new Mock<IRecordingRegistryPort>();
         RecordingWritePortMock = new Mock<IRecordingWritePort>();
-        CatalogProductSyncServiceMock = new Mock<ICatalogProductSyncService>();
+        SyncCatalogProductUpdateUseCaseMock = new Mock<ISyncCatalogProductUpdateUseCase>();
         CurrentUserServiceMock = new Mock<ICurrentUserService>();
         CurrentUserServiceMock.Setup(service => service.UserId).Returns("admin-user-1");
 
         Handler = new AdminUpdateRecordingCommandHandler(
             RegistryPortMock.Object,
             RecordingWritePortMock.Object,
-            CatalogProductSyncServiceMock.Object,
+            SyncCatalogProductUpdateUseCaseMock.Object,
             CurrentUserServiceMock.Object,
             Mock.Of<ILogger<AdminUpdateRecordingCommandHandler>>());
     }
@@ -63,7 +63,7 @@ public sealed class AdminUpdateRecordingCommandHandlerTest
         RecordingWritePortMock
             .Setup(port => port.UpdateRecording(existing))
             .Returns(writeOperationMock.Object);
-        CatalogProductSyncServiceMock
+        SyncCatalogProductUpdateUseCaseMock
             .Setup(service => service.UpdateAsync(
                 It.IsAny<CatalogProductUpdateRequest>(), CancellationToken.None))
             .ReturnsAsync(Result.Success(Unit.Value));
@@ -86,7 +86,7 @@ public sealed class AdminUpdateRecordingCommandHandlerTest
                 recording.Tier == RecordingTier.Premium &&
                 recording.LastModifiedBy == "admin-user-1")),
             Times.Once);
-        CatalogProductSyncServiceMock.Verify(service => service.UpdateAsync(
+        SyncCatalogProductUpdateUseCaseMock.Verify(service => service.UpdateAsync(
             It.Is<CatalogProductUpdateRequest>(request =>
                 request.ProductReference == new ProductReference(ProductType.DigitalRecording, recordingId) &&
                 request.CurrentProduct.Name == "Old name" &&
@@ -101,7 +101,7 @@ public sealed class AdminUpdateRecordingCommandHandlerTest
         CurrentUserServiceMock.VerifyGet(service => service.UserId, Times.Once);
         RegistryPortMock.VerifyNoOtherCalls();
         RecordingWritePortMock.VerifyNoOtherCalls();
-        CatalogProductSyncServiceMock.VerifyNoOtherCalls();
+        SyncCatalogProductUpdateUseCaseMock.VerifyNoOtherCalls();
         CurrentUserServiceMock.VerifyNoOtherCalls();
         writeOperationMock.VerifyNoOtherCalls();
     }
@@ -129,7 +129,7 @@ public sealed class AdminUpdateRecordingCommandHandlerTest
             $"Expected '{RecordingErrors.NotFound}' but got '{result.Error}'");
         RegistryPortMock.Verify(port => port.GetByIdAsync(recordingId, CancellationToken.None), Times.Once);
         RecordingWritePortMock.VerifyNoOtherCalls();
-        CatalogProductSyncServiceMock.VerifyNoOtherCalls();
+        SyncCatalogProductUpdateUseCaseMock.VerifyNoOtherCalls();
         RegistryPortMock.VerifyNoOtherCalls();
         CurrentUserServiceMock.VerifyNoOtherCalls();
     }

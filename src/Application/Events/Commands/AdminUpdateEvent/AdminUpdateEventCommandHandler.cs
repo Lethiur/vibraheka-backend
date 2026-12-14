@@ -1,7 +1,7 @@
 using CSharpFunctionalExtensions;
 using Microsoft.Extensions.Logging;
 using VibraHeka.Application.Catalog.Models;
-using VibraHeka.Application.Catalog.Services;
+using VibraHeka.Application.Catalog.UseCases;
 using VibraHeka.Application.Events.Ports.Out;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
@@ -18,7 +18,7 @@ public sealed class AdminUpdateEventCommandHandler(
     IEventRepositoryPort repositoryPort,
     IEventMeetingPort meetingPort,
     IEventWritePort eventWritePort,
-    ICatalogProductSyncService catalogProductSyncService,
+    ISyncCatalogProductUpdateUseCase syncCatalogProductUpdateUseCase,
     ICurrentUserService currentUserService,
     ILogger<AdminUpdateEventCommandHandler> logger)
     : IRequestHandler<AdminUpdateEventCommand, Result<Unit>>
@@ -98,7 +98,7 @@ public sealed class AdminUpdateEventCommandHandler(
         Result<Unit> updateResult;
         try
         {
-            updateResult = await catalogProductSyncService.UpdateAsync(
+            updateResult = await syncCatalogProductUpdateUseCase.UpdateAsync(
                 new CatalogProductUpdateRequest
                 {
                     ProductReference = new ProductReference(ProductType.Event, request.EventId),

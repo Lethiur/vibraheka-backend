@@ -1,5 +1,6 @@
 using Infrastructure.Persistence.Catalog.Adapters;
 using Infrastructure.Persistence.Catalog.Repositories;
+using Microsoft.Extensions.Logging;
 using Moq;
 using VibraHeka.Domain.Catalog.Entities;
 using static VibraHeka.Domain.Catalog.Enums.SellableItemType;
@@ -11,6 +12,7 @@ public abstract class GenericSellableItemAdapterTest
 {
     protected Mock<ISellableItemRepository> RepositoryMock = default!;
     protected Mock<ISellableItemPriceRepository> PriceRepositoryMock = default!;
+    protected Mock<ILogger<SellableItemAdapter>> LoggerMock = default!;
     protected SellableItemAdapter Adapter = default!;
 
     [SetUp]
@@ -18,7 +20,8 @@ public abstract class GenericSellableItemAdapterTest
     {
         RepositoryMock = new Mock<ISellableItemRepository>();
         PriceRepositoryMock = new Mock<ISellableItemPriceRepository>();
-        Adapter = new SellableItemAdapter(RepositoryMock.Object, PriceRepositoryMock.Object);
+        LoggerMock = new Mock<ILogger<SellableItemAdapter>>();
+        Adapter = new SellableItemAdapter(RepositoryMock.Object, PriceRepositoryMock.Object, LoggerMock.Object);
     }
 
     protected static SellableItemEntity BuildDefaultSellableItemEntity(string referenceId = "ref-id-001") =>

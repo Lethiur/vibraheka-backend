@@ -8,9 +8,6 @@ namespace Infrastructure.Persistence.Catalog.Adapters;
 
 public class BundleAdapter(BundleRepository repository) : IBundleRegistryPort
 {
-    public Task<Result<BundleEntity>> SaveAsync(BundleEntity bundle, CancellationToken cancellationToken) =>
-        repository.SaveAsync(bundle, cancellationToken);
-
     public Task<Result<Unit>> DeleteAsync(string bundleId, CancellationToken cancellationToken) =>
         repository.DeleteAsync(bundleId, cancellationToken);
 
@@ -25,7 +22,4 @@ public class BundleAdapter(BundleRepository repository) : IBundleRegistryPort
 
     public Task<Result<Unit>> DeactivateBundleAsync(string bundleId, CancellationToken cancellationToken) =>
         repository.DeactivateBundleAsync(bundleId, cancellationToken);
-
-    public Task<Result<Unit>> UpdateBundleAsync(BundleEntity bundle, CancellationToken cancellationToken) =>
-        repository.UpdateBundleAsync(bundle, cancellationToken);
 }

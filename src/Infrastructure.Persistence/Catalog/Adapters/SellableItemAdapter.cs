@@ -1,6 +1,7 @@
 using CSharpFunctionalExtensions;
 using Infrastructure.Persistence.Catalog.Repositories;
 using MediatR;
+using Microsoft.Extensions.Logging;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
@@ -9,21 +10,37 @@ using VibraHeka.Domain.Catalog.Ports.Out;
 
 namespace Infrastructure.Persistence.Catalog.Adapters;
 
-public class SellableItemAdapter(ISellableItemRepository repository, ISellableItemPriceRepository sellableItemPriceRepository) : ISellableItemPort
+public class SellableItemAdapter(
+    ISellableItemRepository repository,
+    ISellableItemPriceRepository sellableItemPriceRepository,
+    ILogger<SellableItemAdapter> logger) : ISellableItemPort
 {
     public Task<Result<SellableItemEntity>> GetSellableItemByIdAsync(string sellableItemId, CancellationToken cancellationToken)
     {
         return repository.FindByIDAsync(sellableItemId, cancellationToken);
     }
 
-    public async Task<Result<SellableItemEntity>> GetSellableItemByProductReferenceAsync(
+    public Task<Result<SellableItemEntity>> GetSellableItemByProductReferenceAsync(
         ProductReference productReference, CancellationToken cancellationToken)
     {
-        Result<IReadOnlyCollection<SellableItemEntity>> result =
-            await GetSellableItemsByProductReferencesAsync([productReference], cancellationToken);
-        return result.Bind(items => items.Count == 1
-            ? Result.Success(items.Single())
-            : Result.Failure<SellableItemEntity>(CatalogErrors.SellableItemNotFound));
+        cancellationToken.ThrowIfCancellationRequested();
+        return repository.GetByProductReferencesAsync([productReference], cancellationToken)
+            .Map(items => items.Where(sellable =>
+                sellable.ProductType == productReference.ProductType &&
+                sellable.ReferenceID == productReference.ReferenceId).ToArray())
+            .Tap(matches =>
+            {
+                if (matches.Length != 1)
+                {
+                    logger.LogWarning(
+                        "Expected 1 SellableItem for ReferenceId {ReferenceId} and ProductType {ProductType}, but found {MatchCount}",
+                        productReference.ReferenceId,
+                        productReference.ProductType,
+                        matches.Length);
+                }
+            })
+            .Ensure(matches => matches.Length == 1, CatalogErrors.SellableItemNotFound)
+            .Map(matches => matches[0]);
     }
 
     public async Task<Result<IReadOnlyCollection<SellableItemEntity>>> GetSellableItemsByProductReferencesAsync(
@@ -57,6 +74,28 @@ public class SellableItemAdapter(ISellableItemRepository repository, ISellableIt
         if (matchedSellables.Length != distinctReferences.Length ||
             foundReferences.Count != distinctReferences.Length)
         {
+            foreach (ProductReference missing in distinctReferences.Where(r => !foundReferences.Contains(r)))
+            {
+                logger.LogWarning(
+                    "SellableItem not found for ReferenceId {ReferenceId} and ProductType {ProductType}",
+                    missing.ReferenceId,
+                    missing.ProductType);
+            }
+
+            if (matchedSellables.Length > foundReferences.Count)
+            {
+                foreach (IGrouping<ProductReference, SellableItemEntity> duplicateGroup in matchedSellables
+                    .GroupBy(sellable => new ProductReference(sellable.ProductType!.Value, sellable.ReferenceID))
+                    .Where(group => group.Count() > 1))
+                {
+                    logger.LogWarning(
+                        "Multiple SellableItems ({Count}) found for ReferenceId {ReferenceId} and ProductType {ProductType}",
+                        duplicateGroup.Count(),
+                        duplicateGroup.Key.ReferenceId,
+                        duplicateGroup.Key.ProductType);
+                }
+            }
+
             return Result.Failure<IReadOnlyCollection<SellableItemEntity>>(CatalogErrors.SellableItemNotFound);
         }
 
@@ -108,6 +147,13 @@ public class SellableItemAdapter(ISellableItemRepository repository, ISellableIt
             .ToHashSet();
         if (referenceIDs.Any(referenceID => !foundReferences.Contains(referenceID)))
         {
+            foreach (string missingReferenceId in referenceIDs.Where(id => !foundReferences.Contains(id)))
+            {
+                logger.LogWarning(
+                    "SellableItem not found for ReferenceId {ReferenceId}",
+                    missingReferenceId);
+            }
+
             return Result.Failure<IReadOnlyCollection<SellableItemEntity>>(
                 CatalogErrors.SellableItemNotFound);
         }

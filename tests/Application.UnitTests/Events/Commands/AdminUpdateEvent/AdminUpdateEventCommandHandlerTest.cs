@@ -5,7 +5,7 @@ using Moq;
 using NUnit.Framework;
 using VibraHeka.Application.Abstractions.Transactions;
 using VibraHeka.Application.Catalog.Models;
-using VibraHeka.Application.Catalog.Services;
+using VibraHeka.Application.Catalog.UseCases;
 using VibraHeka.Application.Events.Commands.AdminUpdateEvent;
 using VibraHeka.Application.Events.Ports.Out;
 using VibraHeka.Domain.Catalog.Entities;
@@ -27,7 +27,7 @@ public sealed class AdminUpdateEventCommandHandlerTest
     private Mock<IEventRepositoryPort> EventRepositoryPortMock = default!;
     private Mock<IEventMeetingPort> EventMeetingPortMock = default!;
     private Mock<IEventWritePort> EventWritePortMock = default!;
-    private Mock<ICatalogProductSyncService> CatalogProductSyncServiceMock = default!;
+    private Mock<ISyncCatalogProductUpdateUseCase> SyncCatalogProductUpdateUseCaseMock = default!;
     private Mock<ICurrentUserService> CurrentUserServiceMock = default!;
     private AdminUpdateEventCommandHandler Handler = default!;
 
@@ -37,7 +37,7 @@ public sealed class AdminUpdateEventCommandHandlerTest
         EventRepositoryPortMock = new Mock<IEventRepositoryPort>();
         EventMeetingPortMock = new Mock<IEventMeetingPort>();
         EventWritePortMock = new Mock<IEventWritePort>();
-        CatalogProductSyncServiceMock = new Mock<ICatalogProductSyncService>();
+        SyncCatalogProductUpdateUseCaseMock = new Mock<ISyncCatalogProductUpdateUseCase>();
         CurrentUserServiceMock = new Mock<ICurrentUserService>();
         CurrentUserServiceMock.Setup(service => service.UserId).Returns("admin-user-1");
 
@@ -45,7 +45,7 @@ public sealed class AdminUpdateEventCommandHandlerTest
             EventRepositoryPortMock.Object,
             EventMeetingPortMock.Object,
             EventWritePortMock.Object,
-            CatalogProductSyncServiceMock.Object,
+            SyncCatalogProductUpdateUseCaseMock.Object,
             CurrentUserServiceMock.Object,
             Mock.Of<ILogger<AdminUpdateEventCommandHandler>>());
     }
@@ -71,7 +71,7 @@ public sealed class AdminUpdateEventCommandHandlerTest
         EventWritePortMock
             .Setup(port => port.UpdateEvent(existing))
             .Returns(writeOperationMock.Object);
-        CatalogProductSyncServiceMock
+        SyncCatalogProductUpdateUseCaseMock
             .Setup(service => service.UpdateAsync(
                 It.IsAny<CatalogProductUpdateRequest>(), CancellationToken.None))
             .ReturnsAsync(Result.Success(Unit.Value));
@@ -90,7 +90,7 @@ public sealed class AdminUpdateEventCommandHandlerTest
         Assert.That(existing.EventDateUtc, Is.EqualTo(eventDate),
             $"Expected event date '{eventDate}' but got '{existing.EventDateUtc}'");
         EventWritePortMock.Verify(port => port.UpdateEvent(existing), Times.Once);
-        CatalogProductSyncServiceMock.Verify(service => service.UpdateAsync(
+        SyncCatalogProductUpdateUseCaseMock.Verify(service => service.UpdateAsync(
             It.Is<CatalogProductUpdateRequest>(request =>
                 request.ProductReference == new ProductReference(ProductType.Event, eventId) &&
                 request.CurrentProduct.Name == "Old event" &&
@@ -105,7 +105,7 @@ public sealed class AdminUpdateEventCommandHandlerTest
         EventMeetingPortMock.VerifyNoOtherCalls();
         EventRepositoryPortMock.VerifyNoOtherCalls();
         EventWritePortMock.VerifyNoOtherCalls();
-        CatalogProductSyncServiceMock.VerifyNoOtherCalls();
+        SyncCatalogProductUpdateUseCaseMock.VerifyNoOtherCalls();
         CurrentUserServiceMock.VerifyGet(service => service.UserId, Times.Once);
         CurrentUserServiceMock.VerifyNoOtherCalls();
         writeOperationMock.VerifyNoOtherCalls();
@@ -141,7 +141,7 @@ public sealed class AdminUpdateEventCommandHandlerTest
                 It.IsAny<UpdateEventMeetingModel>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(Unit.Value))
             .ReturnsAsync(Result.Success(Unit.Value));
-        CatalogProductSyncServiceMock
+        SyncCatalogProductUpdateUseCaseMock
             .Setup(service => service.UpdateAsync(
                 It.IsAny<CatalogProductUpdateRequest>(), CancellationToken.None))
             .ReturnsAsync(Result.Failure<Unit>("CATALOG-WRITE-FAILED"));
@@ -175,7 +175,7 @@ public sealed class AdminUpdateEventCommandHandlerTest
                 meeting.Duration == 45 &&
                 meeting.EventTimezone == "UTC"),
             CancellationToken.None), Times.Once);
-        CatalogProductSyncServiceMock.Verify(service => service.UpdateAsync(
+        SyncCatalogProductUpdateUseCaseMock.Verify(service => service.UpdateAsync(
             It.Is<CatalogProductUpdateRequest>(request =>
                 request.ProductReference == new ProductReference(ProductType.Event, eventId) &&
                 request.CurrentProduct.Name == "Old event" &&
@@ -188,7 +188,7 @@ public sealed class AdminUpdateEventCommandHandlerTest
         EventMeetingPortMock.VerifyNoOtherCalls();
         EventRepositoryPortMock.VerifyNoOtherCalls();
         EventWritePortMock.VerifyNoOtherCalls();
-        CatalogProductSyncServiceMock.VerifyNoOtherCalls();
+        SyncCatalogProductUpdateUseCaseMock.VerifyNoOtherCalls();
         CurrentUserServiceMock.VerifyGet(service => service.UserId, Times.Once);
         CurrentUserServiceMock.VerifyNoOtherCalls();
         writeOperationMock.VerifyNoOtherCalls();

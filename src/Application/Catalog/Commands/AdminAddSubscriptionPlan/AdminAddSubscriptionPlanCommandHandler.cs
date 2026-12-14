@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 using NMoneys;
 using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Application.Catalog.Ports.Out;
-using VibraHeka.Application.Catalog.Services;
+using VibraHeka.Application.Catalog.UseCases;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Common.Interfaces;
@@ -12,7 +12,7 @@ namespace VibraHeka.Application.Catalog.Commands.AdminAddSubscriptionPlan;
 
 public class AdminAddSubscriptionPlanCommandHandler(
     ISubscriptionPlanWritePort subscriptionPlanWritePort,
-    ISellableItemRegistrationService registrationService,
+    IRegisterSellableProductUseCase registrationUseCase,
     ICurrentUserService CurrentUserService,
     ILogger<AdminAddSubscriptionPlanCommandHandler> Logger)
     : IRequestHandler<AdminAddSubscriptionPlanCommand, Result<string>>
@@ -51,7 +51,7 @@ public class AdminAddSubscriptionPlanCommandHandler(
             AdditionalWriteOperations = [subscriptionPlanWritePort.CreateSubscriptionPlan(entity)]
         };
 
-        Result<Unit> registrationResult = await registrationService.RegisterAsync(
+        Result<Unit> registrationResult = await registrationUseCase.RegisterAsync(
             registrationRequest, cancellationToken);
         if (registrationResult.IsFailure)
         {

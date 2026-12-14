@@ -22,13 +22,20 @@ public class SellableItemRepository(
     ILogger<SellableItemRepository> logger)
     : GenericDynamoRepository<SellableItemDBModel>(context, client, logger), ISellableItemRepository
 {
-    // Keep filter expressions below DynamoDB's expression-size limit while still
-    // reducing the operation to one scan per reference chunk.
-    private const int MaxFilterValues = 50;
+    private const int MaxConcurrentIndexQueries = 10;
 
     public async Task<Result<SellableItemEntity>> GetByReferenceIdAsync(string referenceId, CancellationToken ct)
     {
         return (await FindOneByIndex("ReferenceID-Index", referenceId, ct))
+            .TapError(error =>
+            {
+                if (error == GenericPersistenceErrors.NoRecordsFound)
+                {
+                    logger.LogWarning(
+                        "SellableItem not found in ReferenceID-Index for ReferenceId {ReferenceId}",
+                        referenceId);
+                }
+            })
             .MapError(error => error == GenericPersistenceErrors.NoRecordsFound
                 ? CatalogErrors.SellableItemNotFound
                 : CatalogErrors.FailedToQuerySellableItem)
@@ -36,70 +43,101 @@ public class SellableItemRepository(
     }
 
     /// <summary>
-    /// Retrieves sellables for multiple references with chunked table scans, avoiding
-    /// one repository call per bundle.
+    /// Retrieves sellables for multiple references using bounded parallel queries against ReferenceID-Index.
     /// </summary>
     public async Task<Result<IReadOnlyCollection<SellableItemEntity>>> GetByReferenceIdsAsync(
         IReadOnlyCollection<string> referenceIds, CancellationToken ct)
     {
-        List<SellableItemDBModel> models = [];
-        foreach (string[] referenceChunk in referenceIds.Distinct().Chunk(MaxFilterValues))
+        string[] distinctReferenceIds = referenceIds
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        if (distinctReferenceIds.Length == 0)
         {
-            DynamoExpression filter = new()
+            return Result.Success<IReadOnlyCollection<SellableItemEntity>>([]);
+        }
+
+        List<SellableItemDBModel> models = [];
+        foreach (string[] referenceBatch in distinctReferenceIds.Chunk(MaxConcurrentIndexQueries))
+        {
+            Result<List<SellableItemDBModel>>[] batchResults = await Task.WhenAll(
+                referenceBatch.Select(referenceId => FindAllByIndexAsync("ReferenceID-Index", referenceId, ct)));
+
+            for (int i = 0; i < referenceBatch.Length; i++)
             {
-                Expression = $"ReferenceID IN ({string.Join(", ", referenceChunk.Select((_, index) => $":reference{index}"))})",
-                AttributeValues = referenceChunk
-                    .Select((referenceId, index) => new
+                Result<List<SellableItemDBModel>> queryResult = batchResults[i];
+                if (queryResult.IsFailure)
+                {
+                    if (queryResult.Error == GenericPersistenceErrors.NoRecordsFound)
                     {
-                        Key = $":reference{index}",
-                        Value = new AttributeValue { S = referenceId }
-                    })
-                    .ToDictionary(item => item.Key, item => item.Value)
-            };
+                        logger.LogWarning(
+                            "SellableItem not found in ReferenceID-Index for ReferenceId {ReferenceId}",
+                            referenceBatch[i]);
+                        continue;
+                    }
 
-            Result<List<SellableItemDBModel>> batchResult = await ScanWithFilterAsync(filter, ct);
-            if (batchResult.IsFailure)
-            {
-                return Result.Failure<IReadOnlyCollection<SellableItemEntity>>(
-                    CatalogErrors.FailedToQuerySellableItem);
+                    return Result.Failure<IReadOnlyCollection<SellableItemEntity>>(
+                        CatalogErrors.FailedToQuerySellableItem);
+                }
+
+                models.AddRange(queryResult.Value);
             }
-
-            models.AddRange(batchResult.Value);
         }
 
         return Result.Success<IReadOnlyCollection<SellableItemEntity>>(
             models.ConvertAll(mapper.ToDomain));
     }
 
-    public async Task<Result<IReadOnlyCollection<SellableItemEntity>>> GetByProductReferencesAsync(
+    public Task<Result<IReadOnlyCollection<SellableItemEntity>>> GetByProductReferencesAsync(
         IReadOnlyCollection<ProductReference> productReferences, CancellationToken ct)
     {
         if (productReferences.Count == 0)
         {
-            return Result.Success<IReadOnlyCollection<SellableItemEntity>>([]);
-        }
-
-        Result<IReadOnlyCollection<SellableItemEntity>> candidatesResult =
-            await GetByReferenceIdsAsync(
-                productReferences.Select(reference => reference.ReferenceId).Distinct(StringComparer.Ordinal).ToArray(),
-                ct);
-        if (candidatesResult.IsFailure)
-        {
-            return candidatesResult;
+            return Task.FromResult(Result.Success<IReadOnlyCollection<SellableItemEntity>>([]));
         }
 
         HashSet<ProductReference> requestedReferences = productReferences.ToHashSet();
-        return Result.Success<IReadOnlyCollection<SellableItemEntity>>(
-            candidatesResult.Value
-                .Where(item => item.ProductType.HasValue &&
-                    requestedReferences.Contains(new ProductReference(item.ProductType.Value, item.ReferenceID)))
-                .ToArray());
+        return GetByReferenceIdsAsync(
+                productReferences.Select(reference => reference.ReferenceId).Distinct(StringComparer.Ordinal).ToArray(),
+                ct)
+            .Map(candidates =>
+            {
+                List<SellableItemEntity> matched = [];
+                foreach (SellableItemEntity item in candidates)
+                {
+                    if (item.ProductType.HasValue &&
+                        requestedReferences.Contains(new ProductReference(item.ProductType.Value, item.ReferenceID)))
+                    {
+                        matched.Add(item);
+                    }
+                    else
+                    {
+                        logger.LogWarning(
+                            "SellableItem {SellableItemId} for ReferenceId {ReferenceId} did not match requested ProductType (ActualProductType={ActualProductType}, SellableItemType={SellableItemType}, IsActive={IsActive})",
+                            item.SellableItemID,
+                            item.ReferenceID,
+                            item.ProductType?.ToString() ?? "null",
+                            item.Type,
+                            item.IsActive);
+                    }
+                }
+
+                return (IReadOnlyCollection<SellableItemEntity>)matched.ToArray();
+            });
     }
 
     public Task<Result<SellableItemEntity>> FindByIDAsync(string sellableItemId,
         CancellationToken cancellationToken)
     {
         return FindByID(sellableItemId, cancellationToken)
+            .TapError(error =>
+            {
+                if (error == GenericPersistenceErrors.NoRecordsFound)
+                {
+                    logger.LogWarning(
+                        "SellableItem not found for SellableItemId {SellableItemId}",
+                        sellableItemId);
+                }
+            })
             .Map(mapper.ToDomain)
             .MapError(error => error == GenericPersistenceErrors.NoRecordsFound
                 ? CatalogErrors.SellableItemNotFound

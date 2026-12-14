@@ -2,7 +2,7 @@ using CSharpFunctionalExtensions;
 using Microsoft.Extensions.Logging;
 using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Application.Catalog.Ports.Out;
-using VibraHeka.Application.Catalog.Services;
+using VibraHeka.Application.Catalog.UseCases;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
@@ -15,7 +15,7 @@ namespace VibraHeka.Application.Catalog.Commands.AdminUpdateRecording;
 public sealed class AdminUpdateRecordingCommandHandler(
     IRecordingRegistryPort registryPort,
     IRecordingWritePort recordingWritePort,
-    ICatalogProductSyncService catalogProductSyncService,
+    ISyncCatalogProductUpdateUseCase syncCatalogProductUpdateUseCase,
     ICurrentUserService currentUserService,
     ILogger<AdminUpdateRecordingCommandHandler> logger)
     : IRequestHandler<AdminUpdateRecordingCommand, Result<Unit>>
@@ -54,7 +54,7 @@ public sealed class AdminUpdateRecordingCommandHandler(
         existing.LastModified = modifiedAt;
         existing.LastModifiedBy = modifiedBy;
 
-        Result<Unit> updateResult = await catalogProductSyncService.UpdateAsync(
+        Result<Unit> updateResult = await syncCatalogProductUpdateUseCase.UpdateAsync(
             new CatalogProductUpdateRequest
             {
                 ProductReference = new ProductReference(ProductType.DigitalRecording, request.RecordingId),

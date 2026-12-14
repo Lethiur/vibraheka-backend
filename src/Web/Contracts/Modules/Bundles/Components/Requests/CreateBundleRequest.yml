@@ -2,12 +2,16 @@ type: object
 additionalProperties: false
 required:
   - name
+  - description
   - price
   - currency
   - components
 properties:
   name:
     type: string
+  description:
+    type: string
+    description: Bundle description.
   price:
     type: number
     format: decimal

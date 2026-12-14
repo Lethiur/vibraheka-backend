@@ -63,6 +63,10 @@
     <Compile Remove="Generated\SettingsController.cs" />
     <Compile Remove="Generated\SubscriptionPlanController.cs" />
     <Compile Remove="Generated\SubscriptionsController.cs" />
+    <Compile Remove="Controllers\Commerce\UserTransactionHistoryController.cs" />
+    <Compile Remove="Controllers\Commerce\UserTransactionHistoryItemResponse.cs" />
+    <Compile Remove="Controllers\Commerce\UserTransactionHistoryMapper.cs" />
+    <Compile Remove="Controllers\Commerce\UserTransactionHistoryResponse.cs" />
   </ItemGroup>
   
 

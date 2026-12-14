@@ -4,11 +4,11 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using NUnit.Framework;
 using VibraHeka.Application.Abstractions.Transactions;
-using VibraHeka.Application.Catalog.Commands.AdminCreateBundle;
 using VibraHeka.Application.Catalog.Commands.AdminUpdateBundle;
 using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Application.Catalog.Ports.Out;
 using VibraHeka.Application.Catalog.Services;
+using VibraHeka.Application.Catalog.UseCases;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
@@ -25,8 +25,8 @@ public sealed class AdminUpdateBundleCommandHandlerTest
 {
     private Mock<IBundleRegistryPort> BundleRegistryPortMock = default!;
     private Mock<IBundleWritePort> BundleWritePortMock = default!;
-    private Mock<ISellableItemPort> SellableItemPortMock = default!;
-    private Mock<ICatalogProductSyncService> CatalogProductSyncServiceMock = default!;
+    private Mock<IBundleComponentValidationService> BundleComponentValidationServiceMock = default!;
+    private Mock<ISyncCatalogProductUpdateUseCase> SyncCatalogProductUpdateUseCaseMock = default!;
     private Mock<ICurrentUserService> CurrentUserServiceMock = default!;
     private AdminUpdateBundleCommandHandler Handler = default!;
 
@@ -35,16 +35,16 @@ public sealed class AdminUpdateBundleCommandHandlerTest
     {
         BundleRegistryPortMock = new Mock<IBundleRegistryPort>();
         BundleWritePortMock = new Mock<IBundleWritePort>();
-        SellableItemPortMock = new Mock<ISellableItemPort>();
-        CatalogProductSyncServiceMock = new Mock<ICatalogProductSyncService>();
+        BundleComponentValidationServiceMock = new Mock<IBundleComponentValidationService>();
+        SyncCatalogProductUpdateUseCaseMock = new Mock<ISyncCatalogProductUpdateUseCase>();
         CurrentUserServiceMock = new Mock<ICurrentUserService>();
         CurrentUserServiceMock.Setup(service => service.UserId).Returns("admin-user-001");
 
         Handler = new AdminUpdateBundleCommandHandler(
             BundleRegistryPortMock.Object,
             BundleWritePortMock.Object,
-            SellableItemPortMock.Object,
-            CatalogProductSyncServiceMock.Object,
+            BundleComponentValidationServiceMock.Object,
+            SyncCatalogProductUpdateUseCaseMock.Object,
             CurrentUserServiceMock.Object,
             Mock.Of<ILogger<AdminUpdateBundleCommandHandler>>());
     }
@@ -66,25 +66,24 @@ public sealed class AdminUpdateBundleCommandHandlerTest
             new(ProductType.DigitalRecording, "shared-id"),
             new(ProductType.Event, "shared-id")
         ];
-        SellableItemEntity[] components =
+        BundleComponentInput[] componentInputs =
         [
-            new() { ProductType = ProductType.DigitalRecording, ReferenceID = "shared-id", IsActive = true },
-            new() { ProductType = ProductType.Event, ReferenceID = "shared-id", IsActive = true }
+            new("shared-id", ProductType.DigitalRecording, 2),
+            new("shared-id", ProductType.Event, 1)
         ];
+        BundleEntity? updatedBundle = null;
         Mock<ITransactionalWriteOperation> writeOperationMock = new();
         BundleRegistryPortMock
             .Setup(port => port.GetByIdAsync(bundleId, CancellationToken.None))
             .ReturnsAsync(Result.Success(existing));
-        SellableItemPortMock
-            .Setup(port => port.GetSellableItemsByProductReferencesAsync(
-                It.Is<IReadOnlyCollection<ProductReference>>(references =>
-                    references.Count == 2 && references.All(componentReferences.Contains)),
-                CancellationToken.None))
-            .ReturnsAsync(Result.Success<IReadOnlyCollection<SellableItemEntity>>(components));
+        BundleComponentValidationServiceMock
+            .Setup(service => service.ValidateActiveComponentsAsync(componentInputs, CancellationToken.None))
+            .ReturnsAsync(Result.Success(Unit.Value));
         BundleWritePortMock
-            .Setup(port => port.UpdateBundle(existing))
+            .Setup(port => port.UpdateBundle(It.IsAny<BundleEntity>()))
+            .Callback<BundleEntity>(bundle => updatedBundle = bundle)
             .Returns(writeOperationMock.Object);
-        CatalogProductSyncServiceMock
+        SyncCatalogProductUpdateUseCaseMock
             .Setup(service => service.UpdateAsync(
                 It.IsAny<CatalogProductUpdateRequest>(), CancellationToken.None))
             .ReturnsAsync(Result.Success(Unit.Value));
@@ -94,89 +93,137 @@ public sealed class AdminUpdateBundleCommandHandlerTest
             new AdminUpdateBundleCommand(
                 bundleId,
                 "  New bundle  ",
-                [
-                    new CreateBundleComponentCommand("shared-id", ProductType.DigitalRecording, 2),
-                    new CreateBundleComponentCommand("shared-id", ProductType.Event, 1)
-                ]),
+                "  Updated bundle description  ",
+                componentInputs),
             CancellationToken.None);
 
         // Then: validation and the coordinated update preserve each product type independently.
         Assert.That(result.IsSuccess, Is.True,
             $"Expected success but got '{(result.IsSuccess ? "N/A" : result.Error)}'");
-        Assert.That(existing.Name, Is.EqualTo("New bundle"),
-            $"Expected trimmed name but got '{existing.Name}'");
-        Assert.That(existing.Description, Is.EqualTo("New bundle"),
-            $"Expected bundle description to match its name but got '{existing.Description}'");
-        Assert.That(existing.Items.Select(item => new ProductReference(item.ProductType, item.ReferenceID)),
+        Assert.That(updatedBundle, Is.Not.Null);
+        Assert.That(updatedBundle!.BundleID, Is.EqualTo(bundleId));
+        Assert.That(updatedBundle.Name, Is.EqualTo("New bundle"),
+            $"Expected trimmed name but got '{updatedBundle.Name}'");
+        Assert.That(updatedBundle.Description, Is.EqualTo("Updated bundle description"),
+            $"Expected trimmed bundle description but got '{updatedBundle.Description}'");
+        Assert.That(updatedBundle.Items.Select(item => new ProductReference(item.ProductType, item.ReferenceID)),
             Is.EquivalentTo(componentReferences),
             "Expected both typed component references to be persisted");
-        BundleWritePortMock.Verify(port => port.UpdateBundle(existing), Times.Once);
-        SellableItemPortMock.Verify(port => port.GetSellableItemsByProductReferencesAsync(
-            It.Is<IReadOnlyCollection<ProductReference>>(references =>
-                references.Count == 2 && references.All(componentReferences.Contains)),
-            CancellationToken.None), Times.Once);
-        CatalogProductSyncServiceMock.Verify(service => service.UpdateAsync(
+        Assert.That(existing.Name, Is.EqualTo("Old bundle"));
+        Assert.That(existing.Description, Is.EqualTo("Previous description"));
+        BundleWritePortMock.Verify(port => port.UpdateBundle(updatedBundle), Times.Once);
+        BundleComponentValidationServiceMock.Verify(
+            service => service.ValidateActiveComponentsAsync(componentInputs, CancellationToken.None),
+            Times.Once);
+        SyncCatalogProductUpdateUseCaseMock.Verify(service => service.UpdateAsync(
             It.Is<CatalogProductUpdateRequest>(request =>
                 request.ProductReference == new ProductReference(ProductType.Bundle, bundleId) &&
-                request.CurrentProduct.Name == "Old bundle" &&
-                request.CurrentProduct.Description == "Previous description" &&
-                request.UpdatedProduct.Name == "New bundle" &&
+                ReferenceEquals(request.CurrentProduct, existing) &&
+                ReferenceEquals(request.UpdatedProduct, updatedBundle) &&
                 ReferenceEquals(request.ProductWriteOperation, writeOperationMock.Object)),
             CancellationToken.None), Times.Once);
         CurrentUserServiceMock.VerifyGet(service => service.UserId, Times.Once);
         BundleRegistryPortMock.Verify(port => port.GetByIdAsync(bundleId, CancellationToken.None), Times.Once);
         BundleRegistryPortMock.VerifyNoOtherCalls();
         BundleWritePortMock.VerifyNoOtherCalls();
-        SellableItemPortMock.VerifyNoOtherCalls();
-        CatalogProductSyncServiceMock.VerifyNoOtherCalls();
+        BundleComponentValidationServiceMock.VerifyNoOtherCalls();
+        SyncCatalogProductUpdateUseCaseMock.VerifyNoOtherCalls();
         CurrentUserServiceMock.VerifyNoOtherCalls();
         writeOperationMock.VerifyNoOtherCalls();
     }
 
     [Test]
-    [DisplayName("Should reject a bundle component without an active typed sellable item")]
-    public async Task ShouldRejectComponentWithoutActiveTypedSellableItem()
+    [DisplayName("Should forward previous and updated description to sync service when only description changes")]
+    public async Task ShouldForwardDescriptionChangesWhenNameIsUnchanged()
     {
-        // Given: only the Event sellable exists, but the request also contains a Recording with the same ID.
         string bundleId = Guid.NewGuid().ToString();
+        BundleEntity existing = new()
+        {
+            BundleID = bundleId,
+            Name = "Stable bundle",
+            Description = "Original description"
+        };
+        BundleEntity? updatedBundle = null;
+        Mock<ITransactionalWriteOperation> writeOperationMock = new();
+        BundleRegistryPortMock
+            .Setup(port => port.GetByIdAsync(bundleId, CancellationToken.None))
+            .ReturnsAsync(Result.Success(existing));
+        BundleComponentValidationServiceMock
+            .Setup(service => service.ValidateActiveComponentsAsync(
+                It.IsAny<IReadOnlyCollection<BundleComponentInput>>(), CancellationToken.None))
+            .ReturnsAsync(Result.Success(Unit.Value));
+        BundleWritePortMock
+            .Setup(port => port.UpdateBundle(It.IsAny<BundleEntity>()))
+            .Callback<BundleEntity>(bundle => updatedBundle = bundle)
+            .Returns(writeOperationMock.Object);
+        SyncCatalogProductUpdateUseCaseMock
+            .Setup(service => service.UpdateAsync(
+                It.IsAny<CatalogProductUpdateRequest>(), CancellationToken.None))
+            .ReturnsAsync(Result.Success(Unit.Value));
+
+        Result<Unit> result = await Handler.Handle(
+            new AdminUpdateBundleCommand(
+                bundleId,
+                "Stable bundle",
+                "  New description  ",
+                [new BundleComponentInput("recording-001", ProductType.DigitalRecording, 1)]),
+            CancellationToken.None);
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(updatedBundle, Is.Not.Null);
+        Assert.That(updatedBundle!.Description, Is.EqualTo("New description"));
+        Assert.That(existing.Description, Is.EqualTo("Original description"));
+        SyncCatalogProductUpdateUseCaseMock.Verify(service => service.UpdateAsync(
+            It.Is<CatalogProductUpdateRequest>(request =>
+                ReferenceEquals(request.CurrentProduct, existing) &&
+                ReferenceEquals(request.UpdatedProduct, updatedBundle) &&
+                request.CurrentProduct.Name == "Stable bundle" &&
+                request.CurrentProduct.Description == "Original description" &&
+                request.UpdatedProduct.Name == "Stable bundle" &&
+                request.UpdatedProduct.Description == "New description"),
+            CancellationToken.None), Times.Once);
+    }
+
+    [Test]
+    [DisplayName("Should reject a bundle update when component validation fails")]
+    public async Task ShouldRejectWhenComponentValidationFails()
+    {
+        // Given: the bundle exists, but component validation fails.
+        string bundleId = Guid.NewGuid().ToString();
+        BundleComponentInput[] componentInputs =
+        [
+            new("shared-id", ProductType.DigitalRecording, 1),
+            new("shared-id", ProductType.Event, 1)
+        ];
         BundleRegistryPortMock
             .Setup(port => port.GetByIdAsync(bundleId, CancellationToken.None))
             .ReturnsAsync(Result.Success(new BundleEntity { BundleID = bundleId, Name = "Existing bundle" }));
-        SellableItemPortMock
-            .Setup(port => port.GetSellableItemsByProductReferencesAsync(
-                It.IsAny<IReadOnlyCollection<ProductReference>>(), CancellationToken.None))
-            .ReturnsAsync(Result.Success<IReadOnlyCollection<SellableItemEntity>>(
-            [
-                new() { ProductType = ProductType.Event, ReferenceID = "shared-id", IsActive = true }
-            ]));
+        BundleComponentValidationServiceMock
+            .Setup(service => service.ValidateActiveComponentsAsync(componentInputs, CancellationToken.None))
+            .ReturnsAsync(Result.Failure<Unit>(CatalogErrors.SellableItemNotFound));
 
-        // When: an invalid Recording component is included.
+        // When: the update command is handled.
         Result<Unit> result = await Handler.Handle(
             new AdminUpdateBundleCommand(
                 bundleId,
                 "Updated bundle",
-                [
-                    new CreateBundleComponentCommand("shared-id", ProductType.DigitalRecording, 1),
-                    new CreateBundleComponentCommand("shared-id", ProductType.Event, 1)
-                ]),
+                "Updated bundle description",
+                componentInputs),
             CancellationToken.None);
 
-        // Then: the handler rejects the missing type-specific sellable before product coordination.
+        // Then: the handler aborts before persistence or gateway sync.
         Assert.That(result.IsFailure, Is.True,
             $"Expected failure but got success with value: '{(result.IsSuccess ? result.Value : "N/A")}'");
         Assert.That(result.Error, Is.EqualTo(CatalogErrors.SellableItemNotFound),
             $"Expected '{CatalogErrors.SellableItemNotFound}' but got '{result.Error}'");
         BundleRegistryPortMock.Verify(port => port.GetByIdAsync(bundleId, CancellationToken.None), Times.Once);
-        SellableItemPortMock.Verify(port => port.GetSellableItemsByProductReferencesAsync(
-            It.Is<IReadOnlyCollection<ProductReference>>(references =>
-                references.Count == 2 &&
-                references.Contains(new ProductReference(ProductType.DigitalRecording, "shared-id")) &&
-                references.Contains(new ProductReference(ProductType.Event, "shared-id"))),
-            CancellationToken.None), Times.Once);
+        BundleComponentValidationServiceMock.Verify(
+            service => service.ValidateActiveComponentsAsync(componentInputs, CancellationToken.None),
+            Times.Once);
         BundleRegistryPortMock.VerifyNoOtherCalls();
         BundleWritePortMock.VerifyNoOtherCalls();
-        SellableItemPortMock.VerifyNoOtherCalls();
-        CatalogProductSyncServiceMock.VerifyNoOtherCalls();
+        BundleComponentValidationServiceMock.VerifyNoOtherCalls();
+        SyncCatalogProductUpdateUseCaseMock.VerifyNoOtherCalls();
         CurrentUserServiceMock.VerifyNoOtherCalls();
     }
 }

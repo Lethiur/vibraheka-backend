@@ -2,7 +2,7 @@ using CSharpFunctionalExtensions;
 using Microsoft.Extensions.Logging;
 using NMoneys;
 using VibraHeka.Application.Catalog.Ports.Out;
-using VibraHeka.Application.Catalog.Services;
+using VibraHeka.Application.Catalog.UseCases;
 using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
@@ -14,7 +14,7 @@ namespace VibraHeka.Application.Catalog.Commands.AdminAddRecording;
 public sealed class AdminAddRecordingCommandHandler(
     IRecordingStoragePort StoragePort,
     IRecordingWritePort RecordingWritePort,
-    ISellableItemRegistrationService RegistrationService,
+    IRegisterSellableProductUseCase RegistrationUseCase,
     ICurrentUserService CurrentUserService,
     ILogger<AdminAddRecordingCommandHandler> Logger)
     : IRequestHandler<AdminAddRecordingCommand, Result<AddRecordingResult>>
@@ -51,7 +51,7 @@ public sealed class AdminAddRecordingCommandHandler(
             AdditionalWriteOperations = [RecordingWritePort.CreateRecording(entity)]
         };
         Result<Unit> productRegistrationResult =
-            await RegistrationService.RegisterAsync(registrationRequest, cancellationToken);
+            await RegistrationUseCase.RegisterAsync(registrationRequest, cancellationToken);
 
         if (productRegistrationResult.IsFailure)
         {

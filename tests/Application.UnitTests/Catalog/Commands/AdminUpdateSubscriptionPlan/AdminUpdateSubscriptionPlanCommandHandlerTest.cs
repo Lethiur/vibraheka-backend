@@ -6,7 +6,7 @@ using NUnit.Framework;
 using VibraHeka.Application.Catalog.Commands.AdminUpdateSubscriptionPlan;
 using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Application.Catalog.Ports.Out;
-using VibraHeka.Application.Catalog.Services;
+using VibraHeka.Application.Catalog.UseCases;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
@@ -23,7 +23,7 @@ public sealed class AdminUpdateSubscriptionPlanCommandHandlerTest
 {
     private Mock<ISubscriptionPlanPort> SubscriptionPlanPortMock = default!;
     private Mock<ISubscriptionPlanWritePort> SubscriptionPlanWritePortMock = default!;
-    private Mock<ICatalogProductSyncService> CatalogProductSyncServiceMock = default!;
+    private Mock<ISyncCatalogProductUpdateUseCase> SyncCatalogProductUpdateUseCaseMock = default!;
     private Mock<ICurrentUserService> CurrentUserServiceMock = default!;
     private AdminUpdateSubscriptionPlanCommandHandler Handler = default!;
 
@@ -32,14 +32,14 @@ public sealed class AdminUpdateSubscriptionPlanCommandHandlerTest
     {
         SubscriptionPlanPortMock = new Mock<ISubscriptionPlanPort>();
         SubscriptionPlanWritePortMock = new Mock<ISubscriptionPlanWritePort>();
-        CatalogProductSyncServiceMock = new Mock<ICatalogProductSyncService>();
+        SyncCatalogProductUpdateUseCaseMock = new Mock<ISyncCatalogProductUpdateUseCase>();
         CurrentUserServiceMock = new Mock<ICurrentUserService>();
         CurrentUserServiceMock.Setup(service => service.UserId).Returns("admin-user-1");
 
         Handler = new AdminUpdateSubscriptionPlanCommandHandler(
             SubscriptionPlanPortMock.Object,
             SubscriptionPlanWritePortMock.Object,
-            CatalogProductSyncServiceMock.Object,
+            SyncCatalogProductUpdateUseCaseMock.Object,
             CurrentUserServiceMock.Object,
             Mock.Of<ILogger<AdminUpdateSubscriptionPlanCommandHandler>>());
     }
@@ -63,7 +63,7 @@ public sealed class AdminUpdateSubscriptionPlanCommandHandlerTest
         SubscriptionPlanWritePortMock
             .Setup(port => port.UpdateSubscriptionPlan(existing))
             .Returns(writeOperationMock.Object);
-        CatalogProductSyncServiceMock
+        SyncCatalogProductUpdateUseCaseMock
             .Setup(service => service.UpdateAsync(
                 It.IsAny<CatalogProductUpdateRequest>(), CancellationToken.None))
             .ReturnsAsync(Result.Success(Unit.Value));
@@ -84,7 +84,7 @@ public sealed class AdminUpdateSubscriptionPlanCommandHandlerTest
                 plan.IncludesFullCatalog &&
                 plan.LastModifiedBy == "admin-user-1")),
             Times.Once);
-        CatalogProductSyncServiceMock.Verify(service => service.UpdateAsync(
+        SyncCatalogProductUpdateUseCaseMock.Verify(service => service.UpdateAsync(
             It.Is<CatalogProductUpdateRequest>(request =>
                 request.ProductReference == new ProductReference(ProductType.SubscriptionPlan, planId) &&
                 request.CurrentProduct.Name == "Basic" &&
@@ -97,7 +97,7 @@ public sealed class AdminUpdateSubscriptionPlanCommandHandlerTest
         CurrentUserServiceMock.VerifyGet(service => service.UserId, Times.Once);
         SubscriptionPlanPortMock.VerifyNoOtherCalls();
         SubscriptionPlanWritePortMock.VerifyNoOtherCalls();
-        CatalogProductSyncServiceMock.VerifyNoOtherCalls();
+        SyncCatalogProductUpdateUseCaseMock.VerifyNoOtherCalls();
         CurrentUserServiceMock.VerifyNoOtherCalls();
         writeOperationMock.VerifyNoOtherCalls();
     }
@@ -125,7 +125,7 @@ public sealed class AdminUpdateSubscriptionPlanCommandHandlerTest
         SubscriptionPlanPortMock.Verify(port => port.GetByIdAsync(planId, CancellationToken.None), Times.Once);
         SubscriptionPlanPortMock.VerifyNoOtherCalls();
         SubscriptionPlanWritePortMock.VerifyNoOtherCalls();
-        CatalogProductSyncServiceMock.VerifyNoOtherCalls();
+        SyncCatalogProductUpdateUseCaseMock.VerifyNoOtherCalls();
         CurrentUserServiceMock.VerifyNoOtherCalls();
     }
 }

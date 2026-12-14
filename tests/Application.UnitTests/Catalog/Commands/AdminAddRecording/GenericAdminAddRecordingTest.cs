@@ -4,10 +4,9 @@ using NUnit.Framework;
 using VibraHeka.Application.Catalog.Commands.AdminAddRecording;
 using VibraHeka.Application.Abstractions.Transactions;
 using VibraHeka.Application.Catalog.Ports.Out;
-using VibraHeka.Application.Catalog.Services;
+using VibraHeka.Application.Catalog.UseCases;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
-using VibraHeka.Domain.Catalog.Ports.In;
 using VibraHeka.Domain.Catalog.Ports.Out;
 using VibraHeka.Domain.Common.Interfaces;
 
@@ -17,7 +16,7 @@ public abstract class GenericAdminAddRecordingTest
 {
     protected Mock<IRecordingStoragePort> StoragePortMock = default!;
     protected Mock<IRecordingWritePort> RecordingWritePortMock = default!;
-    protected Mock<ISellableItemRegistrationService> RegistrationServiceMock = default!;
+    protected Mock<IRegisterSellableProductUseCase> RegistrationServiceMock = default!;
     protected Mock<ITransactionalWriteOperation> RecordingWriteOperationMock = default!;
     protected Mock<ICurrentUserService> CurrentUserServiceMock = default!;
     protected Mock<ILogger<AdminAddRecordingCommandHandler>> LoggerMock = default!;
@@ -28,7 +27,7 @@ public abstract class GenericAdminAddRecordingTest
     {
         StoragePortMock = new Mock<IRecordingStoragePort>();
         RecordingWritePortMock = new Mock<IRecordingWritePort>();
-        RegistrationServiceMock = new Mock<ISellableItemRegistrationService>();
+        RegistrationServiceMock = new Mock<IRegisterSellableProductUseCase>();
         RecordingWriteOperationMock = new Mock<ITransactionalWriteOperation>();
         CurrentUserServiceMock = new Mock<ICurrentUserService>();
         LoggerMock = new Mock<ILogger<AdminAddRecordingCommandHandler>>();

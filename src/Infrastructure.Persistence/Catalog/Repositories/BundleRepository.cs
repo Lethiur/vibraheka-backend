@@ -21,19 +21,14 @@ public class BundleRepository(
     ILogger<BundleRepository> logger)
     : GenericDynamoRepository<BundleDBModel>(context, client, logger)
 {
-    public Task<Result<BundleEntity>> SaveAsync(BundleEntity bundle, CancellationToken cancellationToken)
-    {
-        return Save(mapper.FromDomain(bundle), cancellationToken)
-            .Map(_ => bundle);
-    }
-
     public Task<Result<Unit>> DeleteAsync(string bundleId, CancellationToken cancellationToken) =>
         Delete(new BundleDBModel { BundleID = bundleId }, cancellationToken);
 
     public Task<Result<IEnumerable<BundleEntity>>> GetAllAsync(CancellationToken cancellationToken)
     {
         return GetAll(cancellationToken)
-            .Map(items => items.Select(mapper.ToDomain));
+            .Map(items => items.Select(mapper.ToDomain))
+            .MapError(_ => CatalogErrors.FailedToQueryBundles);
     }
 
     public Task<Result<BundleEntity>> GetByIdAsync(string bundleId, CancellationToken cancellationToken)
@@ -50,12 +45,6 @@ public class BundleRepository(
 
     public Task<Result<Unit>> DeactivateBundleAsync(string bundleId, CancellationToken cancellationToken) =>
         UpdateVisibilityAsync(bundleId, isActive: false, cancellationToken);
-
-    public Task<Result<Unit>> UpdateBundleAsync(BundleEntity bundle, CancellationToken cancellationToken)
-    {
-        return Save(mapper.FromDomain(bundle), cancellationToken)
-            .MapError(_ => CatalogErrors.FailedToUpdateProduct);
-    }
 
     private Task<Result<Unit>> UpdateVisibilityAsync(string bundleId, bool isActive, CancellationToken cancellationToken)
     {

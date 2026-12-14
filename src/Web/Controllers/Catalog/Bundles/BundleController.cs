@@ -3,11 +3,14 @@ using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using VibraHeka.Application.Catalog.Commands.AdminActivateProduct;
 using VibraHeka.Application.Catalog.Commands.AdminDeactivateProduct;
+using VibraHeka.Application.Catalog.Commands.AdminDeleteBundle;
 using VibraHeka.Application.Catalog.Commands.AdminUpdateBundle;
 using VibraHeka.Application.Catalog.Queries.AdminGetAllBundles;
 using VibraHeka.Application.Catalog.Queries.GetBundles;
+using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
+using VibraHeka.Domain.Catalog.Models;
 using VibraHeka.Web.Catalog.Bundles.Controllers;
 
 namespace VibraHeka.Web.Controllers.Catalog.Bundles;
@@ -23,7 +26,7 @@ public sealed class BundleController(IMediator mediator, BundleMapper mapper) : 
     public override async Task<ActionResult<ICollection<BundleCatalogResponse>>> Get(
         CancellationToken cancellationToken = default)
     {
-        Result<IReadOnlyCollection<VibraHeka.Application.Catalog.Models.BundleCatalogResponse>> result =
+        Result<IReadOnlyCollection<CatalogBundle>> result =
             await mediator.Send(new GetBundlesQuery(), cancellationToken);
         if (result.IsFailure)
         {
@@ -36,17 +39,20 @@ public sealed class BundleController(IMediator mediator, BundleMapper mapper) : 
     /// <summary>
     /// Returns all active and inactive catalog bundles for administrative management.
     /// </summary>
-    public override async Task<ActionResult<ICollection<BundleCatalogResponse>>> AdminGetAll(
+    public override async Task<ActionResult<AdminGetBundlesResponse>> AdminGetAll(
         CancellationToken cancellationToken = default)
     {
-        Result<IReadOnlyCollection<VibraHeka.Application.Catalog.Models.BundleCatalogResponse>> result =
+        Result<IEnumerable<BundleEntity>> result =
             await mediator.Send(new AdminGetAllBundlesQuery(), cancellationToken);
         if (result.IsFailure)
         {
             return BadRequest(new BadRequestResponse { ErrorCode = result.Error });
         }
 
-        return Ok(result.Value.Select(mapper.ToResponse).ToList());
+        return Ok(new AdminGetBundlesResponse
+        {
+            Bundles = [.. result.Value.Select(mapper.ToAdminResponse)]
+        });
     }
 
     /// <summary>
@@ -103,7 +109,7 @@ public sealed class BundleController(IMediator mediator, BundleMapper mapper) : 
     }
 
     /// <summary>
-    /// Updates an existing bundle name and components.
+    /// Updates an existing bundle name, description and components.
     /// </summary>
     public override async Task<IActionResult> Update(
         Guid bundleId,
@@ -117,6 +123,29 @@ public sealed class BundleController(IMediator mediator, BundleMapper mapper) : 
 
         AdminUpdateBundleCommand command = mapper.ToUpdateCommand(bundleId.ToString(), body);
         Result<Unit> result = await mediator.Send(command, cancellationToken);
+        if (result.IsFailure)
+        {
+            if (result.Error == CatalogErrors.BundleNotFound)
+            {
+                return NotFound();
+            }
+
+            return BadRequest(new BadRequestResponse { ErrorCode = result.Error });
+        }
+
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Deletes an existing catalog bundle by its unique identifier.
+    /// </summary>
+    public override async Task<IActionResult> Delete(
+        Guid bundleId,
+        CancellationToken cancellationToken = default)
+    {
+        Result<Unit> result = await mediator.Send(
+            new AdminDeleteBundleCommand(bundleId.ToString()),
+            cancellationToken);
         if (result.IsFailure)
         {
             if (result.Error == CatalogErrors.BundleNotFound)

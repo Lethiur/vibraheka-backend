@@ -5,7 +5,7 @@ using NUnit.Framework;
 using VibraHeka.Application.Catalog.Commands.AdminAddSubscriptionPlan;
 using VibraHeka.Application.Abstractions.Transactions;
 using VibraHeka.Application.Catalog.Ports.Out;
-using VibraHeka.Application.Catalog.Services;
+using VibraHeka.Application.Catalog.UseCases;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Common.Interfaces;
@@ -15,7 +15,7 @@ namespace VibraHeka.Application.UnitTests.Catalog.Commands.AdminAddSubscriptionP
 public abstract class GenericAdminAddSubscriptionPlanTest
 {
     protected Mock<ISubscriptionPlanWritePort> SubscriptionPlanWritePortMock = default!;
-    protected Mock<ISellableItemRegistrationService> RegistrationServiceMock = default!;
+    protected Mock<IRegisterSellableProductUseCase> RegistrationServiceMock = default!;
     protected Mock<ITransactionalWriteOperation> SubscriptionPlanWriteOperationMock = default!;
     protected Mock<ICurrentUserService> CurrentUserServiceMock = default!;
     protected Mock<ILogger<AdminAddSubscriptionPlanCommandHandler>> LoggerMock = default!;
@@ -25,7 +25,7 @@ public abstract class GenericAdminAddSubscriptionPlanTest
     public virtual void SetUp()
     {
         SubscriptionPlanWritePortMock = new Mock<ISubscriptionPlanWritePort>();
-        RegistrationServiceMock = new Mock<ISellableItemRegistrationService>();
+        RegistrationServiceMock = new Mock<IRegisterSellableProductUseCase>();
         SubscriptionPlanWriteOperationMock = new Mock<ITransactionalWriteOperation>();
         CurrentUserServiceMock = new Mock<ICurrentUserService>();
         LoggerMock = new Mock<ILogger<AdminAddSubscriptionPlanCommandHandler>>();

@@ -8,7 +8,6 @@ using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
-using VibraHeka.Domain.Catalog.Models;
 using DisplayNameAttribute = System.ComponentModel.DisplayNameAttribute;
 
 namespace VibraHeka.Application.UnitTests.Catalog.Commands.AdminCreateBundle;
@@ -31,14 +30,9 @@ public sealed class AdminCreateBundleCommandHandlerTest : GenericAdminCreateBund
         // Then: component sellables are verified and the bundle write operation is passed into atomic registration.
         Assert.That(result.IsSuccess, Is.True,
             $"Expected bundle creation to succeed but got '{(result.IsSuccess ? "N/A" : result.Error)}'");
-        SellableItemPortMock.Verify(
-            port => port.GetSellableItemsByProductReferencesAsync(
-                It.Is<IReadOnlyCollection<ProductReference>>(refs =>
-                    refs.SequenceEqual(new[]
-                    {
-                        new ProductReference(ProductType.DigitalRecording, "recording-001"),
-                        new ProductReference(ProductType.Event, "event-001")
-                    })),
+        BundleComponentValidationServiceMock.Verify(
+            service => service.ValidateActiveComponentsAsync(
+                command.Components,
                 CancellationToken.None),
             Times.Once);
         BundleWritePortMock.Verify(
@@ -46,6 +40,7 @@ public sealed class AdminCreateBundleCommandHandlerTest : GenericAdminCreateBund
                 It.Is<BundleEntity>(bundle =>
                     bundle.BundleID == result.Value &&
                     bundle.Name == command.Name &&
+                    bundle.Description == command.Description &&
                     bundle.IsActive &&
                     bundle.Items.Count == 2 &&
                     bundle.Items.Any(item =>
@@ -61,6 +56,7 @@ public sealed class AdminCreateBundleCommandHandlerTest : GenericAdminCreateBund
             service => service.RegisterAsync(
                 It.Is<SellableItemRegistrationRequest>(req =>
                     req.GatewayProduct.ID == result.Value &&
+                    req.GatewayProduct.Description == command.Description &&
                     req.ProductType == ProductType.Bundle &&
                     req.ReferenceId == result.Value &&
                     req.Name == command.Name &&
@@ -78,52 +74,67 @@ public sealed class AdminCreateBundleCommandHandlerTest : GenericAdminCreateBund
     }
 
     [Test]
+    [DisplayName("Should trim bundle name and description when creating and registering the bundle")]
+    public async Task ShouldTrimNameAndDescriptionWhenCreatingBundle()
+    {
+        ConfigureSuccessfulPersistence();
+        AdminCreateBundleCommand command = new(
+            "  Trimmed bundle  ",
+            "  Trimmed bundle description  ",
+            19.99m,
+            CurrencyIsoCode.EUR,
+            [
+                new BundleComponentInput("recording-001", ProductType.DigitalRecording, 1),
+                new BundleComponentInput("event-001", ProductType.Event, 1)
+            ]);
+
+        Result<string> result = await Handler.Handle(command, CancellationToken.None);
+
+        Assert.That(result.IsSuccess, Is.True,
+            $"Expected bundle creation to succeed but got '{(result.IsSuccess ? "N/A" : result.Error)}'");
+        BundleWritePortMock.Verify(
+            port => port.CreateBundle(
+                It.Is<BundleEntity>(bundle =>
+                    bundle.Name == "Trimmed bundle" &&
+                    bundle.Description == "Trimmed bundle description")),
+            Times.Once);
+        RegistrationServiceMock.Verify(
+            service => service.RegisterAsync(
+                It.Is<SellableItemRegistrationRequest>(req =>
+                    req.Name == "Trimmed bundle" &&
+                    req.GatewayProduct.Name == "Trimmed bundle" &&
+                    req.GatewayProduct.Description == "Trimmed bundle description"),
+                CancellationToken.None),
+            Times.Once);
+    }
+
+    [Test]
     [DisplayName("Should preserve components that share a reference ID but have different product types")]
     public async Task ShouldCreateBundleWithReferenceIdCollisionAcrossProductTypes()
     {
         ConfigureSuccessfulPersistence();
         AdminCreateBundleCommand command = new(
             "Typed bundle",
+            "Typed bundle description",
             12m,
             CurrencyIsoCode.EUR,
             [
-                new CreateBundleComponentCommand("shared-reference", ProductType.DigitalRecording, 1),
-                new CreateBundleComponentCommand("shared-reference", ProductType.Event, 2)
+                new BundleComponentInput("shared-reference", ProductType.DigitalRecording, 1),
+                new BundleComponentInput("shared-reference", ProductType.Event, 2)
             ]);
         BundleEntity? capturedBundle = null;
         BundleWritePortMock
             .Setup(port => port.CreateBundle(It.IsAny<BundleEntity>()))
             .Callback<BundleEntity>(bundle => capturedBundle = bundle)
             .Returns(BundleWriteOperationMock.Object);
-        SellableItemPortMock
-            .Setup(port => port.GetSellableItemsByProductReferencesAsync(
-                It.Is<IReadOnlyCollection<ProductReference>>(references =>
-                    references.SequenceEqual(new[]
-                    {
-                        new ProductReference(ProductType.DigitalRecording, "shared-reference"),
-                        new ProductReference(ProductType.Event, "shared-reference")
-                    })),
-                CancellationToken.None))
-            .ReturnsAsync(Result.Success<IReadOnlyCollection<SellableItemEntity>>(
-            [
-                new SellableItemEntity
-                {
-                    ReferenceID = "shared-reference",
-                    ProductType = ProductType.DigitalRecording,
-                    IsActive = true
-                },
-                new SellableItemEntity
-                {
-                    ReferenceID = "shared-reference",
-                    ProductType = ProductType.Event,
-                    IsActive = true
-                }
-            ]));
 
         Result<string> result = await Handler.Handle(command, CancellationToken.None);
 
         Assert.That(result.IsSuccess, Is.True,
             $"Expected typed references to resolve but got '{(result.IsSuccess ? "N/A" : result.Error)}'");
+        BundleComponentValidationServiceMock.Verify(
+            service => service.ValidateActiveComponentsAsync(command.Components, CancellationToken.None),
+            Times.Once);
         Assert.That(capturedBundle, Is.Not.Null);
         Assert.That(capturedBundle!.Items, Has.Count.EqualTo(2));
         Assert.That(capturedBundle.Items.Select(item => (item.ProductType, item.ReferenceID)),
@@ -135,15 +146,15 @@ public sealed class AdminCreateBundleCommandHandlerTest : GenericAdminCreateBund
     }
 
     [Test]
-    [DisplayName("Should stop before Stripe or persistence when component sellable lookup fails")]
-    public async Task ShouldStopWhenComponentLookupFails()
+    [DisplayName("Should stop before Stripe or persistence when component validation fails")]
+    public async Task ShouldStopWhenComponentValidationFails()
     {
-        // Given: the component lookup returns a catalog error.
-        SellableItemPortMock
-            .Setup(port => port.GetSellableItemsByProductReferencesAsync(
-                It.IsAny<IReadOnlyCollection<ProductReference>>(),
+        // Given: the component validation service rejects the bundle components.
+        BundleComponentValidationServiceMock
+            .Setup(service => service.ValidateActiveComponentsAsync(
+                It.IsAny<IReadOnlyCollection<BundleComponentInput>>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<IReadOnlyCollection<SellableItemEntity>>(CatalogErrors.SellableItemNotFound));
+            .ReturnsAsync(Result.Failure<Unit>(CatalogErrors.SellableItemNotFound));
         AdminCreateBundleCommand command = BuildValidCommand();
 
         // When: the bundle creation handler is executed.
@@ -152,78 +163,9 @@ public sealed class AdminCreateBundleCommandHandlerTest : GenericAdminCreateBund
         // Then: the error is returned and no gateway/write calls occur.
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CatalogErrors.SellableItemNotFound));
-        BundleWritePortMock.VerifyNoOtherCalls();
-        RegistrationServiceMock.VerifyNoOtherCalls();
-    }
-
-    [Test]
-    [DisplayName("Should reject bundle creation with CAT-001 when any component sellable is missing")]
-    public async Task ShouldRejectWhenComponentSellableIsMissing()
-    {
-        // Given: only one of the two requested component sellables is returned.
-        SellableItemPortMock
-            .Setup(port => port.GetSellableItemsByProductReferencesAsync(
-                It.IsAny<IReadOnlyCollection<ProductReference>>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<IReadOnlyCollection<SellableItemEntity>>(
-            [
-                new SellableItemEntity
-                {
-                    SellableItemID = "sellable-recording-001",
-                    ReferenceID = "recording-001",
-                    ProductType = ProductType.DigitalRecording,
-                    Name = "Recording 001",
-                    IsActive = true
-                }
-            ]));
-        AdminCreateBundleCommand command = BuildValidCommand();
-
-        // When: the bundle creation handler is executed.
-        Result<string> result = await Handler.Handle(command, CancellationToken.None);
-
-        // Then: CAT-001 is returned before Stripe or bundle persistence.
-        Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(CatalogErrors.SellableItemNotFound));
-        BundleWritePortMock.VerifyNoOtherCalls();
-        RegistrationServiceMock.VerifyNoOtherCalls();
-    }
-
-    [Test]
-    [DisplayName("Should reject bundle creation with CAT-001 when any component sellable is inactive")]
-    public async Task ShouldRejectWhenComponentSellableIsInactive()
-    {
-        // Given: both sellables exist, but one is inactive.
-        SellableItemPortMock
-            .Setup(port => port.GetSellableItemsByProductReferencesAsync(
-                It.IsAny<IReadOnlyCollection<ProductReference>>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<IReadOnlyCollection<SellableItemEntity>>(
-            [
-                new SellableItemEntity
-                {
-                    SellableItemID = "sellable-recording-001",
-                    ReferenceID = "recording-001",
-                    ProductType = ProductType.DigitalRecording,
-                    Name = "Recording 001",
-                    IsActive = true
-                },
-                new SellableItemEntity
-                {
-                    SellableItemID = "sellable-event-001",
-                    ReferenceID = "event-001",
-                    ProductType = ProductType.Event,
-                    Name = "Event 001",
-                    IsActive = false
-                }
-            ]));
-        AdminCreateBundleCommand command = BuildValidCommand();
-
-        // When: the bundle creation handler is executed.
-        Result<string> result = await Handler.Handle(command, CancellationToken.None);
-
-        // Then: CAT-001 is returned before Stripe or bundle persistence.
-        Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(CatalogErrors.SellableItemNotFound));
+        BundleComponentValidationServiceMock.Verify(
+            service => service.ValidateActiveComponentsAsync(command.Components, CancellationToken.None),
+            Times.Once);
         BundleWritePortMock.VerifyNoOtherCalls();
         RegistrationServiceMock.VerifyNoOtherCalls();
     }
