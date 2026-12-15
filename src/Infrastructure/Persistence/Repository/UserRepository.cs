@@ -1,4 +1,5 @@
-﻿using Amazon.DynamoDBv2;
+﻿using System.Text.Json;
+using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.DataModel;
 using Amazon.DynamoDBv2.Model;
 using CSharpFunctionalExtensions;
@@ -9,6 +10,7 @@ using VibraHeka.Domain.Common.Interfaces.User;
 using VibraHeka.Domain.Entities;
 using VibraHeka.Infrastructure.Exceptions;
 using VibraHeka.Infrastructure.Persistence.DynamoDB.Models;
+using PaginationErrors = VibraHeka.Domain.Users.Errors.UserErrors;
 
 namespace VibraHeka.Infrastructure.Persistence.Repository;
 
@@ -73,6 +75,72 @@ public class UserRepository(IDynamoDBContext context, IAmazonDynamoDB client, IL
         return GetAll(cancellationToken)
             .Map(models => models.Select(m => m.ToDomain()))
             .MapError(_ => UserErrors.UnexpectedError);
+    }
+
+    /// <summary>
+    /// Scans a single bounded page and translates the DynamoDB key to an internal cursor.
+    /// </summary>
+    /// <param name="limit">The maximum number of users to scan in this page.</param>
+    /// <param name="continuationKey">The internal serialized scan cursor, if continuing.</param>
+    /// <param name="cancellationToken">A token that cancels the scan.</param>
+    /// <returns>The user page or a coded persistence/domain error.</returns>
+    public async Task<Result<UserPage>> GetPageAsync(
+        int limit,
+        string? continuationKey,
+        CancellationToken cancellationToken)
+    {
+        Dictionary<string, AttributeValue>? exclusiveStartKey = null;
+        if (continuationKey is not null)
+        {
+            try
+            {
+                Dictionary<string, string>? cursor =
+                    JsonSerializer.Deserialize<Dictionary<string, string>>(continuationKey);
+                if (cursor is null
+                    || cursor.Count != 1
+                    || !cursor.TryGetValue(nameof(UserDBModel.Id), out string? id)
+                    || string.IsNullOrWhiteSpace(id))
+                {
+                    return Result.Failure<UserPage>(PaginationErrors.InvalidContinuationToken);
+                }
+
+                exclusiveStartKey = new Dictionary<string, AttributeValue>
+                {
+                    [nameof(UserDBModel.Id)] = new() { S = id }
+                };
+            }
+            catch (JsonException)
+            {
+                return Result.Failure<UserPage>(PaginationErrors.InvalidContinuationToken);
+            }
+        }
+
+        Result<DynamoScanPage<UserDBModel>> pageResult =
+            await ScanPageAsync(limit, exclusiveStartKey, cancellationToken);
+        if (pageResult.IsFailure)
+        {
+            return Result.Failure<UserPage>(UserErrors.UnexpectedError);
+        }
+
+        DynamoScanPage<UserDBModel> page = pageResult.Value;
+        string? nextKey = null;
+        if (page.LastEvaluatedKey is not null)
+        {
+            if (page.LastEvaluatedKey.Count != 1
+                || !page.LastEvaluatedKey.TryGetValue(nameof(UserDBModel.Id), out AttributeValue? idValue)
+                || idValue is null
+                || string.IsNullOrWhiteSpace(idValue.S))
+            {
+                return Result.Failure<UserPage>(UserErrors.UnexpectedError);
+            }
+
+            nextKey = JsonSerializer.Serialize(
+                new Dictionary<string, string> { [nameof(UserDBModel.Id)] = idValue.S });
+        }
+
+        return Result.Success(new UserPage(
+            page.Items.Select(model => model.ToDomain()).ToList(),
+            nextKey));
     }
 
     /// <summary>

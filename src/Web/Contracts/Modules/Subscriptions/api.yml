@@ -134,5 +134,75 @@ paths:
           description: Unauthorized
         403:
           description: Forbidden
-      
-  
+  /admin/users/{userId}/subscription:
+    patch:
+      tags:
+        - Subscriptions
+      operationId: AdminUpdateUserSubscription
+      summary: Update a user's subscription
+      description: >-
+        Updates the end date, subscription status, and order status on the existing subscription record.
+        For each field, omission or null leaves the stored value unchanged; null does not clear a value.
+        Does not synchronize changes with Stripe.
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          description: The ID of the user whose subscription is being updated.
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './Components/Requests/AdminUpdateUserSubscriptionRequest.yml'
+      responses:
+        '204':
+          description: Subscription updated successfully.
+        '400':
+          description: The subscription update request is invalid or could not be persisted.
+          content:
+            application/json:
+              schema:
+                $ref: '../Common/Response/BadRequestResponse.yml'
+        '401':
+          description: Unauthorized.
+        '403':
+          description: Forbidden. Administrator access is required.
+        '404':
+          description: The user has no subscription record.
+    get:
+      tags:
+        - Subscriptions
+      operationId: AdminGetUserSubscription
+      summary: Get a user's subscription details
+      description: Retrieves only the start date, end date, and subscription/order statuses for administrative inspection.
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          description: The ID of the user whose subscription is being inspected.
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Subscription details retrieved successfully.
+          content:
+            application/json:
+              schema:
+                $ref: './Components/Responses/AdminUserSubscriptionResponse.yml'
+        '400':
+          description: The subscription details could not be retrieved.
+          content:
+            application/json:
+              schema:
+                $ref: '../Common/Response/BadRequestResponse.yml'
+        '401':
+          description: Unauthorized.
+        '403':
+          description: Forbidden. Administrator access is required.
+        '404':
+          description: The user has no subscription record.

@@ -136,3 +136,62 @@ paths:
           description: Unauthorized
         403:
           description: Forbidden
+  /admin/users:
+    get:
+      tags:
+        - AdminUsers
+      operationId: AdminGetAllUsers
+      summary: Get a paginated list of users
+      description: >-
+        Retrieves all users across roles and subscription states without filtering.
+        Pages continue a DynamoDB scan and are not a stable snapshot when records change concurrently.
+        Cursors expire after 60 minutes and may become unreadable if an instance is replaced or restarted
+        without retaining its key ring, or if requests reach instances with different key rings. A restart
+        does not necessarily invalidate cursors when the key ring is retained.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Number of users requested per page; defaults to 50.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: continuationToken
+          in: query
+          required: false
+          description: Opaque protected cursor returned by the previous page; restart from the first page if rejected.
+          schema:
+            type: string
+        - name: search
+          in: query
+          required: false
+          description: Optional case-insensitive omnisearch term matching firstName, middleName, lastName, or email. When omitted or blank, returns standard paginated users.
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        200:
+          description: A page of minimal user details and an optional continuation token.
+          content:
+            application/json:
+              schema:
+                $ref: './Components/Models/AdminUserPageResponse.yml'
+        '400':
+          description: >-
+            Invalid limits return US-019. Invalid, expired, malformed, or undecryptable cursors return
+            HTTP 400 with errorCode US-020; the cursor value is never included in the response.
+          content:
+            application/json:
+              schema:
+                $ref: '../Common/Response/BadRequestResponse.yml'
+              examples:
+                invalidContinuationToken:
+                  summary: The cursor is invalid, expired, or cannot be decrypted by this instance
+                  value:
+                    errorCode: US-020
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden

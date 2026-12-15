@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 using VibraHeka.Domain.Common.Enums;
 using VibraHeka.Domain.Common.Interfaces.Subscription;
 using VibraHeka.Domain.Entities;
-using VibraHeka.Domain.Exceptions;
+using VibraHeka.Domain.Subscriptions.Errors;
 using VibraHeka.Infrastructure.Entities;
 using VibraHeka.Infrastructure.Exceptions;
 using VibraHeka.Infrastructure.Mappers;

@@ -4,7 +4,7 @@ using VibraHeka.Domain.Common.Interfaces;
 using VibraHeka.Domain.Common.Interfaces.Payments;
 using VibraHeka.Domain.Common.Interfaces.Subscription;
 using VibraHeka.Domain.Entities;
-using VibraHeka.Domain.Exceptions;
+using VibraHeka.Domain.Subscriptions.Errors;
 
 namespace VibraHeka.Application.Subscriptions.Commands.AddSubscription;
 

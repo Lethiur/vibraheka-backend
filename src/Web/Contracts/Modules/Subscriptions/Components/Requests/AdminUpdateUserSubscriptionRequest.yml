@@ -1,0 +1,20 @@
+type: object
+title: AdminUpdateUserSubscriptionRequest
+description: >-
+  Fields an administrator may change on a user's existing subscription. For each field,
+  omission or null leaves the stored value unchanged; null does not clear dates or statuses.
+additionalProperties: false
+properties:
+  endDate:
+    type: string
+    format: date-time
+    nullable: true
+    description: Replacement end date; omission or null leaves the stored date unchanged.
+  subscriptionStatus:
+    nullable: true
+    description: Replacement subscription status; omission or null leaves the stored status unchanged.
+    $ref: "../Enums/SubscriptionStatus.yml#/components/schemas/SubscriptionStatus"
+  orderStatus:
+    nullable: true
+    description: Replacement order status; omission or null leaves the stored status unchanged.
+    $ref: "../Enums/OrderStatus.yml#/components/schemas/OrderStatus"
