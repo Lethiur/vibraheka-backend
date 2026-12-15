@@ -100,12 +100,12 @@ public sealed class AdminGetAllUsersTest : GenericAdminGetAllUsersAcceptanceTest
             }
         }
 
-        // Then: each seeded record is present with exactly the four documented selector fields.
+        // Then: each seeded record is present with the documented selector fields including nullable subscriptionStatus.
         string[] foundUserIds = actualUsersById.Keys.ToArray();
         Assert.That(actualUsersById.Count, Is.EqualTo(expectedUsersById.Count),
             $"Expected to find seeded users '{string.Join(", ", expectedUsersById.Keys)}' but found '{string.Join(", ", foundUserIds)}'");
 
-        string[] expectedPropertyNames = ["id", "firstName", "lastName", "email"];
+        string[] expectedPropertyNames = ["id", "firstName", "lastName", "email", "subscriptionStatus"];
         foreach (UserEntity expected in expectedUsers)
         {
             JsonElement actual = actualUsersById[expected.Id];
@@ -123,6 +123,8 @@ public sealed class AdminGetAllUsersTest : GenericAdminGetAllUsersAcceptanceTest
                 $"Expected first name '{expected.FirstName}' but got '{actual.GetProperty("firstName").GetString()}'");
             Assert.That(actual.GetProperty("lastName").GetString(), Is.EqualTo(expected.LastName),
                 $"Expected last name '{expected.LastName}' but got '{actual.GetProperty("lastName").GetString()}'");
+            Assert.That(actual.GetProperty("subscriptionStatus").ValueKind, Is.EqualTo(JsonValueKind.Null),
+                $"Expected null subscriptionStatus for user '{expected.Id}' without a subscription");
         }
     }
 

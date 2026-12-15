@@ -20,3 +20,14 @@ properties:
   lastName:
     type: string
     description: The last name of the user
+  subscriptionStatus:
+    type: string
+    nullable: true
+    description: Current subscription status for the user, or null when the user has no subscription
+    enum:
+      - created
+      - active
+      - toBeCancelled
+      - cancelled
+      - inactive
+      - trailing

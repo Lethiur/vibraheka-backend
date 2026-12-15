@@ -11,4 +11,4 @@ public sealed record AdminGetUserSelectorsQuery(
     int Limit,
     string? ContinuationToken,
     bool HasInvalidLimit = false)
-    : IRequest<Result<UserPage>>, IRequireAdmin;
+    : IRequest<Result<AdminUserPage>>, IRequireAdmin;

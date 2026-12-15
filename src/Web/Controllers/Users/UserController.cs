@@ -115,7 +115,7 @@ public class UserController(
         CancellationToken cancellationToken = default)
     {
         // Route query binding and cursor validation through MediatR so admin authorization runs first.
-        Result<UserPage> result = await mediator.Send(
+        Result<AdminUserPage> result = await mediator.Send(
             new AdminGetUserSelectorsQuery(limit ?? 50, continuationToken, !ModelState.IsValid),
             cancellationToken);
         if (result.IsFailure)
@@ -123,7 +123,7 @@ public class UserController(
             return new BadRequestObjectResult(new BadRequestResponse { ErrorCode = result.Error });
         }
 
-        UserPage page = result.Value;
+        AdminUserPage page = result.Value;
         AdminUserPageResponse response = new()
         {
             Items = page.Items.Select(mapper.ToAdminUserSelectorDTO).ToList(),
