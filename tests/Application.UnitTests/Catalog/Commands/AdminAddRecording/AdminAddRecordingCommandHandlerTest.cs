@@ -1,10 +1,13 @@
 using System.ComponentModel;
 using CSharpFunctionalExtensions;
+using MediatR;
 using Moq;
+using NMoneys;
 using NUnit.Framework;
 using VibraHeka.Application.Catalog.Commands.AdminAddRecording;
 using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Domain.Catalog.Entities;
+using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
 
 namespace VibraHeka.Application.UnitTests.Catalog.Commands.AdminAddRecording;
@@ -13,199 +16,170 @@ namespace VibraHeka.Application.UnitTests.Catalog.Commands.AdminAddRecording;
 [NUnit.Framework.Category("Unit")]
 public sealed class AdminAddRecordingCommandHandlerTest : GenericAdminAddRecordingTest
 {
-    #region Happy Path Tests
-
     [Test]
-    [DisplayName("Should return success with RecordingId and UploadUrl when registry save and storage URL generation succeed")]
-    public async Task ShouldReturnSuccessWithRecordingIdAndUploadUrlWhenBothPortsSucceed()
+    [DisplayName("Should register recording atomically before generating its upload URL")]
+    public async Task ShouldRegisterRecordingBeforeGeneratingUploadUrl()
     {
-        // Given: a valid command, registry save succeeds and storage returns a pre-signed URL
+        // Given: recording registration succeeds and storage returns a pre-signed URL.
         AdminAddRecordingCommand command = BuildValidCommand();
         string expectedUploadUrl = "https://bucket.s3.amazonaws.com/recordings/id/file.mp4?X-Amz-Signature=abc";
+        RecordingEntity? capturedRecording = null;
+        SellableItemRegistrationRequest? capturedRequest = null;
 
-        RegistryPortMock
-            .Setup(x => x.SaveRecording(It.IsAny<RecordingEntity>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success("saved"));
-
+        RecordingWritePortMock
+            .Setup(port => port.CreateRecording(It.IsAny<RecordingEntity>()))
+            .Callback<RecordingEntity>(recording => capturedRecording = recording)
+            .Returns(RecordingWriteOperationMock.Object);
+        RegistrationServiceMock
+            .Setup(service => service.RegisterAsync(
+                It.IsAny<SellableItemRegistrationRequest>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<SellableItemRegistrationRequest, CancellationToken>((request, _) => capturedRequest = request)
+            .ReturnsAsync(Result.Success(Unit.Value));
         StoragePortMock
-            .Setup(x => x.GetUploadUrlAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(port => port.GetUploadUrlAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(expectedUploadUrl));
 
-        // When: the handler processes the command
+        // When: the handler processes the command.
         Result<AddRecordingResult> result = await Handler.Handle(command, CancellationToken.None);
 
-        // Then: result is success with a non-empty RecordingId and the expected UploadUrl
+        // Then: the entity, sellable and price are registered together before the upload URL is returned.
         Assert.That(result.IsSuccess, Is.True,
-            $"Expected success but got failure with error: '{(result.IsSuccess ? "N/A" : result.Error)}'");
+            $"Expected success but got failure with error '{(result.IsSuccess ? "N/A" : result.Error)}'");
         Assert.That(result.Value.RecordingId, Is.Not.Null.And.Not.Empty,
-            $"Expected a non-empty RecordingId but got: '{result.Value.RecordingId}'");
+            $"Expected a recording ID but got '{result.Value.RecordingId}'");
         Assert.That(result.Value.UploadUrl, Is.EqualTo(expectedUploadUrl),
-            $"Expected UploadUrl '{expectedUploadUrl}' but got '{result.Value.UploadUrl}'");
+            $"Expected URL '{expectedUploadUrl}' but got '{result.Value.UploadUrl}'");
+        Assert.That(capturedRecording, Is.Not.Null, "Expected the recording write operation to receive the entity");
+        Assert.That(capturedRequest, Is.Not.Null, "Expected the common registration service to receive a request");
+        Assert.That(capturedRequest!.GatewayProduct, Is.SameAs(capturedRecording));
+        Assert.That(capturedRequest.ReferenceId, Is.EqualTo(result.Value.RecordingId));
+        Assert.That(capturedRequest.Type, Is.EqualTo(SellableItemType.Product));
+        Assert.That(capturedRequest.Kind, Is.EqualTo(PriceKind.OneTime));
+        Assert.That(capturedRequest.Price, Is.EqualTo(new Money(command.Price, command.CurrencyCode)));
+        Assert.That(capturedRequest.Interval, Is.Null);
+        Assert.That(capturedRequest.AdditionalWriteOperations, Has.Count.EqualTo(1));
+        Assert.That(capturedRequest.AdditionalWriteOperations, Contains.Item(RecordingWriteOperationMock.Object));
 
-        RegistryPortMock.Verify(
-            x => x.SaveRecording(
-                It.Is<RecordingEntity>(e =>
-                    e.Name == command.Name &&
-                    e.Description == command.Description &&
-                    e.RecordingType == command.Type &&
-                    !string.IsNullOrEmpty(e.RecordingID)),
-                It.Is<CancellationToken>(ct => ct == CancellationToken.None)),
-            Times.Once,
-            "Expected SaveRecording to be called once with an entity matching the command");
-
-        Guid a;
+        RecordingWritePortMock.Verify(
+            port => port.CreateRecording(
+                It.Is<RecordingEntity>(recording =>
+                    recording.RecordingID == result.Value.RecordingId &&
+                    recording.Name == command.Name &&
+                    recording.Description == command.Description &&
+                    recording.RecordingType == command.Type &&
+                    recording.Tier == command.Tier &&
+                    recording.IsActive)),
+            Times.Once);
+        RegistrationServiceMock.Verify(
+            service => service.RegisterAsync(
+                It.Is<SellableItemRegistrationRequest>(request =>
+                    request.GatewayProduct.ID == result.Value.RecordingId &&
+                    request.ReferenceId == result.Value.RecordingId &&
+                    request.Kind == PriceKind.OneTime &&
+                    request.AdditionalWriteOperations != null &&
+                    request.AdditionalWriteOperations.Contains(RecordingWriteOperationMock.Object)),
+                It.Is<CancellationToken>(token => token == CancellationToken.None)),
+            Times.Once);
         StoragePortMock.Verify(
-            x => x.GetUploadUrlAsync(
-                It.Is<string>(key => Guid.TryParse(key, out a)), // Assuming the storage key is a GUID or contains a GUID
-                It.Is<CancellationToken>(ct => ct == CancellationToken.None)),
-            Times.Once,
-            "Expected GetUploadUrlAsync to be called once with the storage key containing the FileName");
+            port => port.GetUploadUrlAsync(
+                It.Is<string>(key => key == result.Value.RecordingId),
+                It.Is<CancellationToken>(token => token == CancellationToken.None)),
+            Times.Once);
 
-        RegistryPortMock.VerifyNoOtherCalls();
+        RecordingWritePortMock.VerifyNoOtherCalls();
+        RegistrationServiceMock.VerifyNoOtherCalls();
         StoragePortMock.VerifyNoOtherCalls();
+        RecordingWriteOperationMock.VerifyNoOtherCalls();
     }
 
-    #endregion
-
-    #region Railway Pattern — Registry Failure
-
     [Test]
-    [DisplayName("Should return failure and not call StoragePort when RegistryPort save fails")]
-    public async Task ShouldReturnFailureAndNotCallStoragePortWhenRegistrySaveFails()
+    [DisplayName("Should not generate an upload URL when atomic recording registration fails")]
+    public async Task ShouldNotGenerateUploadUrlWhenRegistrationFails()
     {
-        // Given: a valid command but the registry fails to persist
+        // Given: the common registration transaction fails.
         AdminAddRecordingCommand command = BuildValidCommand();
-        string registryError = RecordingErrors.UploadFailed;
+        string expectedError = CatalogErrors.FailedToCreateProduct;
+        RegistrationServiceMock
+            .Setup(service => service.RegisterAsync(
+                It.IsAny<SellableItemRegistrationRequest>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<Unit>(expectedError));
 
-        RegistryPortMock
-            .Setup(x => x.SaveRecording(It.IsAny<RecordingEntity>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<string>(registryError));
-
-        // When: the handler processes the command
+        // When: the handler processes the command.
         Result<AddRecordingResult> result = await Handler.Handle(command, CancellationToken.None);
 
-        // Then: result is failure with the registry error and StoragePort is never called (railway short-circuit)
+        // Then: the registration error is returned and no URL is requested.
         Assert.That(result.IsFailure, Is.True,
-            "Expected failure when RegistryPort save fails but got success");
-        Assert.That(result.Error, Is.EqualTo(registryError),
-            $"Expected error '{registryError}' but got '{result.Error}'");
-
-        RegistryPortMock.Verify(
-            x => x.SaveRecording(
-                It.Is<RecordingEntity>(e => e.Name == command.Name),
-                It.Is<CancellationToken>(ct => ct == CancellationToken.None)),
-            Times.Once,
-            "Expected SaveRecording to be called once even on failure");
-
+            $"Expected failure but got success with recording ID '{(result.IsSuccess ? result.Value.RecordingId : "N/A")}'");
+        Assert.That(result.Error, Is.EqualTo(expectedError),
+            $"Expected error '{expectedError}' but got '{result.Error}'");
+        RegistrationServiceMock.Verify(
+            service => service.RegisterAsync(
+                It.Is<SellableItemRegistrationRequest>(request =>
+                    request.Type == SellableItemType.Product &&
+                    request.AdditionalWriteOperations != null &&
+                    request.AdditionalWriteOperations.Contains(RecordingWriteOperationMock.Object)),
+                It.Is<CancellationToken>(token => token == CancellationToken.None)),
+            Times.Once);
         StoragePortMock.Verify(
-            x => x.GetUploadUrlAsync(
-                It.Is<string>(_ => true),
-                It.Is<CancellationToken>(ct => ct == CancellationToken.None)),
-            Times.Never,
-            "Expected GetUploadUrlAsync to never be called when RegistryPort save fails (railway pattern)");
+            port => port.GetUploadUrlAsync(
+                It.Is<string>(key => !string.IsNullOrWhiteSpace(key)),
+                It.Is<CancellationToken>(token => token == CancellationToken.None)),
+            Times.Never);
 
-        RegistryPortMock.VerifyNoOtherCalls();
+        RecordingWritePortMock.Verify(
+            port => port.CreateRecording(It.Is<RecordingEntity>(recording => recording.Name == command.Name)),
+            Times.Once);
+        RecordingWritePortMock.VerifyNoOtherCalls();
+        RegistrationServiceMock.VerifyNoOtherCalls();
         StoragePortMock.VerifyNoOtherCalls();
+        RecordingWriteOperationMock.VerifyNoOtherCalls();
     }
 
-    #endregion
-
-    #region Railway Pattern — Storage Failure
-
     [Test]
-    [DisplayName("Should return failure when RegistryPort save succeeds but StoragePort URL generation fails")]
-    public async Task ShouldReturnFailureWhenRegistrySaveSuceedsButStorageUrlGenerationFails()
+    [DisplayName("Should return upload URL error after atomic recording registration succeeds")]
+    public async Task ShouldReturnFailureWhenUploadUrlGenerationFails()
     {
-        // Given: registry save succeeds but storage URL generation fails
+        // Given: registration succeeds but storage cannot produce an upload URL.
         AdminAddRecordingCommand command = BuildValidCommand();
-        string storageError = RecordingErrors.UrlGenerationFailed;
-
-        RegistryPortMock
-            .Setup(x => x.SaveRecording(It.IsAny<RecordingEntity>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success("saved"));
-
+        string expectedError = RecordingErrors.UrlGenerationFailed;
+        RegistrationServiceMock
+            .Setup(service => service.RegisterAsync(
+                It.IsAny<SellableItemRegistrationRequest>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(Unit.Value));
         StoragePortMock
-            .Setup(x => x.GetUploadUrlAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<string>(storageError));
+            .Setup(port => port.GetUploadUrlAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<string>(expectedError));
 
-        // When: the handler processes the command
+        // When: the handler processes the command.
         Result<AddRecordingResult> result = await Handler.Handle(command, CancellationToken.None);
 
-        // Then: result is failure with the storage error
+        // Then: the upload error is returned after registration completes.
         Assert.That(result.IsFailure, Is.True,
-            "Expected failure when StoragePort URL generation fails but got success");
-        Assert.That(result.Error, Is.EqualTo(storageError),
-            $"Expected error '{storageError}' but got '{result.Error}'");
-
-        RegistryPortMock.Verify(
-            x => x.SaveRecording(
-                It.Is<RecordingEntity>(e => e.Name == command.Name),
-                It.Is<CancellationToken>(ct => ct == CancellationToken.None)),
-            Times.Once,
-            "Expected SaveRecording to be called once");
-
-        Guid a;
+            $"Expected failure but got success with URL '{(result.IsSuccess ? result.Value.UploadUrl : "N/A")}'");
+        Assert.That(result.Error, Is.EqualTo(expectedError),
+            $"Expected error '{expectedError}' but got '{result.Error}'");
+        RegistrationServiceMock.Verify(
+            service => service.RegisterAsync(
+                It.Is<SellableItemRegistrationRequest>(request =>
+                    request.Kind == PriceKind.OneTime &&
+                    request.Type == SellableItemType.Product),
+                It.Is<CancellationToken>(token => token == CancellationToken.None)),
+            Times.Once);
         StoragePortMock.Verify(
-            x => x.GetUploadUrlAsync(
-                It.Is<string>(key => Guid.TryParse(key, out a)), // Assuming the storage key is a GUID or contains a GUID
-                It.Is<CancellationToken>(ct => ct == CancellationToken.None)),
-            Times.Once,
-            "Expected GetUploadUrlAsync to be called once even when it fails");
+            port => port.GetUploadUrlAsync(
+                It.Is<string>(key => !string.IsNullOrWhiteSpace(key)),
+                It.Is<CancellationToken>(token => token == CancellationToken.None)),
+            Times.Once);
 
-        RegistryPortMock.VerifyNoOtherCalls();
+        RecordingWritePortMock.Verify(
+            port => port.CreateRecording(It.Is<RecordingEntity>(recording => recording.Name == command.Name)),
+            Times.Once);
+        RecordingWritePortMock.VerifyNoOtherCalls();
+        RegistrationServiceMock.VerifyNoOtherCalls();
         StoragePortMock.VerifyNoOtherCalls();
+        RecordingWriteOperationMock.VerifyNoOtherCalls();
     }
-
-    #endregion
-
-    #region Entity Construction Tests
-
-    [Test]
-    [DisplayName("Should set StorageKey using recordings prefix, generated ID, and FileName")]
-    public async Task ShouldSetStorageKeyWithCorrectPrefixIdAndFileName()
-    {
-        // Given: a valid command
-        AdminAddRecordingCommand command = BuildValidCommand();
-        RecordingEntity? capturedEntity = null;
-
-        RegistryPortMock
-            .Setup(x => x.SaveRecording(It.IsAny<RecordingEntity>(), It.IsAny<CancellationToken>()))
-            .Callback<RecordingEntity, CancellationToken>((e, _) => capturedEntity = e)
-            .ReturnsAsync(Result.Success("saved"));
-
-        StoragePortMock
-            .Setup(x => x.GetUploadUrlAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success("https://presigned-url.example.com/upload"));
-
-        // When: the handler processes the command
-        Result<AddRecordingResult> result = await Handler.Handle(command, CancellationToken.None);
-
-        // Then: the entity StorageKey follows the pattern "recordings/{id}/{fileName}"
-        Assert.That(result.IsSuccess, Is.True,
-            $"Expected success but got failure with error: '{(result.IsSuccess ? "N/A" : result.Error)}'");
-        Assert.That(capturedEntity, Is.Not.Null,
-            "Expected the entity to have been captured by the SaveRecording callback");
-
-        RegistryPortMock.Verify(
-            x => x.SaveRecording(
-                It.Is<RecordingEntity>(e => e.Name == command.Name),
-                It.Is<CancellationToken>(ct => ct == CancellationToken.None)),
-            Times.Once,
-            "Expected SaveRecording to be called once with the correct entity");
-
-        StoragePortMock.Verify(
-            x => x.GetUploadUrlAsync(
-                It.Is<string>(key => key == capturedEntity.RecordingID),
-                It.Is<CancellationToken>(ct => ct == CancellationToken.None)),
-            Times.Once,
-            "Expected GetUploadUrlAsync to be called once with the captured storage key");
-
-        RegistryPortMock.VerifyNoOtherCalls();
-        StoragePortMock.VerifyNoOtherCalls();
-    }
-
-    #endregion
 }
-
-
-

@@ -98,17 +98,17 @@ public class CreateOrderCommandHandler(
             return Result.Failure<OrderCheckoutModel>(CommerceErrors.InvalidOrderLines);
         }
 
-        string[] componentReferences = bundleLines
+        string[] componentReferenceIds = bundleLines
             .SelectMany(bundleLine => bundleLine.Bundle.Items)
             .Select(item => item.ReferenceID)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
-        Dictionary<string, SellableItemEntity> sellablesByReference = [];
-        if (componentReferences.Length > 0)
+        Dictionary<string, SellableItemEntity> sellablesByReference = new(StringComparer.Ordinal);
+        if (componentReferenceIds.Length > 0)
         {
             Result<IReadOnlyCollection<SellableItemEntity>> componentsResult =
-                await sellableItemPort.GetSellableItemsByReferencesAsync(componentReferences, cancellationToken);
+                await sellableItemPort.GetSellableItemsByReferencesAsync(componentReferenceIds, cancellationToken);
             if (componentsResult.IsFailure)
             {
                 return Result.Failure<OrderCheckoutModel>(CommerceErrors.FailedToOperateWithOrderLines);

@@ -6,4 +6,5 @@ namespace VibraHeka.Application.Catalog.Ports.Out;
 public interface ISubscriptionPlanWritePort
 {
     ITransactionalWriteOperation CreateSubscriptionPlan(SubscriptionPlanEntity subscriptionPlan);
+    ITransactionalWriteOperation UpdateSubscriptionPlan(SubscriptionPlanEntity subscriptionPlan);
 }

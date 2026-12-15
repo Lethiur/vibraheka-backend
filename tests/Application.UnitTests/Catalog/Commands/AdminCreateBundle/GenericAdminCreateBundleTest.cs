@@ -8,18 +8,18 @@ using VibraHeka.Application.Catalog.Commands.AdminCreateBundle;
 using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Application.Catalog.Ports.Out;
 using VibraHeka.Application.Catalog.Services;
+using VibraHeka.Application.Catalog.UseCases;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;
-using VibraHeka.Domain.Catalog.Ports.Out;
 using VibraHeka.Domain.Common.Interfaces;
 
 namespace VibraHeka.Application.UnitTests.Catalog.Commands.AdminCreateBundle;
 
 public abstract class GenericAdminCreateBundleTest
 {
-    protected Mock<ISellableItemPort> SellableItemPortMock = default!;
+    protected Mock<IBundleComponentValidationService> BundleComponentValidationServiceMock = default!;
     protected Mock<IBundleWritePort> BundleWritePortMock = default!;
-    protected Mock<ISellableItemRegistrationService> RegistrationServiceMock = default!;
+    protected Mock<IRegisterSellableProductUseCase> RegistrationServiceMock = default!;
     protected Mock<ICurrentUserService> CurrentUserServiceMock = default!;
     protected Mock<ITransactionalWriteOperation> BundleWriteOperationMock = default!;
     protected AdminCreateBundleCommandHandler Handler = default!;
@@ -27,9 +27,9 @@ public abstract class GenericAdminCreateBundleTest
     [SetUp]
     public virtual void SetUp()
     {
-        SellableItemPortMock = new Mock<ISellableItemPort>();
+        BundleComponentValidationServiceMock = new Mock<IBundleComponentValidationService>();
         BundleWritePortMock = new Mock<IBundleWritePort>();
-        RegistrationServiceMock = new Mock<ISellableItemRegistrationService>();
+        RegistrationServiceMock = new Mock<IRegisterSellableProductUseCase>();
         CurrentUserServiceMock = new Mock<ICurrentUserService>();
         BundleWriteOperationMock = new Mock<ITransactionalWriteOperation>();
 
@@ -39,7 +39,7 @@ public abstract class GenericAdminCreateBundleTest
             .Returns(BundleWriteOperationMock.Object);
 
         Handler = new AdminCreateBundleCommandHandler(
-            SellableItemPortMock.Object,
+            BundleComponentValidationServiceMock.Object,
             BundleWritePortMock.Object,
             RegistrationServiceMock.Object,
             CurrentUserServiceMock.Object);
@@ -49,39 +49,24 @@ public abstract class GenericAdminCreateBundleTest
     {
         return new AdminCreateBundleCommand(
             "Starter bundle",
+            "Starter bundle description",
             24.50m,
             CurrencyIsoCode.EUR,
             [
-                new CreateBundleComponentCommand(
+                new BundleComponentInput(
                     "recording-001", ProductType.DigitalRecording, 2),
-                new CreateBundleComponentCommand(
+                new BundleComponentInput(
                     "event-001", ProductType.Event, 1)
             ]);
     }
 
     protected void ConfigureSuccessfulPersistence()
     {
-        SellableItemPortMock
-            .Setup(port => port.GetSellableItemsByReferencesAsync(
-                It.IsAny<IReadOnlyCollection<string>>(),
+        BundleComponentValidationServiceMock
+            .Setup(service => service.ValidateActiveComponentsAsync(
+                It.IsAny<IReadOnlyCollection<BundleComponentInput>>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<IReadOnlyCollection<SellableItemEntity>>(
-            [
-                new SellableItemEntity
-                {
-                    SellableItemID = "sellable-recording-001",
-                    ReferenceID = "recording-001",
-                    Name = "Recording 001",
-                    IsActive = true
-                },
-                new SellableItemEntity
-                {
-                    SellableItemID = "sellable-event-001",
-                    ReferenceID = "event-001",
-                    Name = "Event 001",
-                    IsActive = true
-                }
-            ]));
+            .ReturnsAsync(Result.Success(Unit.Value));
 
         RegistrationServiceMock
             .Setup(service => service.RegisterAsync(

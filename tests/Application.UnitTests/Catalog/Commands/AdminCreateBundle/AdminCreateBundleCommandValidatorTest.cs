@@ -2,6 +2,7 @@ using FluentValidation.Results;
 using NMoneys;
 using NUnit.Framework;
 using VibraHeka.Application.Catalog.Commands.AdminCreateBundle;
+using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Domain.Catalog.Enums;
 using VibraHeka.Domain.Catalog.Errors;
 using DisplayNameAttribute = System.ComponentModel.DisplayNameAttribute;
@@ -27,9 +28,10 @@ public sealed class AdminCreateBundleCommandValidatorTest
         // Given: a complete bundle command.
         AdminCreateBundleCommand command = new(
             "Starter bundle",
+            "Starter bundle description",
             10m,
             CurrencyIsoCode.EUR,
-            [new CreateBundleComponentCommand("reference-001", ProductType.Event, 2)]);
+            [new BundleComponentInput("reference-001", ProductType.Event, 2)]);
 
         // When: the validator runs.
         ValidationResult result = Validator.Validate(command);
@@ -43,7 +45,7 @@ public sealed class AdminCreateBundleCommandValidatorTest
     public void ShouldRejectBundleWithoutComponents()
     {
         // Given: a command with an empty component collection.
-        AdminCreateBundleCommand command = new("Empty bundle", 10m, CurrencyIsoCode.EUR, []);
+        AdminCreateBundleCommand command = new("Empty bundle", "Empty bundle description", 10m, CurrencyIsoCode.EUR, []);
 
         // When: the validator runs.
         ValidationResult result = Validator.Validate(command);
@@ -62,9 +64,10 @@ public sealed class AdminCreateBundleCommandValidatorTest
         // Given: a component missing its reference and quantity.
         AdminCreateBundleCommand command = new(
             "Invalid bundle",
+            "Invalid bundle description",
             10m,
             CurrencyIsoCode.EUR,
-            [new CreateBundleComponentCommand("", ProductType.Event, 0)]);
+            [new BundleComponentInput("", ProductType.Event, 0)]);
 
         // When: the validator runs.
         ValidationResult result = Validator.Validate(command);
@@ -82,9 +85,10 @@ public sealed class AdminCreateBundleCommandValidatorTest
         // Given: a command with invalid monetary input and otherwise valid components.
         AdminCreateBundleCommand command = new(
             "Invalid price bundle",
+            "Invalid price bundle description",
             -1m,
             CurrencyIsoCode.XXX,
-            [new CreateBundleComponentCommand("reference-001", ProductType.Event, 1)]);
+            [new BundleComponentInput("reference-001", ProductType.Event, 1)]);
 
         // When: the validator runs.
         ValidationResult result = Validator.Validate(command);
@@ -104,9 +108,10 @@ public sealed class AdminCreateBundleCommandValidatorTest
         // Given: a complete command whose name exceeds the API contract.
         AdminCreateBundleCommand command = new(
             new string('x', 201),
+            "Valid bundle description",
             1m,
             CurrencyIsoCode.EUR,
-            [new CreateBundleComponentCommand("reference-001", ProductType.Event, 1)]);
+            [new BundleComponentInput("reference-001", ProductType.Event, 1)]);
 
         // When: the validator runs.
         ValidationResult result = Validator.Validate(command);
@@ -123,9 +128,10 @@ public sealed class AdminCreateBundleCommandValidatorTest
     {
         AdminCreateBundleCommand command = new(
             "",
+            "Valid bundle description",
             10m,
             CurrencyIsoCode.EUR,
-            [new CreateBundleComponentCommand("reference-001", ProductType.Event, 1)]);
+            [new BundleComponentInput("reference-001", ProductType.Event, 1)]);
 
         ValidationResult result = Validator.Validate(command);
 
@@ -135,14 +141,57 @@ public sealed class AdminCreateBundleCommandValidatorTest
     }
 
     [Test]
+    [DisplayName("Should reject empty, whitespace-only, too-short, or overlong bundle description with CAT-010")]
+    public void ShouldRejectInvalidDescriptionWithInvalidProductDescription()
+    {
+        AdminCreateBundleCommand emptyDescription = new(
+            "Starter bundle",
+            "",
+            10m,
+            CurrencyIsoCode.EUR,
+            [new BundleComponentInput("reference-001", ProductType.Event, 1)]);
+        AdminCreateBundleCommand whitespaceDescription = new(
+            "Starter bundle",
+            "   ",
+            10m,
+            CurrencyIsoCode.EUR,
+            [new BundleComponentInput("reference-001", ProductType.Event, 1)]);
+        AdminCreateBundleCommand shortTrimmedDescription = new(
+            "Starter bundle",
+            "  ab  ",
+            10m,
+            CurrencyIsoCode.EUR,
+            [new BundleComponentInput("reference-001", ProductType.Event, 1)]);
+        AdminCreateBundleCommand longDescription = new(
+            "Starter bundle",
+            new string('d', 2001),
+            10m,
+            CurrencyIsoCode.EUR,
+            [new BundleComponentInput("reference-001", ProductType.Event, 1)]);
+
+        foreach (AdminCreateBundleCommand command in new[]
+        {
+            emptyDescription, whitespaceDescription, shortTrimmedDescription, longDescription
+        })
+        {
+            ValidationResult result = Validator.Validate(command);
+
+            Assert.That(result.IsValid, Is.False);
+            Assert.That(result.Errors.Select(error => error.ErrorMessage),
+                Contains.Item(CatalogErrors.InvalidProductDescription));
+        }
+    }
+
+    [Test]
     [DisplayName("Should reject Therapy, Bundle, and out-of-range ProductType values with CAT-006")]
     public void ShouldRejectUnsupportedProductTypes()
     {
         AdminCreateBundleCommand therapyCommand = new(
             "Therapy bundle",
+            "Therapy bundle description",
             10m,
             CurrencyIsoCode.EUR,
-            [new CreateBundleComponentCommand("therapy-001", ProductType.Therapy, 1)]);
+            [new BundleComponentInput("therapy-001", ProductType.Therapy, 1)]);
 
         ValidationResult therapyResult = Validator.Validate(therapyCommand);
 
@@ -152,9 +201,10 @@ public sealed class AdminCreateBundleCommandValidatorTest
 
         AdminCreateBundleCommand nestedBundleCommand = new(
             "Nested bundle",
+            "Nested bundle description",
             10m,
             CurrencyIsoCode.EUR,
-            [new CreateBundleComponentCommand("bundle-001", ProductType.Bundle, 1)]);
+            [new BundleComponentInput("bundle-001", ProductType.Bundle, 1)]);
 
         ValidationResult nestedBundleResult = Validator.Validate(nestedBundleCommand);
 
@@ -164,9 +214,10 @@ public sealed class AdminCreateBundleCommandValidatorTest
 
         AdminCreateBundleCommand unknownCommand = new(
             "Unknown bundle",
+            "Unknown bundle description",
             10m,
             CurrencyIsoCode.EUR,
-            [new CreateBundleComponentCommand("unknown-001", (ProductType)999, 1)]);
+            [new BundleComponentInput("unknown-001", (ProductType)999, 1)]);
 
         ValidationResult unknownResult = Validator.Validate(unknownCommand);
 
@@ -176,16 +227,37 @@ public sealed class AdminCreateBundleCommandValidatorTest
     }
 
     [Test]
+    [DisplayName("Should allow the same reference ID for different component product types")]
+    public void ShouldAllowReferenceIdCollisionAcrossProductTypes()
+    {
+        AdminCreateBundleCommand command = new(
+            "Typed component bundle",
+            "Typed component bundle description",
+            10m,
+            CurrencyIsoCode.EUR,
+            [
+                new BundleComponentInput("shared-reference", ProductType.DigitalRecording, 1),
+                new BundleComponentInput("shared-reference", ProductType.Event, 1)
+            ]);
+
+        ValidationResult result = Validator.Validate(command);
+
+        Assert.That(result.IsValid, Is.True,
+            $"Expected distinct typed product references to be valid but got '{string.Join(", ", result.Errors.Select(error => error.ErrorMessage))}'");
+    }
+
+    [Test]
     [DisplayName("Should reject duplicate components with the same ReferenceId and ProductType")]
     public void ShouldRejectDuplicateComponents()
     {
         AdminCreateBundleCommand command = new(
             "Duplicate component bundle",
+            "Duplicate component bundle description",
             10m,
             CurrencyIsoCode.EUR,
             [
-                new CreateBundleComponentCommand("recording-001", ProductType.DigitalRecording, 1),
-                new CreateBundleComponentCommand("recording-001", ProductType.DigitalRecording, 2)
+                new BundleComponentInput("recording-001", ProductType.DigitalRecording, 1),
+                new BundleComponentInput("recording-001", ProductType.DigitalRecording, 2)
             ]);
 
         ValidationResult result = Validator.Validate(command);

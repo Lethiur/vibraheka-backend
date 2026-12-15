@@ -1,13 +1,17 @@
 using CSharpFunctionalExtensions;
 using Infrastructure.Persistence.Catalog.Repositories;
 using MediatR;
+using Microsoft.Extensions.Logging;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Errors;
 using VibraHeka.Domain.Catalog.Ports.Out;
 
 namespace Infrastructure.Persistence.Catalog.Adapters;
 
-public class SellableItemAdapter(ISellableItemRepository repository, ISellableItemPriceRepository sellableItemPriceRepository) : ISellableItemPort
+public class SellableItemAdapter(
+    ISellableItemRepository repository,
+    ISellableItemPriceRepository sellableItemPriceRepository,
+    ILogger<SellableItemAdapter> logger) : ISellableItemPort
 {
     public Task<Result<SellableItemEntity>> GetSellableItemByIdAsync(string sellableItemId, CancellationToken cancellationToken)
     {
@@ -23,13 +27,16 @@ public class SellableItemAdapter(ISellableItemRepository repository, ISellableIt
     {
         // An empty request has no items to enrich and must not trigger repository reads.
         cancellationToken.ThrowIfCancellationRequested();
-        if (referenceIDs.Count == 0)
+        string[] distinctReferenceIds = referenceIDs
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        if (distinctReferenceIds.Length == 0)
         {
             return Result.Success<IReadOnlyCollection<SellableItemEntity>>([]);
         }
 
         Result<IReadOnlyCollection<SellableItemEntity>> sellablesResult =
-            await repository.GetByReferenceIdsAsync(referenceIDs, cancellationToken);
+            await repository.GetByReferenceIdsAsync(distinctReferenceIds, cancellationToken);
         if (sellablesResult.IsFailure)
         {
             return sellablesResult;
@@ -37,9 +44,16 @@ public class SellableItemAdapter(ISellableItemRepository repository, ISellableIt
 
         HashSet<string> foundReferences = sellablesResult.Value
             .Select(sellable => sellable.ReferenceID)
-            .ToHashSet();
-        if (referenceIDs.Any(referenceID => !foundReferences.Contains(referenceID)))
+            .ToHashSet(StringComparer.Ordinal);
+        if (distinctReferenceIds.Any(referenceId => !foundReferences.Contains(referenceId)))
         {
+            foreach (string missingReferenceId in distinctReferenceIds.Where(id => !foundReferences.Contains(id)))
+            {
+                logger.LogWarning(
+                    "SellableItem not found for ReferenceId {ReferenceId}",
+                    missingReferenceId);
+            }
+
             return Result.Failure<IReadOnlyCollection<SellableItemEntity>>(
                 CatalogErrors.SellableItemNotFound);
         }

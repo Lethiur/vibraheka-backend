@@ -14,6 +14,7 @@ using Microsoft.Extensions.Hosting;
 using VibraHeka.Application.Abstractions.Transactions;
 using VibraHeka.Application.Catalog.Ports.Out;
 using VibraHeka.Application.Commerce.Ports.Out;
+using VibraHeka.Application.Events.Ports.Out;
 using VibraHeka.Application.Payments.Ports.Out;
 using VibraHeka.Domain.Catalog.Ports.Out;
 using VibraHeka.Domain.Commerce.Ports.Out;
@@ -57,8 +58,11 @@ public static class DependencyInjection
         services.AddSingleton<IOrderLineWritePort, OrderLineWriteAdapter>();
         services.AddSingleton<IPaymentAttemptWritePort, PaymentAttemptWriteAdapter>();
         services.AddSingleton<IRecordingRegistryPort, RecordingsAdapter>();
+        services.AddSingleton<IRecordingWritePort, RecordingWriteAdapter>();
         services.AddSingleton<IEventRepositoryPort, EventAdapter>();
+        services.AddSingleton<IEventWritePort, EventWriteAdapter>();
         services.AddSingleton<ISubscriptionPlanPort, SubscriptionPlanAdapter>();
+        services.AddSingleton<ISubscriptionPlanWritePort, SubscriptionPlanWriteAdapter>();
         services.AddSingleton<IBundleRegistryPort, BundleAdapter>();
         services.AddSingleton<IBundleWritePort, BundleWriteAdapter>();
     }

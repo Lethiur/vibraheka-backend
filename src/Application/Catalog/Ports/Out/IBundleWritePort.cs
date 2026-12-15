@@ -9,4 +9,5 @@ namespace VibraHeka.Application.Catalog.Ports.Out;
 public interface IBundleWritePort
 {
     ITransactionalWriteOperation CreateBundle(BundleEntity bundle);
+    ITransactionalWriteOperation UpdateBundle(BundleEntity bundle);
 }

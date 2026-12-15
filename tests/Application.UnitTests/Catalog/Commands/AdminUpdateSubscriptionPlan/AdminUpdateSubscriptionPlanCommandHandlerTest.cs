@@ -1,244 +1,129 @@
-using System.ComponentModel;
 using CSharpFunctionalExtensions;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Moq;
 using NUnit.Framework;
 using VibraHeka.Application.Catalog.Commands.AdminUpdateSubscriptionPlan;
+using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Application.Catalog.Ports.Out;
+using VibraHeka.Application.Catalog.UseCases;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Errors;
 using VibraHeka.Domain.Catalog.Ports.Out;
 using VibraHeka.Domain.Common.Interfaces;
+using DisplayNameAttribute = System.ComponentModel.DisplayNameAttribute;
 
 namespace VibraHeka.Application.UnitTests.Catalog.Commands.AdminUpdateSubscriptionPlan;
 
 [TestFixture]
-[NUnit.Framework.Category("Unit")]
+[Category("Unit")]
 public sealed class AdminUpdateSubscriptionPlanCommandHandlerTest
 {
-    private Mock<ISubscriptionPlanPort> _planPortMock = default!;
-    private Mock<ISellableItemPort> _sellableItemPortMock = default!;
-    private Mock<IProductUpdateWritePort> _productUpdatePortMock = default!;
-    private Mock<ICurrentUserService> _currentUserMock = default!;
-    private AdminUpdateSubscriptionPlanCommandHandler _handler = default!;
+    private Mock<ISubscriptionPlanPort> SubscriptionPlanPortMock = default!;
+    private Mock<ISubscriptionPlanWritePort> SubscriptionPlanWritePortMock = default!;
+    private Mock<ISyncCatalogProductUpdateUseCase> SyncCatalogProductUpdateUseCaseMock = default!;
+    private Mock<ICurrentUserService> CurrentUserServiceMock = default!;
+    private AdminUpdateSubscriptionPlanCommandHandler Handler = default!;
 
     [SetUp]
     public void SetUp()
     {
-        _planPortMock = new Mock<ISubscriptionPlanPort>();
-        _sellableItemPortMock = new Mock<ISellableItemPort>();
-        _productUpdatePortMock = new Mock<IProductUpdateWritePort>();
-        _currentUserMock = new Mock<ICurrentUserService>();
-        _currentUserMock.Setup(x => x.UserId).Returns("admin-user-1");
+        SubscriptionPlanPortMock = new Mock<ISubscriptionPlanPort>();
+        SubscriptionPlanWritePortMock = new Mock<ISubscriptionPlanWritePort>();
+        SyncCatalogProductUpdateUseCaseMock = new Mock<ISyncCatalogProductUpdateUseCase>();
+        CurrentUserServiceMock = new Mock<ICurrentUserService>();
+        CurrentUserServiceMock.Setup(service => service.UserId).Returns("admin-user-1");
 
-        _handler = new AdminUpdateSubscriptionPlanCommandHandler(
-            _planPortMock.Object,
-            _sellableItemPortMock.Object,
-            _productUpdatePortMock.Object,
-            _currentUserMock.Object,
+        Handler = new AdminUpdateSubscriptionPlanCommandHandler(
+            SubscriptionPlanPortMock.Object,
+            SubscriptionPlanWritePortMock.Object,
+            SyncCatalogProductUpdateUseCaseMock.Object,
+            CurrentUserServiceMock.Object,
             Mock.Of<ILogger<AdminUpdateSubscriptionPlanCommandHandler>>());
     }
 
     [Test]
-    [DisplayName("Should return CAT-007 when subscription plan does not exist")]
-    public async Task ShouldReturnNotFoundWhenPlanDoesNotExist()
+    [DisplayName("Should coordinate the updated subscription plan and catalog product")]
+    public async Task ShouldCoordinateUpdatedSubscriptionPlanAndCatalogProduct()
     {
-        string id = Guid.NewGuid().ToString();
-        _planPortMock
-            .Setup(x => x.GetByIdAsync(id, CancellationToken.None))
+        // Given: an existing plan and a transactional write operation.
+        string planId = Guid.NewGuid().ToString();
+        SubscriptionPlanEntity existing = new()
+        {
+            SubscriptionPlanID = planId,
+            Name = "Basic",
+            Description = "Old description"
+        };
+        Mock<VibraHeka.Application.Abstractions.Transactions.ITransactionalWriteOperation> writeOperationMock = new();
+        SubscriptionPlanPortMock
+            .Setup(port => port.GetByIdAsync(planId, CancellationToken.None))
+            .ReturnsAsync(Result.Success(existing));
+        SubscriptionPlanWritePortMock
+            .Setup(port => port.UpdateSubscriptionPlan(existing))
+            .Returns(writeOperationMock.Object);
+        SyncCatalogProductUpdateUseCaseMock
+            .Setup(service => service.UpdateAsync(
+                It.IsAny<CatalogProductUpdateRequest>(), CancellationToken.None))
+            .ReturnsAsync(Result.Success(Unit.Value));
+
+        // When: the plan is updated.
+        Result<Unit> result = await Handler.Handle(
+            new AdminUpdateSubscriptionPlanCommand(planId, "  Pro  ", "  Pro description  ", true),
+            CancellationToken.None);
+
+        // Then: the plan-specific changes and catalog identity reach the coordinator.
+        Assert.That(result.IsSuccess, Is.True,
+            $"Expected success but got '{(result.IsSuccess ? "N/A" : result.Error)}'");
+        SubscriptionPlanWritePortMock.Verify(port => port.UpdateSubscriptionPlan(
+            It.Is<SubscriptionPlanEntity>(plan =>
+                plan.SubscriptionPlanID == planId &&
+                plan.Name == "Pro" &&
+                plan.Description == "Pro description" &&
+                plan.IncludesFullCatalog &&
+                plan.LastModifiedBy == "admin-user-1")),
+            Times.Once);
+        SyncCatalogProductUpdateUseCaseMock.Verify(service => service.UpdateAsync(
+            It.Is<CatalogProductUpdateRequest>(request =>
+                request.ReferenceId == planId &&
+                request.CurrentProduct.Name == "Basic" &&
+                request.UpdatedProduct.Name == "Pro" &&
+                ReferenceEquals(request.ProductWriteOperation, writeOperationMock.Object) &&
+                request.PersistenceFailureError == CatalogErrors.FailedToUpdateProduct),
+            CancellationToken.None),
+            Times.Once);
+        SubscriptionPlanPortMock.Verify(port => port.GetByIdAsync(planId, CancellationToken.None), Times.Once);
+        CurrentUserServiceMock.VerifyGet(service => service.UserId, Times.Once);
+        SubscriptionPlanPortMock.VerifyNoOtherCalls();
+        SubscriptionPlanWritePortMock.VerifyNoOtherCalls();
+        SyncCatalogProductUpdateUseCaseMock.VerifyNoOtherCalls();
+        CurrentUserServiceMock.VerifyNoOtherCalls();
+        writeOperationMock.VerifyNoOtherCalls();
+    }
+
+    [Test]
+    [DisplayName("Should return not found without coordinating a missing subscription plan")]
+    public async Task ShouldReturnNotFoundWithoutCoordinatingMissingPlan()
+    {
+        // Given: the plan registry cannot find the requested plan.
+        string planId = Guid.NewGuid().ToString();
+        SubscriptionPlanPortMock
+            .Setup(port => port.GetByIdAsync(planId, CancellationToken.None))
             .ReturnsAsync(Result.Failure<SubscriptionPlanEntity>(CatalogErrors.SubscriptionPlanNotFound));
 
-        Result<Unit> result = await _handler.Handle(
-            new AdminUpdateSubscriptionPlanCommand(id, "Plan Pro", "Updated plan description", true),
+        // When: the update is handled.
+        Result<Unit> result = await Handler.Handle(
+            new AdminUpdateSubscriptionPlanCommand(planId, "Pro", "Pro description", true),
             CancellationToken.None);
 
-        Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(CatalogErrors.SubscriptionPlanNotFound));
-    }
-
-    [Test]
-    [DisplayName("Should sync Stripe, update plan, and update SellableItem name when Name changed")]
-    public async Task ShouldUpdateStripePlanAndSellableItemName()
-    {
-        string id = Guid.NewGuid().ToString();
-        _planPortMock
-            .Setup(x => x.GetByIdAsync(id, CancellationToken.None))
-            .ReturnsAsync(Result.Success(new SubscriptionPlanEntity { SubscriptionPlanID = id, Name = "Plan Basic", IncludesFullCatalog = false }));
-
-        _sellableItemPortMock
-            .Setup(x => x.GetSellableItemByReferenceAsync(id, CancellationToken.None))
-            .ReturnsAsync(Result.Success(new SellableItemEntity
-            {
-                SellableItemID = "si-plan-1",
-                ReferenceID = id,
-                ExternalProductID = "prod_plan_123"
-            }));
-
-        _productUpdatePortMock
-            .Setup(x => x.UpdateProductInGatewayAsync("prod_plan_123", "Plan Pro", "Updated plan description", CancellationToken.None))
-            .ReturnsAsync(Result.Success(Unit.Value));
-
-        _planPortMock
-            .Setup(x => x.UpdateSubscriptionPlanAsync(It.IsAny<SubscriptionPlanEntity>(), CancellationToken.None))
-            .ReturnsAsync(Result.Success(Unit.Value));
-
-        _sellableItemPortMock
-            .Setup(x => x.UpdateNameAsync("si-plan-1", "Plan Pro", "admin-user-1", CancellationToken.None))
-            .ReturnsAsync(Result.Success(Unit.Value));
-
-        Result<Unit> result = await _handler.Handle(
-            new AdminUpdateSubscriptionPlanCommand(id, "Plan Pro", "Updated plan description", true),
-            CancellationToken.None);
-
-        Assert.That(result.IsSuccess, Is.True);
-        _planPortMock.Verify(x => x.UpdateSubscriptionPlanAsync(
-            It.Is<SubscriptionPlanEntity>(p =>
-                p.SubscriptionPlanID == id &&
-                p.Name == "Plan Pro" &&
-                p.Description == "Updated plan description" &&
-                p.IncludesFullCatalog &&
-                p.LastModifiedBy == "admin-user-1"),
-            CancellationToken.None), Times.Once);
-        _sellableItemPortMock.Verify(x => x.UpdateNameAsync("si-plan-1", "Plan Pro", "admin-user-1", CancellationToken.None), Times.Once);
-    }
-
-    [Test]
-    [DisplayName("Should not update SellableItem name when Name has not changed")]
-    public async Task ShouldSkipSellableItemNameUpdateWhenNameUnchanged()
-    {
-        string id = Guid.NewGuid().ToString();
-        _planPortMock
-            .Setup(x => x.GetByIdAsync(id, CancellationToken.None))
-            .ReturnsAsync(Result.Success(new SubscriptionPlanEntity { SubscriptionPlanID = id, Name = "Plan Same", IncludesFullCatalog = false }));
-
-        _sellableItemPortMock
-            .Setup(x => x.GetSellableItemByReferenceAsync(id, CancellationToken.None))
-            .ReturnsAsync(Result.Success(new SellableItemEntity
-            {
-                SellableItemID = "si-plan-1",
-                ReferenceID = id,
-                ExternalProductID = "prod_plan_123"
-            }));
-
-        _productUpdatePortMock
-            .Setup(x => x.UpdateProductInGatewayAsync("prod_plan_123", "Plan Same", "Updated plan description", CancellationToken.None))
-            .ReturnsAsync(Result.Success(Unit.Value));
-
-        _planPortMock
-            .Setup(x => x.UpdateSubscriptionPlanAsync(It.IsAny<SubscriptionPlanEntity>(), CancellationToken.None))
-            .ReturnsAsync(Result.Success(Unit.Value));
-
-        Result<Unit> result = await _handler.Handle(
-            new AdminUpdateSubscriptionPlanCommand(id, "Plan Same", "Updated plan description", true),
-            CancellationToken.None);
-
-        Assert.That(result.IsSuccess, Is.True);
-        _productUpdatePortMock.VerifyAll();
-        _planPortMock.Verify(x => x.UpdateSubscriptionPlanAsync(It.IsAny<SubscriptionPlanEntity>(), CancellationToken.None), Times.Once);
-        _sellableItemPortMock.Verify(x => x.UpdateNameAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Test]
-    [DisplayName("Should abort without updating DynamoDB when Stripe product update fails")]
-    public async Task ShouldAbortWithoutUpdatingDynamoDbWhenStripeFails()
-    {
-        string id = Guid.NewGuid().ToString();
-        _planPortMock
-            .Setup(x => x.GetByIdAsync(id, CancellationToken.None))
-            .ReturnsAsync(Result.Success(new SubscriptionPlanEntity { SubscriptionPlanID = id, Name = "Plan Basic" }));
-
-        _sellableItemPortMock
-            .Setup(x => x.GetSellableItemByReferenceAsync(id, CancellationToken.None))
-            .ReturnsAsync(Result.Success(new SellableItemEntity
-            {
-                SellableItemID = "si-plan-1",
-                ReferenceID = id,
-                ExternalProductID = "prod_plan_123"
-            }));
-
-        _productUpdatePortMock
-            .Setup(x => x.UpdateProductInGatewayAsync("prod_plan_123", "Plan Pro", "Updated plan description", CancellationToken.None))
-            .ReturnsAsync(Result.Failure<Unit>("S-004"));
-
-        Result<Unit> result = await _handler.Handle(
-            new AdminUpdateSubscriptionPlanCommand(id, "Plan Pro", "Updated plan description", true),
-            CancellationToken.None);
-
-        Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(CatalogErrors.FailedToUpdateProduct));
-        _planPortMock.Verify(x => x.UpdateSubscriptionPlanAsync(It.IsAny<SubscriptionPlanEntity>(), It.IsAny<CancellationToken>()), Times.Never);
-        _sellableItemPortMock.Verify(x => x.UpdateNameAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Test]
-    [DisplayName("Should not update SellableItem name when DynamoDB plan update fails")]
-    public async Task ShouldNotUpdateSellableItemNameWhenPlanUpdateFails()
-    {
-        string id = Guid.NewGuid().ToString();
-        _planPortMock
-            .Setup(x => x.GetByIdAsync(id, CancellationToken.None))
-            .ReturnsAsync(Result.Success(new SubscriptionPlanEntity { SubscriptionPlanID = id, Name = "Plan Basic" }));
-
-        _sellableItemPortMock
-            .Setup(x => x.GetSellableItemByReferenceAsync(id, CancellationToken.None))
-            .ReturnsAsync(Result.Success(new SellableItemEntity
-            {
-                SellableItemID = "si-plan-1",
-                ReferenceID = id,
-                ExternalProductID = "prod_plan_123"
-            }));
-
-        _productUpdatePortMock
-            .Setup(x => x.UpdateProductInGatewayAsync("prod_plan_123", "Plan Pro", "Updated plan description", CancellationToken.None))
-            .ReturnsAsync(Result.Success(Unit.Value));
-
-        _planPortMock
-            .Setup(x => x.UpdateSubscriptionPlanAsync(It.IsAny<SubscriptionPlanEntity>(), CancellationToken.None))
-            .ReturnsAsync(Result.Failure<Unit>(CatalogErrors.SubscriptionPlanNotFound));
-
-        Result<Unit> result = await _handler.Handle(
-            new AdminUpdateSubscriptionPlanCommand(id, "Plan Pro", "Updated plan description", true),
-            CancellationToken.None);
-
-        Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error, Is.EqualTo(CatalogErrors.SubscriptionPlanNotFound));
-        _sellableItemPortMock.Verify(x => x.UpdateNameAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Test]
-    [DisplayName("Should skip Stripe and SellableItemPort while updating plan when only IncludesFullCatalog changed")]
-    public async Task ShouldSkipStripeAndSellableItemWhenOnlyIncludesFullCatalogChanged()
-    {
-        string id = Guid.NewGuid().ToString();
-        _planPortMock
-            .Setup(x => x.GetByIdAsync(id, CancellationToken.None))
-            .ReturnsAsync(Result.Success(new SubscriptionPlanEntity
-            {
-                SubscriptionPlanID = id,
-                Name = "Plan Same",
-                Description = "Same Description",
-                IncludesFullCatalog = false
-            }));
-
-        _planPortMock
-            .Setup(x => x.UpdateSubscriptionPlanAsync(It.IsAny<SubscriptionPlanEntity>(), CancellationToken.None))
-            .ReturnsAsync(Result.Success(Unit.Value));
-
-        Result<Unit> result = await _handler.Handle(
-            new AdminUpdateSubscriptionPlanCommand(id, "  Plan Same  ", "  Same Description  ", true),
-            CancellationToken.None);
-
-        Assert.That(result.IsSuccess, Is.True);
-        _productUpdatePortMock.VerifyNoOtherCalls();
-        _sellableItemPortMock.VerifyNoOtherCalls();
-        _planPortMock.Verify(x => x.UpdateSubscriptionPlanAsync(
-            It.Is<SubscriptionPlanEntity>(p =>
-                p.SubscriptionPlanID == id &&
-                p.Name == "Plan Same" &&
-                p.Description == "Same Description" &&
-                p.IncludesFullCatalog &&
-                p.LastModifiedBy == "admin-user-1"),
-            CancellationToken.None), Times.Once);
+        // Then: the not-found error is returned and no write is coordinated.
+        Assert.That(result.IsFailure, Is.True,
+            $"Expected failure but got success with value: '{(result.IsSuccess ? result.Value : "N/A")}'");
+        Assert.That(result.Error, Is.EqualTo(CatalogErrors.SubscriptionPlanNotFound),
+            $"Expected '{CatalogErrors.SubscriptionPlanNotFound}' but got '{result.Error}'");
+        SubscriptionPlanPortMock.Verify(port => port.GetByIdAsync(planId, CancellationToken.None), Times.Once);
+        SubscriptionPlanPortMock.VerifyNoOtherCalls();
+        SubscriptionPlanWritePortMock.VerifyNoOtherCalls();
+        SyncCatalogProductUpdateUseCaseMock.VerifyNoOtherCalls();
+        CurrentUserServiceMock.VerifyNoOtherCalls();
     }
 }

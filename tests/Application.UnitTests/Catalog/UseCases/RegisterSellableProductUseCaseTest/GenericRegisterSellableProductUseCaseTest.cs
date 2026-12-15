@@ -6,13 +6,13 @@ using NUnit.Framework;
 using VibraHeka.Application.Abstractions.Transactions;
 using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Application.Catalog.Ports.Out;
-using VibraHeka.Application.Catalog.Services;
+using VibraHeka.Application.Catalog.UseCases;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Common.Interfaces;
 
-namespace VibraHeka.Application.UnitTests.Catalog.Services.SellableItemRegistrationServiceTest;
+namespace VibraHeka.Application.UnitTests.Catalog.UseCases.RegisterSellableProductUseCaseTest;
 
-public abstract class GenericSellableItemRegistrationServiceTest
+public abstract class GenericRegisterSellableProductUseCaseTest
 {
     protected Mock<IProductCreationWritePort> ProductCreationWritePortMock = default!;
     protected Mock<ISellableItemPriceWritePort> SellableItemPriceWritePortMock = default!;
@@ -20,7 +20,8 @@ public abstract class GenericSellableItemRegistrationServiceTest
     protected Mock<ICurrentUserService> CurrentUserServiceMock = default!;
     protected Mock<IAtomicWriteStore> TransactionStoreMock = default!;
     protected Mock<ITransactionalWriteOperation> TransactionOperationMock = default!;
-    protected SellableItemRegistrationService Service = default!;
+    protected Mock<ITransactionalWriteOperation> SellableItemPriceOperationMock = default!;
+    protected RegisterSellableProductUseCase UseCase = default!;
 
     [SetUp]
     public virtual void SetUp()
@@ -31,6 +32,7 @@ public abstract class GenericSellableItemRegistrationServiceTest
         CurrentUserServiceMock = new Mock<ICurrentUserService>();
         TransactionStoreMock = new Mock<IAtomicWriteStore>();
         TransactionOperationMock = new Mock<ITransactionalWriteOperation>();
+        SellableItemPriceOperationMock = new Mock<ITransactionalWriteOperation>();
 
         CurrentUserServiceMock
             .Setup(service => service.UserId)
@@ -50,17 +52,17 @@ public abstract class GenericSellableItemRegistrationServiceTest
             .Returns(TransactionOperationMock.Object);
         SellableItemPriceWritePortMock
             .Setup(port => port.CreateSellableItemPrice(It.IsAny<SellableItemPriceEntity>()))
-            .Returns(TransactionOperationMock.Object);
+            .Returns(SellableItemPriceOperationMock.Object);
         TransactionStoreMock
             .Setup(store => store.CommitAsync(It.IsAny<TransactionalWriteBatch>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(Unit.Value));
 
-        Service = new SellableItemRegistrationService(
+        UseCase = new RegisterSellableProductUseCase(
             ProductCreationWritePortMock.Object,
             SellableItemPriceWritePortMock.Object,
             SellableItemWritePortMock.Object,
             CurrentUserServiceMock.Object,
             TransactionStoreMock.Object,
-            new Mock<ILogger<SellableItemRegistrationService>>().Object);
+            new Mock<ILogger<RegisterSellableProductUseCase>>().Object);
     }
 }

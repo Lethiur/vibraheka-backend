@@ -1,9 +1,12 @@
 namespace VibraHeka.Domain.Catalog.Entities;
 
-public class BundleEntity : BaseAuditableEntity
+public class BundleEntity : ProductEntity
 {
-    public string BundleID { get; set; } = string.Empty;
-    public string Name { get; set; } = string.Empty;
-    public bool IsActive { get; set; }
+    public string BundleID
+    {
+        get => ID;
+        set => ID = value;
+    }
+
     public List<BundleItemEntity> Items { get; set; } = [];
 }

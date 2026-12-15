@@ -174,7 +174,7 @@ public sealed class CreateOrderCommandHandlerTest : GenericCreateOrderTest
         // Given: the selected sellable item is a bundle containing heterogeneous components.
         OrderLineEntity? capturedLine = null;
         CurrencyIsoCode expectedCurrency = CurrencyIsoCode.USD;
-        string[] expectedReferences = new[] { "recording-001", "therapy-001" };
+        string[] expectedReferences = ["shared-component-001"];
         SellableItemEntity bundleSellable = BuildValidSellableItemEntity();
         bundleSellable.ReferenceID = FakeSellableItemId;
         bundleSellable.Type = SellableItemType.Bundle;
@@ -193,12 +193,32 @@ public sealed class CreateOrderCommandHandlerTest : GenericCreateOrderTest
                 FakeSellableItemId,
                 10m,
                 CurrencyIsoCode.USD)));
+        BundleEntity bundle = new()
+        {
+            BundleID = FakeSellableItemId,
+            IsActive = true,
+            Items =
+            [
+                new BundleItemEntity
+                {
+                    ReferenceID = "shared-component-001",
+                    ProductType = ProductType.DigitalRecording,
+                    Quantity = 2
+                },
+                new BundleItemEntity
+                {
+                    ReferenceID = "shared-component-001",
+                    ProductType = ProductType.Therapy,
+                    Quantity = 3
+                }
+            ]
+        };
 
         BundleRegistryPortMock
             .Setup(x => x.GetByIdAsync(
                 It.Is<string>(id => id == FakeSellableItemId),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success(BuildBundleEntity()));
+            .ReturnsAsync(Result.Success(bundle));
         SellableItemPortMock
             .Setup(x => x.GetSellableItemsByReferencesAsync(
                 It.Is<IReadOnlyCollection<string>>(references =>
@@ -208,16 +228,9 @@ public sealed class CreateOrderCommandHandlerTest : GenericCreateOrderTest
             [
                 new SellableItemEntity
                 {
-                    SellableItemID = "recording-sellable-001",
-                    ReferenceID = "recording-001",
-                    Name = "Test recording",
-                    IsActive = true
-                },
-                new SellableItemEntity
-                {
-                    SellableItemID = "therapy-sellable-001",
-                    ReferenceID = "therapy-001",
-                    Name = "Test therapy",
+                    SellableItemID = "shared-sellable-001",
+                    ReferenceID = "shared-component-001",
+                    Name = "Test component",
                     IsActive = true
                 }
             ]));
@@ -239,9 +252,11 @@ public sealed class CreateOrderCommandHandlerTest : GenericCreateOrderTest
         Assert.That(capturedLine, Is.Not.Null, "Expected the bundle order line to be persisted");
         Assert.That(capturedLine!.Components, Has.Exactly(2).Items,
             $"Expected two persisted components but got {capturedLine.Components.Count}");
-        Assert.That(capturedLine.Components.Single(component => component.ReferenceID == "recording-001").Quantity,
+        Assert.That(capturedLine.Components.Single(component =>
+                component.ProductTypeSnapshot == ProductType.DigitalRecording).Quantity,
             Is.EqualTo(8), "Expected recording quantity 2 x bundle quantity 4");
-        Assert.That(capturedLine.Components.Single(component => component.ReferenceID == "therapy-001").Quantity,
+        Assert.That(capturedLine.Components.Single(component =>
+                component.ProductTypeSnapshot == ProductType.Therapy).Quantity,
             Is.EqualTo(12), "Expected therapy quantity 3 x bundle quantity 4");
         Assert.That(
             capturedLine.Components.All(component => component.AllocatedAmount.CurrencyCode == expectedCurrency),
@@ -279,7 +294,12 @@ public sealed class CreateOrderCommandHandlerTest : GenericCreateOrderTest
                 Quantity = 2
             }
         };
-        string[] expectedReferences = new[] { "shared", "first", "second" };
+        string[] expectedReferences =
+        [
+            "shared",
+            "first",
+            "second"
+        ];
         SellableItemPortMock
             .Setup(x => x.GetSellableItemByIdAsync(
                 It.Is<string>(id => id == FakeSellableItemId),
@@ -308,8 +328,8 @@ public sealed class CreateOrderCommandHandlerTest : GenericCreateOrderTest
                 IsActive = true,
                 Items =
                 [
-                    new BundleItemEntity { ReferenceID = "shared", Quantity = 1 },
-                    new BundleItemEntity { ReferenceID = "first", Quantity = 2 }
+                    new BundleItemEntity { ReferenceID = "shared", ProductType = ProductType.DigitalRecording, Quantity = 1 },
+                    new BundleItemEntity { ReferenceID = "first", ProductType = ProductType.DigitalRecording, Quantity = 2 }
                 ]
             }));
         BundleRegistryPortMock
@@ -320,8 +340,8 @@ public sealed class CreateOrderCommandHandlerTest : GenericCreateOrderTest
                 IsActive = true,
                 Items =
                 [
-                    new BundleItemEntity { ReferenceID = "shared", Quantity = 3 },
-                    new BundleItemEntity { ReferenceID = "second", Quantity = 1 }
+                    new BundleItemEntity { ReferenceID = "shared", ProductType = ProductType.DigitalRecording, Quantity = 3 },
+                    new BundleItemEntity { ReferenceID = "second", ProductType = ProductType.DigitalRecording, Quantity = 1 }
                 ]
             }));
         SellableItemPortMock

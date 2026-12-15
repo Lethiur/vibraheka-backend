@@ -1,10 +1,10 @@
 using CSharpFunctionalExtensions;
 using Moq;
 using NUnit.Framework;
-using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Application.Catalog.Queries.GetBundles;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Errors;
+using VibraHeka.Domain.Catalog.Models;
 using DisplayNameAttribute = System.ComponentModel.DisplayNameAttribute;
 
 namespace VibraHeka.Application.UnitTests.Catalog.Queries.GetBundles;
@@ -35,18 +35,22 @@ public sealed class GetBundlesQueryHandlerTest : GenericGetBundlesTest
             ]));
 
         // When: the public bundle query is handled.
-        Result<IReadOnlyCollection<BundleCatalogResponse>> result =
+        Result<IReadOnlyCollection<CatalogBundle>> result =
             await Handler.Handle(new GetBundlesQuery(), CancellationToken.None);
 
         // Then: only the active aggregate is composed and its nested data is preserved.
         Assert.That(result.IsSuccess, Is.True,
             $"Expected success but got '{(result.IsSuccess ? "N/A" : result.Error)}'");
         Assert.That(result.Value, Has.Count.EqualTo(1), $"Expected one active bundle but got {result.Value.Count}");
-        Assert.That(result.Value.Single().IsActive, Is.True, "Expected public bundle to be marked active");
-        Assert.That(result.Value.Single().Prices, Has.Count.EqualTo(1), "Expected one bundle price");
-        Assert.That(result.Value.Single().Prices.Single().Id, Is.EqualTo("price-bundle-001-active"),
+        CatalogBundle entry = result.Value.Single();
+        Assert.That(entry.Bundle.BundleID, Is.EqualTo(active.BundleID));
+        Assert.That(entry.Bundle.Description, Is.EqualTo(active.Description),
+            "Expected public bundle description to match the bundle entity");
+        Assert.That(entry.Bundle.IsActive, Is.True, "Expected public bundle to be marked active");
+        Assert.That(entry.SellableItem.Prices, Has.Count.EqualTo(1), "Expected one bundle price");
+        Assert.That(entry.SellableItem.Prices.Single().SellableItemPriceID, Is.EqualTo("price-bundle-001-active"),
             "Expected inactive prices to be excluded from the public catalog");
-        Assert.That(result.Value.Single().Components.Single().Quantity, Is.EqualTo(2),
+        Assert.That(entry.Bundle.Items.Single().Quantity, Is.EqualTo(2),
             "Expected the component quantity to be returned");
         BundleRegistryPortMock.Verify(
             port => port.GetAllAsync(
@@ -86,13 +90,13 @@ public sealed class GetBundlesQueryHandlerTest : GenericGetBundlesTest
                 [BuildSellable(second.BundleID), BuildSellable(first.BundleID)]));
 
         // When: the catalog query is handled.
-        Result<IReadOnlyCollection<BundleCatalogResponse>> result =
+        Result<IReadOnlyCollection<CatalogBundle>> result =
             await Handler.Handle(new GetBundlesQuery(), CancellationToken.None);
 
         // Then: response order follows bundles, not persistence return order.
         Assert.That(result.IsSuccess, Is.True,
             $"Expected success but got '{(result.IsSuccess ? "N/A" : result.Error)}'");
-        Assert.That(result.Value.Select(item => item.Id), Is.EqualTo([first.BundleID, second.BundleID]),
+        Assert.That(result.Value.Select(item => item.Bundle.BundleID), Is.EqualTo([first.BundleID, second.BundleID]),
             "Expected the original active bundle order to be preserved");
         BundleRegistryPortMock.Verify(
             port => port.GetAllAsync(
@@ -131,7 +135,7 @@ public sealed class GetBundlesQueryHandlerTest : GenericGetBundlesTest
                 CatalogErrors.SellableItemNotFound));
 
         // When: the public bundle query is handled.
-        Result<IReadOnlyCollection<BundleCatalogResponse>> result =
+        Result<IReadOnlyCollection<CatalogBundle>> result =
             await Handler.Handle(new GetBundlesQuery(), CancellationToken.None);
 
         // Then: the application exposes its stable catalog error.

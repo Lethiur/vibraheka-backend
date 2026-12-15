@@ -1,8 +1,10 @@
 using CSharpFunctionalExtensions;
 using Microsoft.Extensions.Logging;
+using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Application.Catalog.Ports.Out;
-using VibraHeka.Application.Catalog.Services;
+using VibraHeka.Application.Catalog.UseCases;
 using VibraHeka.Domain.Catalog.Entities;
+using VibraHeka.Domain.Catalog.Errors;
 using VibraHeka.Domain.Catalog.Ports.Out;
 using VibraHeka.Domain.Common.Interfaces;
 
@@ -10,8 +12,8 @@ namespace VibraHeka.Application.Catalog.Commands.AdminUpdateRecording;
 
 public sealed class AdminUpdateRecordingCommandHandler(
     IRecordingRegistryPort registryPort,
-    ISellableItemPort sellableItemPort,
-    IProductUpdateWritePort productUpdateWritePort,
+    IRecordingWritePort recordingWritePort,
+    ISyncCatalogProductUpdateUseCase syncCatalogProductUpdateUseCase,
     ICurrentUserService currentUserService,
     ILogger<AdminUpdateRecordingCommandHandler> logger)
     : IRequestHandler<AdminUpdateRecordingCommand, Result<Unit>>
@@ -32,52 +34,39 @@ public sealed class AdminUpdateRecordingCommandHandler(
         }
 
         RecordingEntity existing = existingResult.Value;
+        ProductEntity currentProduct = new()
+        {
+            ID = existing.ID,
+            Name = existing.Name,
+            Description = existing.Description
+        };
         string trimmedName = request.Name.Trim();
         string trimmedDescription = request.Description.Trim();
-
-        bool nameChanged = !string.Equals(existing.Name, trimmedName, StringComparison.Ordinal);
-        bool descriptionChanged = !string.Equals(existing.Description, trimmedDescription, StringComparison.Ordinal);
-
-        Result<SellableItemEntity?> gatewaySyncResult =
-            await CatalogProductSyncHelper.ResolveAndSyncGatewayProductAsync(
-                sellableItemPort,
-                productUpdateWritePort,
-                request.RecordingId,
-                nameChanged,
-                descriptionChanged,
-                trimmedName,
-                trimmedDescription,
-                logger,
-                cancellationToken);
-
-        if (gatewaySyncResult.IsFailure)
-        {
-            return Result.Failure<Unit>(gatewaySyncResult.Error);
-        }
-
         string modifiedBy = currentUserService.UserId ?? string.Empty;
+        DateTimeOffset modifiedAt = DateTimeOffset.UtcNow;
 
         existing.Name = trimmedName;
         existing.Description = trimmedDescription;
         existing.RecordingType = request.Type;
         existing.Tier = request.Tier;
-        existing.LastModified = DateTimeOffset.UtcNow;
+        existing.LastModified = modifiedAt;
         existing.LastModifiedBy = modifiedBy;
 
-        Result<Unit> updateResult = await registryPort.UpdateRecordingAsync(existing, cancellationToken);
+        Result<Unit> updateResult = await syncCatalogProductUpdateUseCase.UpdateAsync(
+            new CatalogProductUpdateRequest
+            {
+                ReferenceId = request.RecordingId,
+                CurrentProduct = currentProduct,
+                UpdatedProduct = existing,
+                ProductWriteOperation = recordingWritePort.UpdateRecording(existing),
+                PersistenceFailureError = RecordingErrors.PersistenceFailed
+            },
+            cancellationToken);
         if (updateResult.IsFailure)
         {
             logger.LogWarning("Failed to update recording {RecordingId}: {Error}", request.RecordingId, updateResult.Error);
-            return Result.Failure<Unit>(updateResult.Error);
         }
 
-        return await CatalogProductSyncHelper.SyncSellableItemNameAsync(
-            sellableItemPort,
-            gatewaySyncResult.Value,
-            nameChanged,
-            trimmedName,
-            modifiedBy,
-            logger,
-            cancellationToken);
+        return updateResult;
     }
 }

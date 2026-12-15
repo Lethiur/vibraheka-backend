@@ -63,11 +63,16 @@
     <Compile Remove="Generated\SettingsController.cs" />
     <Compile Remove="Generated\SubscriptionPlanController.cs" />
     <Compile Remove="Generated\SubscriptionsController.cs" />
+    <Compile Remove="Controllers\Commerce\UserTransactionHistoryController.cs" />
+    <Compile Remove="Controllers\Commerce\UserTransactionHistoryItemResponse.cs" />
+    <Compile Remove="Controllers\Commerce\UserTransactionHistoryMapper.cs" />
+    <Compile Remove="Controllers\Commerce\UserTransactionHistoryResponse.cs" />
   </ItemGroup>
   
 
   <!-- Auto-generated Open API specification and Angular TypeScript clients -->
   <PropertyGroup>
+    <GenerateOpenApiArtifacts Condition="'$(GenerateOpenApiArtifacts)' == ''">false</GenerateOpenApiArtifacts>
     <RunPostBuildEvent>OnBuildSuccess</RunPostBuildEvent>
   </PropertyGroup>
 
@@ -93,7 +98,7 @@
     </ItemGroup>
   </Target>
   
-  <Target Name="NSwag" AfterTargets="PostBuildEvent" Condition=" '$(Configuration)' == 'Debug' And '$(SkipNSwag)' != 'True' ">
+  <Target Name="NSwag" AfterTargets="PostBuildEvent" Condition=" '$(Configuration)' == 'Debug' And '$(SkipNSwag)' != 'True' And '$(GenerateOpenApiArtifacts)' == 'true' ">
     <Exec ConsoleToMSBuild="true" ContinueOnError="true"  EnvironmentVariables="ASPNETCORE_ENVIRONMENT=Development" Command="$(NSwagExe_Net100) run config.nswag /variables:Configuration=$(Configuration)">
       <Output TaskParameter="ExitCode" PropertyName="NSwagExitCode" />
       <Output TaskParameter="ConsoleOutput" PropertyName="NSwagOutput" />

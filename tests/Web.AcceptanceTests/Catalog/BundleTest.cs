@@ -13,6 +13,7 @@ using VibraHeka.Domain.Catalog.Errors;
 using VibraHeka.Domain.Catalog.Ports.Out;
 using VibraHeka.Web.AcceptanceTests.Utils;
 using WebBundles = VibraHeka.Web.Catalog.Bundles.Controllers;
+using WebPricing = VibraHeka.Web.Catalog.Pricing.Controllers;
 
 namespace VibraHeka.Web.AcceptanceTests.Catalog;
 
@@ -22,6 +23,7 @@ public sealed class BundleTest : GenericCatalogAcceptanceTest
 {
     private const string BundlesEndpoint = "/api/v1/catalog/bundles";
     private const string AdminCreateBundleEndpoint = "/api/v1/catalog/bundles/admin";
+    private const string AdminPricesEndpoint = "/api/v1/catalog/prices/admin";
 
     private readonly List<string> CreatedBundleIds = [];
     private readonly List<string> SeededSellableItemIds = [];
@@ -125,7 +127,7 @@ public sealed class BundleTest : GenericCatalogAcceptanceTest
 
         // When / Then: creating a bundle returns 401 Unauthorized.
         await PerformCallAndExpectStatusCode(
-            () => Client.PostAsJsonAsync(AdminCreateBundleEndpoint, payload),
+            () => Client.PutAsJsonAsync(AdminCreateBundleEndpoint, payload),
             HttpStatusCode.Unauthorized);
     }
 
@@ -139,7 +141,7 @@ public sealed class BundleTest : GenericCatalogAcceptanceTest
 
         // When / Then: AdminAuthorizationBehaviour rejects the request with 403 Forbidden.
         await PerformCallAndExpectStatusCode(
-            () => Client.PostAsJsonAsync(AdminCreateBundleEndpoint, payload),
+            () => Client.PutAsJsonAsync(AdminCreateBundleEndpoint, payload),
             HttpStatusCode.Forbidden);
     }
 
@@ -152,6 +154,7 @@ public sealed class BundleTest : GenericCatalogAcceptanceTest
         WebBundles.CreateBundleRequest invalidPayload = new()
         {
             Name = "Invalid bundle",
+            Description = "Invalid bundle description",
             Price = 10,
             Currency = "EUR",
             Components = []
@@ -159,7 +162,7 @@ public sealed class BundleTest : GenericCatalogAcceptanceTest
 
         // When / Then: validation rejects the request with CAT-021 before persistence.
         await PerformCallAndExpectError(
-            () => Client.PostAsJsonAsync(AdminCreateBundleEndpoint, invalidPayload),
+            () => Client.PutAsJsonAsync(AdminCreateBundleEndpoint, invalidPayload),
             CatalogErrors.InvalidBundleComponents);
     }
 
@@ -172,6 +175,7 @@ public sealed class BundleTest : GenericCatalogAcceptanceTest
         object invalidJsonPayload = new
         {
             name = "Broken contract bundle",
+            description = "Broken contract bundle description",
             price = 10,
             currency = "EUR",
             components = new[]
@@ -187,7 +191,7 @@ public sealed class BundleTest : GenericCatalogAcceptanceTest
 
         // When / Then: the null/ModelState guard returns 400 CAT-021 instead of a 500 NullReferenceException.
         await PerformCallAndExpectError(
-            () => Client.PostAsJsonAsync(AdminCreateBundleEndpoint, invalidJsonPayload),
+            () => Client.PutAsJsonAsync(AdminCreateBundleEndpoint, invalidJsonPayload),
             CatalogErrors.InvalidBundleComponents);
     }
 
@@ -221,7 +225,7 @@ public sealed class BundleTest : GenericCatalogAcceptanceTest
         // When: the administrator creates a bundle through the real HTTP pipeline.
         WebBundles.CreateBundleResponse createdResponse =
             await PerformCallAndRetrieveContent<WebBundles.CreateBundleResponse>(
-                () => Client.PostAsJsonAsync(AdminCreateBundleEndpoint, validPayload));
+                () => Client.PutAsJsonAsync(AdminCreateBundleEndpoint, validPayload));
 
         // Then: the API returns the generated bundle identifier and it appears in the authorized catalog.
         Assert.That(createdResponse.Id, Is.Not.Null.And.Not.Empty, "Expected a non-empty created bundle id");
@@ -233,17 +237,106 @@ public sealed class BundleTest : GenericCatalogAcceptanceTest
         WebBundles.BundleCatalogResponse? createdBundle = catalog.FirstOrDefault(item => item.Id == createdResponse.Id);
         Assert.That(createdBundle, Is.Not.Null, "Expected created bundle to be listed in the authorized catalog");
         Assert.That(createdBundle!.Name, Is.EqualTo(bundleName));
+        Assert.That(createdBundle.Description, Is.EqualTo(validPayload.Description));
         Assert.That(createdBundle.IsActive, Is.True);
         Assert.That(createdBundle.Prices, Is.Not.Empty);
         Assert.That(createdBundle.Components.Any(c => c.ReferenceId == componentReferenceId && c.Quantity == 1), Is.True);
+
+        WebBundles.AdminGetBundlesResponse adminCatalog =
+            await PerformCallAndRetrieveContent<WebBundles.AdminGetBundlesResponse>(
+                () => Client.GetAsync(AdminCreateBundleEndpoint));
+        WebBundles.BundleDTO? adminBundle =
+            adminCatalog.Bundles.FirstOrDefault(item => item.Id == Guid.Parse(createdResponse.Id));
+        Assert.That(adminBundle, Is.Not.Null, "Expected created bundle to be listed in the admin catalog");
+        Assert.That(adminBundle!.Name, Is.EqualTo(bundleName));
+        Assert.That(adminBundle.Description, Is.EqualTo(validPayload.Description));
+        Assert.That(adminBundle.IsActive, Is.True);
+        Assert.That(adminBundle.Components.Any(c => c.ReferenceId == componentReferenceId && c.Quantity == 1), Is.True);
+
+        WebPricing.GetPriceDetailsResponse priceDetails =
+            await PerformCallAndRetrieveContent<WebPricing.GetPriceDetailsResponse>(
+                () => Client.GetAsync($"{AdminPricesEndpoint}/{createdResponse.Id}"));
+        Assert.That(priceDetails.Product, Is.Not.Null);
+        Assert.That(priceDetails.Product.ProductType, Is.EqualTo(WebPricing.ProductType.Bundle));
+        Assert.That(priceDetails.Product.Prices, Is.Not.Empty);
+    }
+
+    [Test]
+    [DisplayName("Should return unauthorized when deleting a bundle without authentication")]
+    public async Task ShouldReturnUnauthorizedWhenDeletingBundleWithoutAuthentication()
+    {
+        RemoveAuthHeader();
+
+        await PerformCallAndExpectStatusCode(
+            () => Client.DeleteAsync($"{AdminCreateBundleEndpoint}/{Guid.NewGuid()}"),
+            HttpStatusCode.Unauthorized);
+    }
+
+    [Test]
+    [DisplayName("Should return forbidden when a non-admin user tries to delete a bundle")]
+    public async Task ShouldReturnForbiddenWhenNonAdminDeletesBundle()
+    {
+        await AuthenticateAsNewUser();
+
+        await PerformCallAndExpectStatusCode(
+            () => Client.DeleteAsync($"{AdminCreateBundleEndpoint}/{Guid.NewGuid()}"),
+            HttpStatusCode.Forbidden);
+    }
+
+    [Test]
+    [DisplayName("Should return not found when an administrator deletes a non-existent bundle")]
+    public async Task ShouldReturnNotFoundWhenAdminDeletesMissingBundle()
+    {
+        await AuthenticateAsNewAdmin();
+
+        await PerformCallAndExpectStatusCode(
+            () => Client.DeleteAsync($"{AdminCreateBundleEndpoint}/{Guid.NewGuid()}"),
+            HttpStatusCode.NotFound);
+    }
+
+    [Test]
+    [DisplayName("Should delete an existing bundle when requested by an administrator")]
+    public async Task ShouldDeleteExistingBundleWhenRequestedByAdmin()
+    {
+        await AuthenticateAsNewAdmin();
+        string bundleId = Guid.NewGuid().ToString();
+        IDynamoDBContext dynamoContext = GetObjectFromFactory<IDynamoDBContext>();
+        await dynamoContext.SaveAsync(new BundleDBModel
+        {
+            BundleID = bundleId,
+            Name = $"Delete acceptance bundle {bundleId}",
+            Description = "Delete acceptance bundle description",
+            IsActive = true,
+            Created = DateTimeOffset.UtcNow,
+            LastModified = DateTimeOffset.UtcNow,
+            CreatedBy = "acceptance-test",
+            LastModifiedBy = "acceptance-test",
+            Items = []
+        });
+        CreatedBundleIds.Add(bundleId);
+
+        await PerformCallAndExpectStatusCode(
+            () => Client.DeleteAsync($"{AdminCreateBundleEndpoint}/{bundleId}"),
+            HttpStatusCode.NoContent);
+
+        await PerformCallAndExpectStatusCode(
+            () => Client.DeleteAsync($"{AdminCreateBundleEndpoint}/{bundleId}"),
+            HttpStatusCode.NotFound);
+
+        WebBundles.AdminGetBundlesResponse adminCatalog =
+            await PerformCallAndRetrieveContent<WebBundles.AdminGetBundlesResponse>(
+                () => Client.GetAsync(AdminCreateBundleEndpoint));
+        Assert.That(adminCatalog.Bundles.Any(item => item.Id == Guid.Parse(bundleId)), Is.False);
     }
 
     private static WebBundles.CreateBundleRequest BuildValidCreateBundleRequest(
         string referenceId,
-        string? name = null) =>
+        string? name = null,
+        string? description = null) =>
         new()
         {
             Name = name ?? $"Acceptance bundle {Guid.NewGuid()}",
+            Description = description ?? "Acceptance bundle description",
             Price = 10,
             Currency = "EUR",
             Components =

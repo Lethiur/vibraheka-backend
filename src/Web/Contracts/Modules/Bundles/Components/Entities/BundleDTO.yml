@@ -1,0 +1,35 @@
+type: object
+description: Represents the administrative data transfer object for a catalog bundle.
+additionalProperties: false
+required:
+  - id
+  - name
+  - description
+  - isActive
+  - components
+  - createdAt
+  - lastUpdatedAt
+properties:
+  id:
+    $ref: '../../../Common/Fields/ID.yml'
+    description: Unique bundle identifier.
+  name:
+    type: string
+    description: Bundle name.
+  description:
+    type: string
+    description: Bundle description.
+  isActive:
+    type: boolean
+    description: Indicates whether the bundle is active in the catalog.
+  components:
+    type: array
+    items:
+      $ref: '../Responses/BundleComponentResponse.yml'
+    description: Typed catalog items included in the bundle.
+  createdAt:
+    $ref: '../../../Common/Fields/Date.yml'
+    description: The date and time when the bundle was created.
+  lastUpdatedAt:
+    $ref: '../../../Common/Fields/Date.yml'
+    description: The date and time when the bundle was last updated.

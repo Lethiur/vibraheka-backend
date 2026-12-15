@@ -74,6 +74,6 @@ public class AdminCreateEventCommandHandler(
         }
 
         return await repositoryPort.SaveEventAsync(entity, cancellationToken).Map(savedEntity => savedEntity.EventID);
-        
+
     }
 }

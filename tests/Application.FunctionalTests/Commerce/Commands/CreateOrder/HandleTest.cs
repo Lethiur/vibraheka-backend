@@ -169,7 +169,7 @@ public sealed class HandleTest : GenericCreateOrderFunctionalTest
         // Given: a bundle sellable with one component type and a quantity of two.
         OrderLineEntity? capturedLine = null;
         CurrencyIsoCode expectedCurrency = CurrencyIsoCode.USD;
-        string[] expectedReferences = new[] { "event-001" };
+        string[] expectedReferences = ["event-001"];
         SellableItemEntity bundleSellable = BuildSellableItemEntityFor(FakeSellableItemIdA);
         bundleSellable.Type = SellableItemType.Bundle;
         bundleSellable.ReferenceID = FakeSellableItemIdA;

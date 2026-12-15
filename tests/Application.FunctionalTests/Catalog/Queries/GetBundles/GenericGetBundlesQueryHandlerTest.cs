@@ -2,7 +2,6 @@ using CSharpFunctionalExtensions;
 using Moq;
 using NMoneys;
 using NUnit.Framework;
-using VibraHeka.Application.Catalog.Models;
 using VibraHeka.Application.Catalog.Queries.GetBundles;
 using VibraHeka.Domain.Catalog.Entities;
 using VibraHeka.Domain.Catalog.Enums;

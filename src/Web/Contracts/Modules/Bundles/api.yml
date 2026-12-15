@@ -53,7 +53,7 @@ paths:
         - Bundle
       operationId: Bundle_AdminGetAll
       summary: Get all catalog bundles for administration
-      description: Retrieves all active and inactive bundles with their own active prices and components.
+      description: Retrieves all active and inactive bundles with their components for administrative management.
       security:
         - bearerAuth: []
       responses:
@@ -62,9 +62,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: './Components/Responses/BundleCatalogResponse.yml'
+                $ref: './Components/Responses/AdminGetBundlesResponse.yml'
         '400':
           description: The bundle catalog could not be retrieved.
           content:
@@ -75,7 +73,7 @@ paths:
           description: Unauthorized.
         '403':
           description: Forbidden.
-    post:
+    put:
       tags:
         - Bundle
       operationId: Bundle_Create
@@ -142,7 +140,7 @@ paths:
         - Bundle
       operationId: Bundle_Update
       summary: Update a catalog bundle
-      description: Updates an existing bundle name and components.
+      description: Updates an existing bundle name, description and components.
       security:
         - bearerAuth: []
       parameters:
@@ -163,6 +161,36 @@ paths:
           description: Bundle updated successfully.
         '400':
           description: The bundle update request is invalid or could not be completed.
+          content:
+            application/json:
+              schema:
+                $ref: '../Common/Response/BadRequestResponse.yml'
+        '401':
+          description: Unauthorized.
+        '403':
+          description: Forbidden.
+        '404':
+          description: Bundle not found.
+    delete:
+      tags:
+        - Bundle
+      operationId: Bundle_Delete
+      summary: Delete a catalog bundle
+      description: Deletes an existing catalog bundle by its unique identifier.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: bundleId
+          in: path
+          required: true
+          schema:
+            $ref: '../Common/Fields/ID.yml'
+          description: Unique identifier of the bundle to delete.
+      responses:
+        '204':
+          description: Bundle deleted successfully.
+        '400':
+          description: The bundle delete request is invalid or could not be completed.
           content:
             application/json:
               schema:

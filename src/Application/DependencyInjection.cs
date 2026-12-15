@@ -31,8 +31,14 @@ public static class DependencyInjection
 
         services.AddValidatorsFromAssemblyContaining<RegisterUserCommand>();
         services.AddTransient<ISellableItemPriceService, SellableItemPriceService>();
-        services.AddSingleton<ISellableItemRegistrationService, SellableItemRegistrationService>();
-        services.AddSingleton<IRegisterSellableItemPort, RegisterSellableProductUseCase>();
+        services.AddSingleton<RegisterSellableProductUseCase>();
+        services.AddSingleton<IRegisterSellableProductUseCase>(sp =>
+            sp.GetRequiredService<RegisterSellableProductUseCase>());
+        services.AddSingleton<IRegisterSellableItemPort>(sp =>
+            sp.GetRequiredService<RegisterSellableProductUseCase>());
+        services.AddSingleton<ICatalogProductUpdateDispatcher, SynchronousStripeProductUpdateDispatcher>();
+        services.AddSingleton<ISyncCatalogProductUpdateUseCase, SyncCatalogProductUpdateUseCase>();
+        services.AddSingleton<IBundleComponentValidationService, BundleComponentValidationService>();
         return services;
     }
 }

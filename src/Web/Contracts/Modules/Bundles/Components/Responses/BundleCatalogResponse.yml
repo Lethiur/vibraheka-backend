@@ -3,6 +3,7 @@ additionalProperties: false
 required:
   - id
   - name
+  - description
   - isActive
   - type
   - sellableItemId
@@ -15,6 +16,9 @@ properties:
   name:
     type: string
     description: Bundle name.
+  description:
+    type: string
+    description: Bundle description.
   isActive:
     type: boolean
     description: Indicates whether the bundle is active in the catalog.

@@ -4,11 +4,15 @@ description: Request object for updating an existing catalog bundle.
 additionalProperties: false
 required:
   - name
+  - description
   - components
 properties:
   name:
     type: string
     description: Updated bundle name.
+  description:
+    type: string
+    description: Updated bundle description.
   components:
     type: array
     minItems: 1
