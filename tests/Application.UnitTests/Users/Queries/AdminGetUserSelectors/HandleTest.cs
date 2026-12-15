@@ -237,4 +237,137 @@ public sealed class HandleTest : GenericAdminGetUserSelectorsQueryHandlerTest
         SubscriptionRepositoryMock.VerifyNoOtherCalls();
         TokenProtectorMock.VerifyNoOtherCalls();
     }
+
+    [Test]
+    [DisplayName("Should filter users case-insensitively across name and email fields with multi-token omnisearch")]
+    public async Task ShouldFilterUsersWithCaseInsensitiveMultiTokenOmnisearch()
+    {
+        // Given: a repository containing users matching different combinations of FirstName, MiddleName, LastName, and Email.
+        CancellationToken cancellationToken = CancellationToken.None;
+        UserEntity multiTokenMatch = new()
+        {
+            Id = "match-multi",
+            FirstName = "Ana",
+            MiddleName = "Maria",
+            LastName = "Garcia",
+            Email = "ana@example.com",
+            Role = UserRole.User
+        };
+        UserEntity middleNameMatch = new()
+        {
+            Id = "match-middle",
+            FirstName = "Luis",
+            MiddleName = "Ana",
+            LastName = "Garcia-Lopez",
+            Email = "luis@example.com",
+            Role = UserRole.Therapist
+        };
+        UserEntity emailAndLastNameMatch = new()
+        {
+            Id = "match-email-last",
+            FirstName = "Carlos",
+            MiddleName = "",
+            LastName = "Garcia",
+            Email = "ana.carlos@example.com",
+            Role = UserRole.Admin
+        };
+        UserEntity partialOnlyMatch = new()
+        {
+            Id = "no-match-partial",
+            FirstName = "Ana",
+            MiddleName = "",
+            LastName = "Perez",
+            Email = "ana.perez@example.com",
+            Role = UserRole.User
+        };
+
+        SetupAllUsersResult(Result.Success<IEnumerable<UserEntity>>(
+            [multiTokenMatch, middleNameMatch, emailAndLastNameMatch, partialOnlyMatch]));
+        SetupSubscriptionResult(
+            "match-multi",
+            Result.Success(new SubscriptionEntity { UserID = "match-multi", SubscriptionStatus = SubscriptionStatus.Active }));
+        SetupSubscriptionResult(
+            "match-middle",
+            Result.Failure<SubscriptionEntity>(SubscriptionErrors.NoSubscriptionFound));
+
+        // When: searching with multi-token uppercase/mixed-case term and limit of 2.
+        Result<AdminUserPage> result = await Handler.Handle(
+            new AdminGetUserSelectorsQuery(2, null, Search: "  ANA   garcia "),
+            cancellationToken);
+
+        // Then: only users matching every token across name/email fields are returned up to Limit, with null ContinuationKey.
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.Value.ContinuationKey, Is.Null);
+        Assert.That(result.Value.Items.Select(summary => summary.User.Id),
+            Is.EqualTo(new[] { "match-multi", "match-middle" }));
+        Assert.That(result.Value.Items.Select(summary => summary.SubscriptionStatus),
+            Is.EqualTo(new SubscriptionStatus?[] { SubscriptionStatus.Active, null }));
+        UserRepositoryMock.Verify(repository => repository.GetAllAsync(cancellationToken), Times.Once);
+        UserRepositoryMock.Verify(
+            repository => repository.GetPageAsync(It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        SubscriptionRepositoryMock.Verify(
+            repository => repository.GetSubscriptionDetailsForUser("match-multi", cancellationToken),
+            Times.Once);
+        SubscriptionRepositoryMock.Verify(
+            repository => repository.GetSubscriptionDetailsForUser("match-middle", cancellationToken),
+            Times.Once);
+        UserRepositoryMock.VerifyNoOtherCalls();
+        SubscriptionRepositoryMock.VerifyNoOtherCalls();
+        TokenProtectorMock.VerifyNoOtherCalls();
+    }
+
+    [TestCase("")]
+    [TestCase("   ")]
+    [DisplayName("Should fall back to paginated GetPageAsync when search is blank or whitespace")]
+    public async Task ShouldFallBackToPaginatedGetPageAsyncWhenSearchIsBlank(string blankSearch)
+    {
+        // Given: a blank or whitespace search term and a paginated repository response.
+        CancellationToken cancellationToken = CancellationToken.None;
+        UserPage expectedPage = new([new() { Id = "paged-user", Role = UserRole.User }], "{\"Id\":\"cursor\"}");
+        SetupPageResult(Result.Success(expectedPage));
+        SetupSubscriptionResult(
+            "paged-user",
+            Result.Failure<SubscriptionEntity>(SubscriptionErrors.NoSubscriptionFound));
+
+        // When: handling the query with blank search.
+        Result<AdminUserPage> result = await Handler.Handle(
+            new AdminGetUserSelectorsQuery(15, null, Search: blankSearch),
+            cancellationToken);
+
+        // Then: GetPageAsync is called and GetAllAsync is never called.
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.Value.Items.Select(summary => summary.User.Id), Is.EqualTo(new[] { "paged-user" }));
+        Assert.That(result.Value.ContinuationKey, Is.EqualTo("{\"Id\":\"cursor\"}"));
+        UserRepositoryMock.Verify(repository => repository.GetPageAsync(15, null, cancellationToken), Times.Once);
+        UserRepositoryMock.Verify(repository => repository.GetAllAsync(It.IsAny<CancellationToken>()), Times.Never);
+        SubscriptionRepositoryMock.Verify(
+            repository => repository.GetSubscriptionDetailsForUser("paged-user", cancellationToken),
+            Times.Once);
+        UserRepositoryMock.VerifyNoOtherCalls();
+        SubscriptionRepositoryMock.VerifyNoOtherCalls();
+        TokenProtectorMock.VerifyNoOtherCalls();
+    }
+
+    [Test]
+    [DisplayName("Should propagate repository failure during omnisearch")]
+    public async Task ShouldPropagateRepositoryFailureDuringOmnisearch()
+    {
+        // Given: GetAllAsync fails.
+        CancellationToken cancellationToken = CancellationToken.None;
+        SetupAllUsersResult(Result.Failure<IEnumerable<UserEntity>>(AppUserErrors.UnexpectedError));
+
+        // When: handling an omnisearch query.
+        Result<AdminUserPage> result = await Handler.Handle(
+            new AdminGetUserSelectorsQuery(25, null, Search: "ana"),
+            cancellationToken);
+
+        // Then: the failure is propagated without querying subscriptions.
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(AppUserErrors.UnexpectedError));
+        UserRepositoryMock.Verify(repository => repository.GetAllAsync(cancellationToken), Times.Once);
+        UserRepositoryMock.VerifyNoOtherCalls();
+        SubscriptionRepositoryMock.VerifyNoOtherCalls();
+        TokenProtectorMock.VerifyNoOtherCalls();
+    }
 }

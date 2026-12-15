@@ -23,5 +23,10 @@ public sealed class AdminGetUserSelectorsQueryValidator : AbstractValidator<Admi
         RuleFor(query => query.ContinuationToken)
             .Must(token => token is null || !string.IsNullOrWhiteSpace(token))
             .WithMessage(UserErrors.InvalidContinuationToken);
+
+        RuleFor(query => query.Search)
+            .MaximumLength(200)
+            .When(query => query.Search is not null)
+            .WithMessage(UserErrors.InvalidAdminUserLimit);
     }
 }

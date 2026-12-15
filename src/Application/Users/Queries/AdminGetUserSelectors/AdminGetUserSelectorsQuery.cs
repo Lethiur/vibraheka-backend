@@ -10,5 +10,6 @@ namespace VibraHeka.Application.Users.Queries.AdminGetUserSelectors;
 public sealed record AdminGetUserSelectorsQuery(
     int Limit,
     string? ContinuationToken,
-    bool HasInvalidLimit = false)
+    bool HasInvalidLimit = false,
+    string? Search = null)
     : IRequest<Result<AdminUserPage>>, IRequireAdmin;

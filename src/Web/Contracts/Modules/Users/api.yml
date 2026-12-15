@@ -164,6 +164,13 @@ paths:
           description: Opaque protected cursor returned by the previous page; restart from the first page if rejected.
           schema:
             type: string
+        - name: search
+          in: query
+          required: false
+          description: Optional case-insensitive omnisearch term matching firstName, middleName, lastName, or email. When omitted or blank, returns standard paginated users.
+          schema:
+            type: string
+            maxLength: 200
       responses:
         200:
           description: A page of minimal user details and an optional continuation token.

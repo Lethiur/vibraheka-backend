@@ -78,4 +78,34 @@ public sealed class AdminGetUserSelectorsQueryValidatorTest : GenericAdminGetUse
         result.ShouldHaveValidationErrorFor(request => request.ContinuationToken)
             .WithErrorMessage(UserErrors.InvalidContinuationToken);
     }
+
+    [Test]
+    [DisplayName("Should accept search terms up to 200 characters")]
+    public void ShouldAcceptSearchWithinMaxLength()
+    {
+        // Given: a query with a 200-character search term.
+        AdminGetUserSelectorsQuery query = new(50, null, Search: new string('a', 200));
+
+        // When: the query validator evaluates the search term.
+        TestValidationResult<AdminGetUserSelectorsQuery> result = Validator.TestValidate(query);
+
+        // Then: validation succeeds.
+        Assert.That(result.IsValid, Is.True);
+    }
+
+    [Test]
+    [DisplayName("Should reject search terms exceeding 200 characters")]
+    public void ShouldRejectSearchExceedingMaxLength()
+    {
+        // Given: a query with a 201-character search term.
+        AdminGetUserSelectorsQuery query = new(50, null, Search: new string('a', 201));
+
+        // When: the query validator evaluates the search term.
+        TestValidationResult<AdminGetUserSelectorsQuery> result = Validator.TestValidate(query);
+
+        // Then: the query reports the stable validation error code.
+        Assert.That(result.IsValid, Is.False);
+        result.ShouldHaveValidationErrorFor(request => request.Search)
+            .WithErrorMessage(UserErrors.InvalidAdminUserLimit);
+    }
 }

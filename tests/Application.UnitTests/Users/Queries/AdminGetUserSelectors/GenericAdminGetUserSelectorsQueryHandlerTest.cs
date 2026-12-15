@@ -49,6 +49,16 @@ public abstract class GenericAdminGetUserSelectorsQueryHandlerTest
     }
 
     /// <summary>
+    /// Configures the repository result for omnisearch scenarios.
+    /// </summary>
+    protected void SetupAllUsersResult(Result<IEnumerable<UserEntity>> result)
+    {
+        UserRepositoryMock
+            .Setup(repository => repository.GetAllAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(result);
+    }
+
+    /// <summary>
     /// Configures the subscription lookup result for a specific user ID.
     /// </summary>
     protected void SetupSubscriptionResult(string userId, Result<SubscriptionEntity> result)

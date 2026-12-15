@@ -36,21 +36,57 @@ public sealed class AdminGetUserSelectorsQueryHandler(
             return Result.Failure<AdminUserPage>(UserErrors.InvalidContinuationToken);
         }
 
-        Result<UserPage> pageResult = await userRepository.GetPageAsync(
-            request.Limit,
-            continuationKey,
-            cancellationToken);
-        if (pageResult.IsFailure)
+        if (string.IsNullOrWhiteSpace(request.Search))
         {
-            return Result.Failure<AdminUserPage>(pageResult.Error);
+            Result<UserPage> pageResult = await userRepository.GetPageAsync(
+                request.Limit,
+                continuationKey,
+                cancellationToken);
+            if (pageResult.IsFailure)
+            {
+                return Result.Failure<AdminUserPage>(pageResult.Error);
+            }
+
+            AdminUserSummary[] summaries = await EnrichUsersAsync(pageResult.Value.Items, cancellationToken);
+            return Result.Success(new AdminUserPage(summaries, pageResult.Value.ContinuationKey));
         }
 
-        using SemaphoreSlim gate = new(MaxConcurrentSubscriptionLookups);
-        AdminUserSummary[] summaries = await Task.WhenAll(
-            pageResult.Value.Items.Select(user => ResolveUserSummaryAsync(user, gate, cancellationToken)));
+        Result<IEnumerable<UserEntity>> allUsersResult = await userRepository.GetAllAsync(cancellationToken);
+        if (allUsersResult.IsFailure)
+        {
+            return Result.Failure<AdminUserPage>(allUsersResult.Error);
+        }
 
-        return Result.Success(new AdminUserPage(summaries, pageResult.Value.ContinuationKey));
+        string[] searchTokens = request.Search.Trim().Split(
+            (char[]?)null,
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        IEnumerable<UserEntity> matchedUsers = allUsersResult.Value
+            .Where(user => MatchesAllTokens(user, searchTokens))
+            .Take(request.Limit);
+
+        AdminUserSummary[] matchedSummaries = await EnrichUsersAsync(matchedUsers, cancellationToken);
+        return Result.Success(new AdminUserPage(matchedSummaries, null));
     }
+
+    private async Task<AdminUserSummary[]> EnrichUsersAsync(
+        IEnumerable<UserEntity> users,
+        CancellationToken cancellationToken)
+    {
+        using SemaphoreSlim gate = new(MaxConcurrentSubscriptionLookups);
+        return await Task.WhenAll(
+            users.Select(user => ResolveUserSummaryAsync(user, gate, cancellationToken)));
+    }
+
+    private static bool MatchesAllTokens(UserEntity user, string[] searchTokens) =>
+        searchTokens.All(token =>
+            ContainsIgnoreCase(user.FirstName, token) ||
+            ContainsIgnoreCase(user.MiddleName, token) ||
+            ContainsIgnoreCase(user.LastName, token) ||
+            ContainsIgnoreCase(user.Email, token));
+
+    private static bool ContainsIgnoreCase(string? value, string token) =>
+        !string.IsNullOrEmpty(value) && value.Contains(token, StringComparison.OrdinalIgnoreCase);
 
     private async Task<AdminUserSummary> ResolveUserSummaryAsync(
         UserEntity user,

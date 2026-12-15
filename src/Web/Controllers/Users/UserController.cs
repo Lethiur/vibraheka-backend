@@ -108,15 +108,17 @@ public class UserController(
     /// </summary>
     /// <param name="limit">The requested page size; defaults to 50.</param>
     /// <param name="continuationToken">The opaque cursor returned by the preceding page.</param>
+    /// <param name="search">Optional case-insensitive omnisearch term matching firstName, middleName, lastName, or email.</param>
     /// <param name="cancellationToken">A token that monitors for cancellation requests.</param>
     public override async Task<ActionResult<AdminUserPageResponse>> AdminGetAllUsers(
         int? limit,
         string? continuationToken,
+        string? search,
         CancellationToken cancellationToken = default)
     {
         // Route query binding and cursor validation through MediatR so admin authorization runs first.
         Result<AdminUserPage> result = await mediator.Send(
-            new AdminGetUserSelectorsQuery(limit ?? 50, continuationToken, !ModelState.IsValid),
+            new AdminGetUserSelectorsQuery(limit ?? 50, continuationToken, !ModelState.IsValid, search),
             cancellationToken);
         if (result.IsFailure)
         {
