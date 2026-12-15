@@ -1,9 +1,11 @@
 ﻿using CSharpFunctionalExtensions;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using VibraHeka.Application.Common.Interfaces;
 using VibraHeka.Application.Users.Commands.AdminCreateTherapist;
 using VibraHeka.Application.Users.Commands.UpdateUserProfile;
 using VibraHeka.Application.Users.Queries.AdminGetTherapists;
+using VibraHeka.Application.Users.Queries.AdminGetUserSelectors;
 using VibraHeka.Application.Users.Queries.GetProfile;
 using VibraHeka.Domain.Entities;
 using VibraHeka.Web.Users;
@@ -11,7 +13,11 @@ using VibraHeka.Web.Users;
 namespace VibraHeka.Web.Controllers.Users;
 
 
-public class UserController(IMediator mediator, ILogger<UserController> logger, UserMapper mapper) : IUserController
+public class UserController(
+    IMediator mediator,
+    ILogger<UserController> logger,
+    UserMapper mapper,
+    IUserContinuationTokenProtector tokenProtector) : IUserController
 {
     /// <summary>
     /// Retrieves the details of a user based on the provided user ID.
@@ -53,8 +59,8 @@ public class UserController(IMediator mediator, ILogger<UserController> logger, 
 
         return new NoContentResult();
     }
-    
-     /// <summary>
+
+    /// <summary>
     /// Handles the creation of a new therapist by processing the provided command data.
     /// </summary>
     /// <param name="body">An instance of <c>CreateTherapistCommand</c> containing the email and name of the therapist to be created.</param>
@@ -64,7 +70,7 @@ public class UserController(IMediator mediator, ILogger<UserController> logger, 
     /// with the created therapist's identifier. If the operation fails, returns a 400 Bad Request with the error details
     /// or a 401 Unauthorized if the user lacks appropriate authorization.
     /// </returns>
-    public override async Task<ActionResult<CreateTherapistResponse>> AdminCreateTherapist(CreateTherapistRequest body, CancellationToken cancellationToken = default)   
+    public override async Task<ActionResult<CreateTherapistResponse>> AdminCreateTherapist(CreateTherapistRequest body, CancellationToken cancellationToken = default)
     {
         CreateTherapistCommand createTherapistCommand = mapper.ToCreateTherapistCommand(body);
         Result<string> result = await mediator.Send(createTherapistCommand, cancellationToken);
@@ -96,4 +102,36 @@ public class UserController(IMediator mediator, ILogger<UserController> logger, 
         }
         return new OkObjectResult(result.Value.Select(mapper.ToUserDto).ToList());
     }
+
+    /// <summary>
+    /// Retrieves a bounded page of all users and returns only a protected continuation cursor.
+    /// </summary>
+    /// <param name="limit">The requested page size; defaults to 50.</param>
+    /// <param name="continuationToken">The opaque cursor returned by the preceding page.</param>
+    /// <param name="cancellationToken">A token that monitors for cancellation requests.</param>
+    public override async Task<ActionResult<AdminUserPageResponse>> AdminGetAllUsers(
+        int? limit,
+        string? continuationToken,
+        CancellationToken cancellationToken = default)
+    {
+        // Route query binding and cursor validation through MediatR so admin authorization runs first.
+        Result<UserPage> result = await mediator.Send(
+            new AdminGetUserSelectorsQuery(limit ?? 50, continuationToken, !ModelState.IsValid),
+            cancellationToken);
+        if (result.IsFailure)
+        {
+            return new BadRequestObjectResult(new BadRequestResponse { ErrorCode = result.Error });
+        }
+
+        UserPage page = result.Value;
+        AdminUserPageResponse response = new()
+        {
+            Items = page.Items.Select(mapper.ToAdminUserSelectorDTO).ToList(),
+            ContinuationToken = page.ContinuationKey is null
+                ? null
+                : tokenProtector.Protect(page.ContinuationKey)
+        };
+        return new OkObjectResult(response);
+    }
+
 }

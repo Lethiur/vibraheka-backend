@@ -342,6 +342,49 @@ public abstract class GenericDynamoRepository<T>(
     }
 
     /// <summary>
+    /// Reads one bounded DynamoDB scan page without materializing the rest of the table.
+    /// </summary>
+    /// <param name="limit">The maximum number of items DynamoDB evaluates for this request.</param>
+    /// <param name="exclusiveStartKey">The key returned by the preceding scan page, if any.</param>
+    /// <param name="cancellationToken">A token that cancels the scan.</param>
+    /// <returns>The items returned by this page and DynamoDB's next key, even when the page is empty.</returns>
+    protected async Task<Result<DynamoScanPage<T>>> ScanPageAsync(
+        int limit,
+        Dictionary<string, AttributeValue>? exclusiveStartKey,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            ScanRequest request = new()
+            {
+                TableName = context.GetTargetTable<T>().TableName,
+                Limit = limit,
+                ExclusiveStartKey = exclusiveStartKey
+            };
+
+            ScanResponse response = await client.ScanAsync(request, cancellationToken);
+            List<T> items = response.Items
+                .Select(Document.FromAttributeMap)
+                .Select(context.FromDocument<T>)
+                .ToList();
+            Dictionary<string, AttributeValue>? lastEvaluatedKey =
+                response.LastEvaluatedKey is { Count: > 0 } ? response.LastEvaluatedKey : null;
+
+            logger.LogInformation(
+                "ScanPageAsync returned {Count} item(s) for entity {EntityType}; has continuation key: {HasContinuationKey}",
+                items.Count,
+                typeof(T).Name,
+                lastEvaluatedKey is not null);
+
+            return Result.Success(new DynamoScanPage<T>(items, lastEvaluatedKey));
+        }
+        catch (Exception e)
+        {
+            return Result.Failure<DynamoScanPage<T>>(HandleError(e));
+        }
+    }
+
+    /// <summary>
     /// Handles an exception that occurs during execution of repository operations.
     /// </summary>
     /// <param name="ex">The exception to be handled.</param>

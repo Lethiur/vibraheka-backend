@@ -54,6 +54,18 @@ public interface IUserRepository
     Task<Result<IEnumerable<UserEntity>>> GetAllAsync(CancellationToken cancellationToken);
 
     /// <summary>
+    /// Retrieves one bounded page of users, continuing from an opaque repository cursor when supplied.
+    /// </summary>
+    /// <param name="limit">The maximum number of users to retrieve.</param>
+    /// <param name="continuationKey">The serialized DynamoDB scan key from the previous page.</param>
+    /// <param name="cancellationToken">A token that cancels the scan.</param>
+    /// <returns>A page of users and its optional continuation key.</returns>
+    Task<Result<UserPage>> GetPageAsync(
+        int limit,
+        string? continuationKey,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Asynchronously retrieves users from the repository with the specified role.
     /// </summary>
     /// <param name="role">The role of the users to retrieve.</param>

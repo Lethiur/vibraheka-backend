@@ -1,0 +1,22 @@
+﻿type: object
+title: AdminUserSubscriptionResponse
+description: Minimal subscription dates and states returned for administrative inspection
+required:
+  - startDate
+  - endDate
+  - subscriptionStatus
+  - orderStatus
+additionalProperties: false
+properties:
+  startDate:
+    type: string
+    format: date-time
+    description: The subscription start date
+  endDate:
+    type: string
+    format: date-time
+    description: The subscription end date
+  subscriptionStatus:
+    $ref: '../Enums/SubscriptionStatus.yml#/components/schemas/SubscriptionStatus'
+  orderStatus:
+    $ref: '../Enums/OrderStatus.yml#/components/schemas/OrderStatus'

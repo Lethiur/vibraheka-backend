@@ -7,7 +7,7 @@ using VibraHeka.Domain.Common.Enums;
 using VibraHeka.Domain.Common.Interfaces.Payments;
 using VibraHeka.Domain.Common.Interfaces.Subscription;
 using VibraHeka.Domain.Entities;
-using VibraHeka.Domain.Exceptions;
+using VibraHeka.Domain.Subscriptions.Errors;
 using VibraHeka.Infrastructure.Entities;
 
 namespace VibraHeka.Infrastructure.Services;

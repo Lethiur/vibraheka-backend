@@ -1,0 +1,21 @@
+type: object
+title: AdminUserPageResponse
+description: One bounded page from the administrative user scan
+required:
+  - items
+  - continuationToken
+additionalProperties: false
+properties:
+  items:
+    type: array
+    description: Users in this page, with no role or subscription-state filtering
+    items:
+      $ref: './AdminUserSelectorDTO.yml'
+  continuationToken:
+    type: string
+    nullable: true
+    description: >-
+      Opaque protected cursor for the next page, or null when the scan is complete.
+      Cursors expire after 60 minutes and may become unreadable if an instance is replaced or restarted
+      without retaining its key ring, or if requests reach instances with different key rings.
+      A restart does not necessarily invalidate a cursor when the key ring is retained.

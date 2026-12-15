@@ -1,11 +1,14 @@
 ﻿using CSharpFunctionalExtensions;
 using Microsoft.AspNetCore.Mvc;
 using VibraHeka.Application.Subscriptions.Commands.AddSubscription;
+using VibraHeka.Application.Subscriptions.Commands.AdminUpdateUserSubscription;
 using VibraHeka.Application.Subscriptions.Commands.CancelSubscription;
 using VibraHeka.Application.Subscriptions.Commands.ReactivateSubscription;
+using VibraHeka.Application.Subscriptions.Queries.AdminGetUserSubscription;
 using VibraHeka.Application.Subscriptions.Queries.GetSubscriptionDetails;
 using VibraHeka.Application.Subscriptions.Queries.GetSubscriptionPortalUrl;
 using VibraHeka.Domain.Entities;
+using VibraHeka.Domain.Subscriptions.Errors;
 using VibraHeka.Web.Subscriptions;
 
 namespace VibraHeka.Web.Controllers.Subscriptions;
@@ -13,7 +16,6 @@ namespace VibraHeka.Web.Controllers.Subscriptions;
 public class SubscriptionController(
     IMediator mediator,
     SubscriptionMapper mapper,
-    SubscriptionMapper subscriptionMapper,
     ILogger<SubscriptionController> logger) : ISubscriptionsController
 {
     /// <summary>
@@ -33,7 +35,7 @@ public class SubscriptionController(
             return new BadRequestObjectResult(new BadRequestResponse { ErrorCode = result.Error });
         }
 
-        return new OkObjectResult(subscriptionMapper.ToResponse(result.Value));
+        return new OkObjectResult(mapper.ToResponse(result.Value));
     }
 
     /// <summary>
@@ -60,7 +62,7 @@ public class SubscriptionController(
     /// </summary>
     /// <param name="cancellationToken">A cancellation token that can be used to cancel the asynchronous operation.</param>
     /// <returns>An <see cref="IActionResult"/> indicating the result of the operation.</returns>
-    public override async Task<IActionResult> CancelSubscription(CancellationToken cancellationToken  = default)
+    public override async Task<IActionResult> CancelSubscription(CancellationToken cancellationToken = default)
     {
         CancelSubscriptionCommand command = new();
 
@@ -91,6 +93,71 @@ public class SubscriptionController(
         }
 
         return new NoContentResult();
+    }
+
+    /// <summary>
+    /// Updates the end date and statuses on the existing subscription row for a user.
+    /// The administrative command is authorized by the MediatR admin pipeline and does not call Stripe.
+    /// </summary>
+    /// <param name="userId">The user whose subscription record is to be updated.</param>
+    /// <param name="body">The replacement end date and subscription/order statuses.</param>
+    /// <param name="cancellationToken">A token that allows the operation to be cancelled.</param>
+    /// <returns>204 NoContent on success, 404 when no subscription exists, or 400 on failure.</returns>
+    public override async Task<IActionResult> AdminUpdateUserSubscription(
+        string userId,
+        AdminUpdateUserSubscriptionRequest? body,
+        CancellationToken cancellationToken = default)
+    {
+        // Route null or invalid payloads through MediatR so admin authorization runs before validation.
+        AdminUpdateUserSubscriptionCommand command = body is null || !ModelState.IsValid
+            ? new AdminUpdateUserSubscriptionCommand(userId, null, null, null)
+            : mapper.ToAdminUpdateCommand(userId, body);
+
+        Result<Unit> result = await mediator.Send(command, cancellationToken);
+        if (result.IsFailure)
+        {
+            if (result.Error == SubscriptionErrors.NoSubscriptionFound)
+            {
+                return new NotFoundResult();
+            }
+
+            logger.LogWarning("Administrative subscription update failed for user {UserId}: {Error}",
+                userId,
+                result.Error);
+            return new BadRequestObjectResult(new BadRequestResponse { ErrorCode = result.Error });
+        }
+
+        return new NoContentResult();
+    }
+
+    /// <summary>
+    /// Retrieves the minimal subscription details needed before an administrative update.
+    /// </summary>
+    /// <param name="userId">The user whose subscription is to be inspected.</param>
+    /// <param name="cancellationToken">A token that allows the operation to be cancelled.</param>
+    /// <returns>The minimal subscription response, 404 when no subscription exists, or a coded bad-request response.</returns>
+    public override async Task<ActionResult<AdminUserSubscriptionResponse>> AdminGetUserSubscription(
+        string userId,
+        CancellationToken cancellationToken = default)
+    {
+        Result<SubscriptionEntity> result =
+            await mediator.Send(new AdminGetUserSubscriptionQuery(userId), cancellationToken);
+
+        if (result.IsFailure)
+        {
+            if (result.Error == SubscriptionErrors.NoSubscriptionFound)
+            {
+                return new NotFoundResult();
+            }
+
+            logger.LogWarning(
+                "Administrative subscription lookup failed for user {UserId}: {Error}",
+                userId,
+                result.Error);
+            return new BadRequestObjectResult(new BadRequestResponse { ErrorCode = result.Error });
+        }
+
+        return new OkObjectResult(mapper.ToAdminUserSubscriptionResponse(result.Value));
     }
 
     /// <summary>
